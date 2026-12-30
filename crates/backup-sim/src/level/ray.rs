@@ -89,31 +89,30 @@ impl Level {
     /// block, or a tree or a car as it is drawn. A level is walled in by [`Level::block`], so there always
     /// is one, but for the sky and for land that goes on: what is hit there is air.
     pub fn first_hit(&self, from: Vec3, direction: Vec3) -> Hit {
+        self.first_hit_within(from, direction, f32::INFINITY)
+    }
+
+    /// The same for what flies no further than so many metres: there it ends in the air.
+    pub fn first_hit_within(&self, from: Vec3, direction: Vec3, within: f32) -> Hit {
         let mut ray = Ray::new(from, direction);
         let mut distance = 0.0;
         for _ in 0..MOST {
             distance = ray.go_on();
+            if distance > within {
+                let (at, normal, block) = (from + direction * within, Vec3::ZERO, Block::Air);
+                return self.first_beside(from, direction, within).unwrap_or(Hit {
+                    at,
+                    normal,
+                    block,
+                });
+            }
             let is_gone = (direction.y >= 0.0 && self.is_sky(ray.cell)) || self.is_beyond(ray.cell);
             let block = self.block(ray.cell);
             if is_gone || (block.stops_shots() && !block.is_tree()) {
                 break;
             }
         }
-        let mut met = None;
-        let mut most = distance;
-        if let Some((away, normal, block)) = self.first_tree(from, direction, most) {
-            most = away;
-            let at = from + direction * away;
-            met = Some(Hit { at, normal, block });
-        }
-        for car in &self.hulls {
-            if let Some((away, normal)) = car.first_hit(from, direction, most) {
-                most = away;
-                let (at, block) = (from + direction * away, Block::Rust);
-                met = Some(Hit { at, normal, block });
-            }
-        }
-        if let Some(hit) = met {
+        if let Some(hit) = self.first_beside(from, direction, distance) {
             return hit;
         }
         let mut normal = Vec3::ZERO;
@@ -127,6 +126,25 @@ impl Level {
             normal,
             block: self.block(ray.cell),
         }
+    }
+
+    /// The first tree or car within so many metres.
+    fn first_beside(&self, from: Vec3, direction: Vec3, most: f32) -> Option<Hit> {
+        let mut met = None;
+        let mut most = most;
+        if let Some((away, normal, block)) = self.first_tree(from, direction, most) {
+            most = away;
+            let at = from + direction * away;
+            met = Some(Hit { at, normal, block });
+        }
+        for car in &self.hulls {
+            if let Some((away, normal)) = car.first_hit(from, direction, most) {
+                most = away;
+                let (at, block) = (from + direction * away, Block::Rust);
+                met = Some(Hit { at, normal, block });
+            }
+        }
+        met
     }
 }
 

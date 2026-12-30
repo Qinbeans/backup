@@ -6,6 +6,7 @@ use crate::config::paths;
 use crate::logging::events;
 
 mod bank;
+mod blasts;
 mod cues;
 mod echo;
 mod music;

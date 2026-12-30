@@ -1,28 +1,32 @@
 //! Another player, as the rules say they are: with their own looks and what they have on.
 
 mod pose;
+mod throws;
 
 use std::cell::Cell;
 
 use anyhow::Result;
 use backup_sim::STEP;
+use backup_sim::explosives::Explosive;
 use backup_sim::party::Member;
 use backup_sim::player::{Player, Stage};
 use backup_sim::protocol::Event;
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Manager, Mesh3D};
 
+use super::body::swinging::{self, Grasped};
 use super::body::{Body, Dress, Front};
 use super::creature::{FIRE, FLASHES, GLOW};
 use super::hands::CANTED_BY;
 use super::hands::flash::Flash;
-use super::hands::smoke::Heat;
+use super::hands::silencer::Silencer;
+use super::hands::smoke::{Heat, QUIET_MORE};
 use super::level::{Lights, to_color};
 use super::shaders::WorldShader;
 use super::vision::{Sees, warmth};
 use super::voxel::{self, MeshArrays};
 use crate::content::appearance::Appearance;
-use crate::content::models::Placed;
+use crate::content::models::{Placed, Shape};
 use crate::content::outfit::{Outfit, glows};
 use crate::content::pack::Shines;
 use crate::logging::events;
@@ -50,6 +54,8 @@ pub struct Shining {
 struct Armed {
     body: Body,
     front: Option<Front>,
+    /// Lies over the one on their gun while that glows.
+    silencer: Option<Silencer>,
     /// What is seen of it now, or was last.
     outfit: Outfit,
     /// Which of two names its meshes have. Those that come next have the other one, as these are
@@ -70,11 +76,14 @@ pub struct Friend {
     flash: Flash,
     /// How many shots they have fired, so that no two look the same, and the step of the last one.
     shots: (u32, Option<u64>),
-    heat: Heat,
+    /// Each gun keeps its own.
+    heat: [Heat; 2],
     /// The steps at which they were hit last, and died.
     hurt: Option<u64>,
     died: Option<u64>,
     pointed: Cell<Option<Pointed>>,
+    /// Where their left hand is.
+    hand: Cell<Option<Placed>>,
     /// How much the left hand is on the gun, from 0 to 1, and when that was, in seconds.
     holds: Cell<(f32, f32)>,
 }
@@ -158,10 +167,11 @@ impl Friend {
             armed: [of(0)?, of(1)?],
             flash: Flash::new(&format!("friend {who}"), FIRE, camera, shader, manager)?,
             shots: (0, None),
-            heat: Heat::default(),
+            heat: Default::default(),
             hurt: None,
             died: None,
             pointed: Cell::new(None),
+            hand: Cell::new(None),
             holds: Cell::new((1.0, 0.0)),
         })
     }
@@ -187,11 +197,21 @@ impl Friend {
             gun: outfit.gun.clone().filter(|_| front.is_some()),
             ..outfit.clone()
         };
+        let silencer = shown.gun.as_ref().map(|gun| {
+            let around = (camera, shader, manager);
+            Silencer::new(&name, gun, &Shape::of_gun(gun)?, around)
+        });
+        let silencer = silencer.transpose().unwrap_or_else(|error| {
+            let error = format!("{error:#}");
+            tracing::warn!(event = events::DETAILS_MISSING, who, error);
+            None
+        });
         let body = Body::new(Dress::of(&shown, &name, 1.0)?, None, &add)?;
         pose::check(&body.shape)?;
         Ok(Armed {
             body,
             front,
+            silencer: silencer.flatten(),
             outfit,
             second,
         })
@@ -212,6 +232,9 @@ impl Friend {
             for mesh in armed.body.meshes() {
                 camera.remove(mesh);
             }
+            for mesh in armed.silencer.iter().flat_map(Silencer::nodes) {
+                camera.remove(mesh);
+            }
             let next = (place, !armed.second);
             *armed = Self::armed(self.who, next, appearance, (camera, shader, manager))?;
         }
@@ -225,7 +248,10 @@ impl Friend {
                 self.shots = (self.shots.0.wrapping_add(1), Some(step));
                 let armed = self.armed.get(usize::from(*weapon));
                 let front = armed.and_then(|armed| armed.front.as_ref());
-                self.heat.fire(1, front.is_some_and(|front| front.shells));
+                let shells = front.is_some_and(|front| front.shells);
+                if let Some(heat) = self.heat.get_mut(usize::from(*weapon)) {
+                    heat.fire(1, shells);
+                }
             }
             Event::Hurt { wound, .. } | Event::Hobbled { wound } | Event::Fell { wound } => {
                 self.hurt = Some(step);
@@ -240,8 +266,12 @@ impl Friend {
     /// Draw nothing of them, until they are shown again.
     pub fn leave(&self) {
         self.pointed.set(None);
+        self.hand.set(None);
         self.flash.hide();
-        self.armed.iter().for_each(|armed| armed.body.hide());
+        for armed in &self.armed {
+            armed.body.hide();
+            armed.silencer.iter().for_each(Silencer::hide);
+        }
     }
 
     /// `time` is in seconds.
@@ -255,13 +285,18 @@ impl Friend {
         let out = usize::from(player.hands.out()).min(1);
         let armed = &self.armed[out];
         self.armed[1 - out].body.hide();
+        let put_away = self.armed[1 - out].silencer.iter();
+        put_away.for_each(Silencer::hide);
         let [yaw, pitch] = moment.looks();
         let has_gun = armed.front.is_some();
+        let is_swung = has_gun && player.hands.is_swung();
+        let swings = is_swung.then(|| swinging::held(player, pose::lies(player)));
         let seen = Seen {
             player,
             yaw,
             pitch,
             has_gun,
+            swings,
             // Whoever joins later has not seen it.
             dead: (player.health.is_dead()).then(|| self.died.map_or(f32::MAX, since)),
             since_hurt: self.hurt.map_or(f32::MAX, since),
@@ -271,7 +306,13 @@ impl Friend {
         let mut moved = pose::of(&armed.body.shape, seen);
         // They look through the sight at its side.
         let rolled = CANTED_BY * player.hands.aimed() * player.hands.canted();
-        if let Some(front) = &armed.front {
+        let mut grasped = Grasped::ALONE;
+        if let Some(held) = &swings {
+            if dead.is_none() {
+                let much = self.holds_on(player, false, time);
+                grasped = armed.body.swing(&mut moved, held, much);
+            }
+        } else if let Some(front) = &armed.front {
             let much = self.holds_on(player, dead.is_some(), time);
             let body = &armed.body;
             body.take_with_both(&mut moved, front.support, rolled, much);
@@ -281,7 +322,7 @@ impl Friend {
             .turn_goggles(&armed.body.shape, &mut moved, player.goggles);
         let turned = Rotation::about(1, -yaw);
         let stance = armed.body.stance(&moved, feet, turned);
-        let stance = stance.with_gun_rolled(rolled);
+        let stance = stance.with_gun_rolled(rolled).with_haft(grasped);
         let stance = stance.with_magnifier_aside(player.hands.aside());
         let lit = |at: Vec3, piece: &str| {
             let light = lights.at(at, (eye - at).normalized());
@@ -293,6 +334,12 @@ impl Friend {
             }
         };
         armed.body.show(&stance, &lit, &|_| true);
+        let shape = &armed.body.shape;
+        let hand = shape.point("support").zip(shape.piece_with("support"));
+        self.hand.set(hand.map(|([x, y, z], piece)| {
+            let at = Vec3::new(x, y, z);
+            armed.body.put(&stance, piece, at)
+        }));
         let grip = armed.body.gun(&stance);
         let front = armed.front.as_ref().zip(grip);
         let pointed = front.map(|(front, grip)| Pointed {
@@ -301,8 +348,13 @@ impl Friend {
         });
         self.pointed.set(pointed);
         let Some((front, pointed)) = armed.front.as_ref().zip(pointed) else {
+            armed.silencer.iter().for_each(Silencer::hide);
             return self.flash.hide();
         };
+        if let Some(silencer) = &armed.silencer {
+            let light = lit(pointed.muzzle, "silencer");
+            silencer.show_over(pointed.grip, self.heat[out].glows(), light);
+        }
         let (number, last) = self.shots;
         let is_new = |at: u64| step.saturating_sub(at) < u64::from(FLASHES);
         let fires = front.flashes && last.is_some_and(is_new);
@@ -322,15 +374,28 @@ impl Friend {
         let much = before + (wanted - before).clamp(-most, most);
         self.holds.set((much, time));
         let mends = player.treating.map_or(0.0, |one| one.lowered());
-        let much = much * (1.0 - mends);
+        let throws = player.grenades.throwing().map_or(0.0, |one| one.lowered());
+        let much = much * (1.0 - mends) * (1.0 - throws);
         much * much * (3.0 - 2.0 * much)
     }
 
-    /// Where their gun smokes and how much, if it was fired too quickly and is shown. To be asked once
-    /// for each picture, `delta` seconds after the last.
-    pub fn smokes(&mut self, delta: f32) -> Option<(Vec3, f32)> {
-        self.heat.cool(delta);
-        Some((self.pointed.get()?.muzzle, self.heat.smokes()?))
+    /// The grenade in their hand, and where that is, if they are shown and about to throw one.
+    pub fn about_to_throw(&self, now: &Member) -> Option<(Explosive, Placed)> {
+        let throwing = now.player.grenades.throwing()?;
+        let at = self.hand.get().filter(|_| throwing.is_held())?;
+        Some((Explosive::Grenade(throwing.kind), at))
+    }
+
+    /// Where their gun smokes and how much, if it was fired too quickly and is shown. A silencer makes
+    /// that more than one. `out` is the gun in their hands. To be asked once for each picture, `delta`
+    /// seconds after the last.
+    pub fn smokes(&mut self, out: usize, delta: f32) -> Option<(Vec3, f32)> {
+        self.heat.iter_mut().for_each(|heat| heat.cool(delta));
+        let out = out.min(1);
+        let is_quiet = self.armed[out].silencer.is_some();
+        let much = self.heat[out].smokes(is_quiet)?;
+        let more = if is_quiet { QUIET_MORE } else { 1.0 };
+        Some((self.pointed.get()?.muzzle, much * more))
     }
 
     /// Where their shots come out, also while nothing is drawn of them.

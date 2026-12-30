@@ -1,0 +1,29 @@
+{
+  "id": "40mm_he",
+  "name": "40 mm HE",
+  "description": "Throws splinters where it comes down, but not before it has come fourteen metres.",
+  "tags": [
+    "ammo"
+  ],
+  "price": 1200,
+  "calibre": "core:40mm",
+  "pellets": 1,
+  "damage": 70,
+  "penetration": 14,
+  "speed": 76,
+  "pattern": 0.0,
+  "recoil": 1.0,
+  "loud": 1.3,
+  "stack": 4,
+  "bursts": {
+    "damage": 120,
+    "reach": 4.0,
+    "splinters": {
+      "count": 320,
+      "damage": 28,
+      "penetration": 12,
+      "reach": 13
+    }
+  },
+  "wakes_m": 14
+}

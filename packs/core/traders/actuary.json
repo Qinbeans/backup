@@ -3,9 +3,10 @@
   "id": "actuary",
   "call_sign": "ACTUARY",
   "deals_in": "insurance",
-  "place": 3,
+  "place": 4,
+  "charisma": 0,
   "says": ["I have seen your numbers.", "I would insure the gun."],
-  "sells": [],
+  "sells": {},
   "buys": [],
   "asks": 100,
   "pays": 0

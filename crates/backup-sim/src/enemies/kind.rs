@@ -1,4 +1,4 @@
-use super::{Charge, Faction, Flees, HitBoxes, Spray, Stalks};
+use super::{Calls, Charge, Current, Faction, Flees, HitBoxes, Mends, Quake, Spray, Stalks, Wits};
 use crate::health::Health;
 use crate::level::collision::Body;
 use crate::protocol::MOST_ENEMIES;
@@ -15,9 +15,13 @@ pub struct Kind {
     pub boxes: HitBoxes,
     /// With what it wears.
     pub health: Health,
+    /// How much damage the coils take that its current comes out of. 0 if it has none.
+    pub air: u16,
     /// Metres a second, while it knows of nobody and while it is after somebody.
     pub roams: f32,
     pub hunts: f32,
+    /// How far it goes from its own place, in metres, if it has one. 0 is anywhere.
+    pub keeps: u8,
     /// How far it can turn in a step.
     pub turns: u16,
     /// Metres from one footstep to the next, when it roams and when it hunts. The clips are made
@@ -44,6 +48,12 @@ pub struct Kind {
     pub flees: Option<Flees>,
     /// If it hunts the player over a large level.
     pub stalks: Option<Stalks>,
+    /// If it calls others to a player whom it sees.
+    pub calls: Option<Calls>,
+    /// What it does about grenades.
+    pub wits: Wits,
+    /// If it treats its wounds.
+    pub mends: Option<Mends>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -70,6 +80,8 @@ pub struct Attack {
     pub is_muffled: bool,
     /// How many rounds go into its gun, if it has one.
     pub holds: u8,
+    /// How long it stands there with an empty one until it has the next in it. 0 if it needs no time for that.
+    pub reload: u16,
     /// What those are, from the bottom of the magazine up and over again. Without any, all of them do
     /// the damage above.
     pub pattern: [Option<Load>; PATTERN],
@@ -77,6 +89,12 @@ pub struct Attack {
     pub spray: Option<Spray>,
     /// If it runs people down as well.
     pub charge: Option<Charge>,
+    /// If it sends a shock along the ground as well.
+    pub quake: Option<Quake>,
+    /// And if it stamps when somebody gets round it.
+    pub stamp: Option<Quake>,
+    /// If it sends current through the floor as well.
+    pub current: Option<Current>,
 }
 
 /// No more rounds than this come before the same ones again in the magazine of an enemy.
@@ -113,10 +131,10 @@ impl Attack {
     }
 }
 
-wire!(struct Attack { reach, wind_up, recover, damage, limbs, penetration, hits, shots, between, noise, is_muffled, holds, pattern, spray, charge });
+wire!(struct Attack { reach, wind_up, recover, damage, limbs, penetration, hits, shots, between, noise, is_muffled, holds, reload, pattern, spray, charge, quake, stamp, current });
 wire!(struct Load { round, damage, penetration, speed, glows });
 
-wire!(parts of Kind { faction, body, eyes, boxes, health, roams, hunts, turns, strides, weaves, flinches, staggers, sees, sees_in_dark, hears, tracks, startled, attack, flees, stalks });
+wire!(parts of Kind { faction, body, eyes, boxes, health, air, roams, hunts, keeps, turns, strides, weaves, flinches, staggers, sees, sees_in_dark, hears, tracks, startled, attack, flees, stalks, calls, wits, mends });
 
 /// By its place among those that the other side knows, or in full the first time.
 impl Wire for Kind {

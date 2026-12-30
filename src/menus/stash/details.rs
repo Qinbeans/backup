@@ -1,7 +1,7 @@
 //! What there is to know about a thing: its numbers as they are in the pack, with what is
 //! fitted to it counted in, and the shape that they make on a radar diagram.
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use backup_sim::STEP_RATE;
 use backup_sim::player::{Loading, Mode};
 use backup_sim::raid::ZERO;
@@ -10,7 +10,7 @@ use backup_sim::utils::angle::Turn;
 
 use super::contents;
 use crate::content::pack::{
-    Again, Ammo, Changes, Dot, Handled, Item, Level, Magazine, POINT, Region, SIDES, Weapon,
+    Again, Ammo, Changes, Dot, Handled, Item, Level, Magazine, POINT, Region, SIDES, Swing, Weapon,
     calibre_name, first_dot,
 };
 use crate::content::placeholders::{self, Loads};
@@ -83,7 +83,7 @@ pub struct Details {
 /// What something is compared with: its name, and how far along each axis it is.
 pub type Other = (String, Vec<f32>);
 
-fn number(what: &'static str, value: impl Into<String>) -> Number {
+pub(super) fn number(what: &'static str, value: impl Into<String>) -> Number {
     Number {
         what,
         value: value.into(),
@@ -106,7 +106,7 @@ fn along((from, to): (f32, f32), at: f32) -> f32 {
     ((at - from) / (to - from)).clamp(0.0, 1.0)
 }
 
-fn damage(pellets: u8, each: u16) -> String {
+pub(super) fn damage(pellets: u8, each: u16) -> String {
     if pellets > 1 {
         format!("{pellets} x {each}")
     } else {
@@ -130,6 +130,8 @@ impl Details {
         let grams = heavy(locker, id);
         let mut details = if placeholders::weapons().any(|gun| gun == kind) {
             gun(locker, id)?
+        } else if let Some(swing) = placeholders::swing(kind) {
+            swung(kind, &swing)?
         } else {
             match placeholders::loads(kind) {
                 Some(Loads::Magazine(magazine, round)) => {
@@ -334,7 +336,7 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
     let calibre = calibre_name(&calibre);
 
     let shares = vec![
-        f32::from(round.pellets) * f32::from(round.damage) / DAMAGE,
+        (f32::from(round.pellets) * f32::from(round.damage) / DAMAGE).min(1.0),
         (range / RANGE).min(1.0),
         rate / RATE,
         along(HANDLING, ready),
@@ -382,6 +384,27 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
     })
 }
 
+/// Of what is only swung. Nothing of it is on the diagram, which is about shots.
+fn swung(kind: &str, swing: &Swing) -> Result<Details> {
+    let folder = placeholders::looks(kind).model.context("it has no model")?;
+    let weapon = Weapon::load(folder)?;
+    Ok(Details {
+        name: weapon.name,
+        shape: None,
+        numbers: vec![
+            number("Used with", "both hands"),
+            number("Damage", swing.damage.to_string()),
+            number("Reach", format!("{:.1} m", swing.reach)),
+            number(
+                "A swing",
+                format!("{:.1} s", swing.takes_ms as f32 / 1000.0),
+            ),
+        ],
+        about: weapon.description,
+        fits: Vec::new(),
+    })
+}
+
 /// Metres a second from which on it is worth to say where a round goes far away.
 const FAR: u16 = 600;
 
@@ -417,8 +440,8 @@ fn of_round(ammo: &Ammo) -> Vec<Number> {
 
 fn shape_of_round(ammo: &Ammo) -> Shape {
     let shares = vec![
-        f32::from(ammo.pellets) * f32::from(ammo.damage) / DAMAGE,
-        f32::from(ammo.penetration) / PENETRATION,
+        (f32::from(ammo.pellets) * f32::from(ammo.damage) / DAMAGE).min(1.0),
+        (f32::from(ammo.penetration) / PENETRATION).min(1.0),
         f32::from(ammo.speed) / SPEED,
         along(ROUND_KICK, ammo.recoil),
     ];
@@ -613,6 +636,9 @@ fn plain(item: Item) -> Result<Details> {
     if item.hands.is_some() {
         numbers.push(number("Worn on", "hands"));
     }
+    if let Some(grenade) = &item.grenade {
+        numbers.extend(super::blasts::grenade(grenade));
+    }
     if let Some(medicine) = item.medicine {
         numbers.extend([
             number("Heals", medicine.heals.to_string()),
@@ -728,33 +754,39 @@ fn changed(changes: &Changes) -> impl Iterator<Item = Number> {
 
 #[cfg(test)]
 pub mod tests {
-    use backup_sim::stash::{Grid, Size, Slot, Stash};
+    use std::sync::OnceLock;
+
+    use backup_sim::stash::{Catalogue, Grid, Size, Slot, Stash};
 
     use super::*;
 
     /// One of each kind that there is, and a helmet, a vest and a gun that are worn.
     pub fn one_of_each() -> Locker {
+        static LAID_OUT: OnceLock<Stash> = OnceLock::new();
         let mut locker = Locker::unsaved().unwrap();
-        locker.stash = Stash::new(Size::new(60, 60));
-        let catalogue = &locker.catalogue;
+        locker.stash = LAID_OUT.get_or_init(|| lay_out(&locker.catalogue)).clone();
+        locker
+    }
+
+    /// Finding room for everything takes long, so that is done once for all tests.
+    fn lay_out(catalogue: &Catalogue) -> Stash {
+        let mut stash = Stash::new(Size::new(60, 60));
         for (kind, _) in placeholders::tagged().unwrap() {
             let item = catalogue.new_item(kind);
-            let added = locker.stash.add_anywhere(&item, Grid::Stash, catalogue);
-            let id = added.unwrap();
-            placeholders::fit_usual(&mut locker.stash, id, catalogue).unwrap();
+            let added = stash.add_anywhere(&item, Grid::Stash, catalogue);
+            placeholders::fit_usual(&mut stash, added.unwrap(), catalogue).unwrap();
         }
         for (kind, slot) in [
             ("placeholder:helmet", Slot::Helmet),
             ("placeholder:soft_vest", Slot::Vest),
             ("placeholder:bernard", Slot::FirstWeapon),
         ] {
-            let id = find(&locker, kind);
-            locker
-                .stash
-                .put(id, Place::Worn(slot), &locker.catalogue)
-                .unwrap();
+            let mut things = stash.things();
+            let (id, _) = things.find(|(_, packed)| packed.item.kind == kind).unwrap();
+            drop(things);
+            stash.put(id, Place::Worn(slot), catalogue).unwrap();
         }
-        locker
+        stash
     }
 
     fn find(locker: &Locker, kind: &str) -> Id {

@@ -10,6 +10,7 @@
   "tint": [2.1, 1.85, 1.7],
   "equipped": {"item": "core:mk4", "loot": 100},
   "inventory": [
+    {"item": "core:gn", "loot": 30},
     {"item": "core:stanag_magazine", "loot": 100, "pattern": ["core:5_56", "core:5_56", "core:5_56_tracer"]},
     {"item": "core:stanag_20_round_magazine_open_tip", "loot": 50},
     {"item": "core:5_56_open_tip", "loot": 60, "count": [10, 30]},
@@ -43,6 +44,15 @@
     "sees": 130,
     "hears": 16,
     "startled_ms": 600
+  },
+  "throws": {
+    "grenade": "core:gn",
+    "from": 9,
+    "to": 28,
+    "after_ms": 6000,
+    "wind_up_ms": 1500,
+    "every_ms": 5000,
+    "percent": 30
   },
   "attack": {
     "reach": 75,

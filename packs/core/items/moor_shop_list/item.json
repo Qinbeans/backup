@@ -1,0 +1,7 @@
+{
+  "id": "moor_shop_list",
+  "name": "Moor shop list",
+  "description": "A sheet with tape at its corners.",
+  "price": 5,
+  "model": "moor_shop_list.vox"
+}

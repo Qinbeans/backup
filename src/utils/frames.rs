@@ -17,6 +17,8 @@ const PICTURED: u32 = 60;
 pub struct Frames {
     limit: Option<u32>,
     shot: Option<PathBuf>,
+    /// More pictures of the same run, each of the frame with this number.
+    also: Vec<u32>,
     count: u32,
     /// In milliseconds, since the last report, each with the number of its frame.
     times: Vec<(f32, u32)>,
@@ -46,10 +48,11 @@ impl Rate {
 }
 
 impl Frames {
-    pub fn new(limit: Option<u32>, shot: Option<PathBuf>) -> Self {
+    pub fn new(limit: Option<u32>, shot: Option<PathBuf>, also: Vec<u32>) -> Self {
         Self {
             limit,
             shot,
+            also,
             count: 0,
             times: Vec::new(),
             rate: Rate::default(),
@@ -66,6 +69,12 @@ impl Frames {
         }
         if self.times.iter().map(|(ms, _)| ms).sum::<f32>() >= REPORT_EVERY * 1000.0 {
             self.report();
+        }
+        if let Some(path) = &self.shot
+            && self.also.contains(&self.count)
+        {
+            let path = path.with_extension(format!("{}.png", self.count));
+            manager.save_screenshot(&path.to_string_lossy());
         }
         if self.count == self.limit.unwrap_or(PICTURED) {
             // Saved once this frame is finished, which it still is after closing.

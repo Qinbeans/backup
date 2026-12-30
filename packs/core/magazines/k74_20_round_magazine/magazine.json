@@ -2,7 +2,7 @@
   "id": "k74_20_round_magazine",
   "name": "K74 20-round magazine",
   "description": "Short and light. Goes well with a K74U and a small pocket.",
-  "tags": ["magazine"],
+  "tags": ["magazine", "russian"],
   "price": 50,
   "calibres": ["core:5_45x39"],
   "holds": 20,

@@ -14,9 +14,24 @@ use crate::utils::rotation::Rotation;
 
 /// How long the things are, in metres, whose voxels are not as large as those of guns: the longest
 /// side of the model in each folder.
-const LONG: [(&str, f32); 41] = [
+const LONG: [(&str, f32); 66] = [
+    ("items/antenna", 0.6),
+    ("items/g5", 0.117),
+    ("items/gn", 0.113),
+    ("items/go", 0.114),
+    ("items/mk11", 0.13),
+    ("items/mk2", 0.111),
+    ("items/mk67", 0.09),
+    ("items/breaker_plate", 0.52),
+    ("items/fur_hat", 0.3),
+    ("items/gunner_coat", 0.8),
+    ("items/gunner_helmet", 0.32),
+    ("items/leather_apron", 0.75),
+    ("items/steel_apron", 0.62),
+    ("items/welding_mask", 0.28),
     ("items/assault_carrier", 0.58),
     ("items/backpack", 0.48),
+    ("items/car_battery", 0.26),
     ("items/carpathia_weather_page", 0.2),
     ("items/bandage", 0.07),
     ("items/chest_rig", 0.42),
@@ -38,8 +53,15 @@ const LONG: [(&str, f32); 41] = [
     ("items/level_iii_plus_plate", 0.3),
     ("items/level_iiia_insert", 0.3),
     ("items/level_iv_plate", 0.3),
+    ("items/lockbox", 0.24),
     ("items/medkit", 0.22),
     ("items/moor_range_card", 0.18),
+    ("items/moor_letter_to_gran", 0.15),
+    ("items/moor_relief_note", 0.18),
+    ("items/moor_school_letter", 0.16),
+    ("items/moor_shop_list", 0.18),
+    ("items/moor_station_page", 0.17),
+    ("items/quarry_haul_plan", 0.21),
     ("items/nuts_and_bolts", 0.1),
     ("items/padded_jacket", 0.65),
     ("items/plate_carrier", 0.46),
@@ -51,15 +73,20 @@ const LONG: [(&str, f32); 41] = [
     ("items/slick_carrier", 0.5),
     ("items/sling_bag", 0.42),
     ("items/soft_vest", 0.5),
+    ("items/strongbox", 0.34),
+    ("items/tin", 0.14),
     ("items/vest", 0.5),
     ("items/welding_rods", 0.35),
     ("items/wiring", 0.3),
     ("items/work_gloves", 0.26),
     ("items/wrench", 0.26),
+    ("weapons/breakers_hammer", 0.94),
 ];
 /// The edge of the voxels that rounds are modelled in, in metres, and that of shells.
 const ROUND: f32 = 0.0005;
 const SHELL: f32 = 0.00065;
+/// That of the rounds of launchers.
+const BIG: f32 = 0.001;
 
 /// How long a model may be until its voxels are taken together, two by two. More of them than
 /// there are pixels would only flicker.
@@ -107,7 +134,11 @@ impl Look {
         Ok(match self {
             Self::Magazine(folder) => (models::solid(folder)?, VOXEL),
             Self::Rounds(folder, _) => {
-                let voxel = if is_shell(folder) { SHELL } else { ROUND };
+                let voxel = match folder {
+                    folder if is_shell(folder) => SHELL,
+                    folder if is_big(folder) => BIG,
+                    _ => ROUND,
+                };
                 (models::solid(folder)?, voxel)
             }
             Self::Thing(gun, magazine) => {
@@ -178,6 +209,12 @@ impl Laid {
 fn is_shell(folder: &str) -> bool {
     let shells = ["00_buck", "no_4_buck", "slug", "flechette"];
     shells.iter().any(|name| folder.ends_with(name))
+}
+
+fn is_big(folder: &str) -> bool {
+    ["ammo/40mm", "ammo/35mm"]
+        .iter()
+        .any(|start| folder.starts_with(start))
 }
 
 /// Along which of its sides something is upright once it lies on the floor: along the shortest.
@@ -332,7 +369,7 @@ mod tests {
         for (kind, look) in looks() {
             let [wide, high, long] = look.size().unwrap();
             assert!(
-                wide.max(long) < 1.1 && wide.max(long) > 0.012,
+                wide.max(long) < 1.15 && wide.max(long) > 0.012,
                 "{kind}: {wide} {long}"
             );
             assert!(

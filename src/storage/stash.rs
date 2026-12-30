@@ -8,13 +8,16 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow, ensure};
+use backup_sim::character::{Stat, Stats};
+use backup_sim::explosives::GRENADES;
 use backup_sim::health::{Health, Region};
-use backup_sim::player::{KINDS, Loaded, Magazine, Weapon};
+use backup_sim::player::{KINDS, Loaded, Loading, Magazine, Weapon};
 use backup_sim::stash::{
     Catalogue, Denied, Grid, Id, Item, Layers, Packed, Place, Recipe, Size, Slot, Stash, Unmade,
 };
 use serde::{Deserialize, Deserializer, Serialize};
 
+use super::presets::{self, Preset};
 use super::{file, fitting, scopes};
 use crate::config::paths;
 use crate::content::appearance::Appearance;
@@ -23,7 +26,8 @@ use crate::content::looks::Looks;
 use crate::content::outfit::Outfit;
 use crate::content::pack::{self, Protection, SIDES};
 use crate::content::placeholders::{self, Loads, MOST_ROWS, STASH_SIZE};
-use crate::content::{recipes, traders};
+use crate::content::recipes;
+use crate::trade;
 
 /// What things were called in stashes saved before the guns had their names, and before there was a
 /// DTT for each gun.
@@ -50,8 +54,10 @@ const FIRST_MONEY: u32 = 500;
 /// Raised when old files need more than their fields to be understood. Since [`in_parts_since`], what
 /// a gun comes with can be taken off, so that it is only missing if it is not in the file. Since
 /// [`scopes::IN_TWO_PARTS`], a scope needs a mount, and since [`fitting::LIKE_REAL_ONES`] parts only
-/// go where the real ones do.
-const VERSION: u32 = fitting::LIKE_REAL_ONES;
+/// go where the real ones do. Since [`SECURED`], things can be in a secured container: an older game
+/// has to refuse such a file, or it would take it for a broken one.
+const VERSION: u32 = SECURED;
+const SECURED: u32 = fitting::LIKE_REAL_ONES + 1;
 
 pub const FILE: &str = "stash2.json";
 /// What it was called up to 0.6.2.
@@ -95,6 +101,9 @@ struct Saved {
     /// Whether the free kit was given since the last raid.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     was_helped: bool,
+    /// What can be built again at the gunbench.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    presets: Vec<Preset>,
     things: Vec<Thing>,
 }
 
@@ -172,6 +181,11 @@ enum SavedPlace {
         y: u8,
         turned: bool,
     },
+    Container {
+        x: u8,
+        y: u8,
+        turned: bool,
+    },
     Worn {
         slot: usize,
     },
@@ -191,6 +205,7 @@ impl SavedPlace {
                 Grid::Stash => Self::Stash { x, y, turned },
                 Grid::Backpack => Self::Backpack { x, y, turned },
                 Grid::Vest => Self::Vest { x, y, turned },
+                Grid::Container => Self::Container { x, y, turned },
                 Grid::Inside(_) => Self::Bag { x, y, turned },
             },
             Place::Worn(slot) => Self::Worn {
@@ -207,6 +222,7 @@ impl SavedPlace {
             Self::Stash { x, y, turned } => tiles(Grid::Stash, x, y, turned),
             Self::Backpack { x, y, turned } => tiles(Grid::Backpack, x, y, turned),
             Self::Vest { x, y, turned } => tiles(Grid::Vest, x, y, turned),
+            Self::Container { x, y, turned } => tiles(Grid::Container, x, y, turned),
             Self::Bag { x, y, turned } => tiles(Grid::Inside(bag?), x, y, turned),
             Self::Worn { slot } => Slot::ALL.get(slot).copied().map(Place::Worn),
         }
@@ -249,6 +265,11 @@ pub struct Locker {
     /// Whether the free kit was given since the last raid. There is only one for each, or it could be
     /// sold again and again.
     pub was_helped: bool,
+    /// What can be built again at the gunbench. It is only kept here, and nobody else knows of it.
+    pub presets: Vec<Preset>,
+    /// How much charisma they have, which decides what traders sell them. Their character keeps it: here it
+    /// is only as it was told last.
+    pub charisma: u8,
     /// What has not been looked at yet, on a body that is searched.
     pub unknown: BTreeSet<Id>,
     path: Option<PathBuf>,
@@ -292,7 +313,9 @@ impl Locker {
                 None
             },
         );
-        (locker.stash, locker.money, locker.made, locker.was_helped) = kept?;
+        let read = kept?;
+        (locker.stash, locker.money, locker.made) = (read.stash, read.money, read.made);
+        (locker.was_helped, locker.presets) = (read.was_helped, read.presets);
         Some(locker)
     }
 
@@ -305,6 +328,8 @@ impl Locker {
             money: FIRST_MONEY,
             made: BTreeSet::new(),
             was_helped: false,
+            presets: Vec::new(),
+            charisma: Stat::Charisma.first(),
             unknown: BTreeSet::new(),
             path: None,
             home: None,
@@ -316,7 +341,11 @@ impl Locker {
     pub fn with_a_pistol() -> Result<Self> {
         let mut locker = Self::unsaved()?;
         // What is in the pockets before what they are on.
-        for wanted in ["placeholder:g9_magazine", "placeholder:small_vest"] {
+        for wanted in [
+            "placeholder:g9_magazine",
+            "placeholder:small_vest",
+            "placeholder:tin",
+        ] {
             let is_it =
                 |p: &Packed| p.item.kind == wanted && !matches!(p.place, Place::Fitted { .. });
             let id = locker
@@ -331,10 +360,11 @@ impl Locker {
         Ok(locker)
     }
 
-    /// Something of everything, and it is kept nowhere.
+    /// Something of everything and all the charisma there is, and it is kept nowhere.
     pub fn with_everything() -> Result<Self> {
         let mut locker = Self::unsaved()?;
         locker.stash = placeholders::everything(&locker.catalogue)?;
+        locker.charisma = Stats::MOST;
         Ok(locker)
     }
 
@@ -376,9 +406,9 @@ impl Locker {
         }
         let read = file::read(&path, |saved| understand(saved, &locker.catalogue));
         let read = read.context(file::Unreadable("stash"))?;
-        if let Some((stash, money, made, was_helped)) = read {
-            (locker.stash, locker.money, locker.made) = (stash, money, made);
-            locker.was_helped = was_helped;
+        if let Some(read) = read {
+            (locker.stash, locker.money, locker.made) = (read.stash, read.money, read.made);
+            (locker.was_helped, locker.presets) = (read.was_helped, read.presets);
         }
         locker.path = Some(path);
         Ok(locker)
@@ -475,7 +505,10 @@ impl Locker {
     /// What is in the tube of a gun, as the rules know it, if it has one.
     pub fn tube_in(&self, gun: Id, weapon: &Weapon) -> Result<Option<Magazine>> {
         let item = self.stash.get(gun).map(|packed| &packed.item);
-        let Some(item) = item.filter(|item| self.catalogue.has_tube(item)) else {
+        // One without room beside its barrel takes single rounds as well: it has a tube for none.
+        let takes_shells = matches!(weapon.loading, Loading::Shells { .. });
+        let is_fed = |item: &&Item| takes_shells || self.catalogue.has_tube(item);
+        let Some(item) = item.filter(is_fed) else {
             return Ok(None);
         };
         Ok(Some(weapon.magazine.filled(numbers(&item.layers)?)))
@@ -560,7 +593,7 @@ impl Locker {
     pub fn stock(&self) -> Result<Stock> {
         let mut stock = Stock::default();
         for (id, Packed { item, place }) in self.stash.things() {
-            if !matches!(place, Place::Tiles { .. }) || !place.goes_along() {
+            if !place.is_at_hand() {
                 continue;
             }
             match placeholders::loads(&item.kind) {
@@ -583,6 +616,18 @@ impl Locker {
             }
         }
         Ok(stock)
+    }
+
+    /// How many grenades of each kind are within reach.
+    pub fn grenades(&self) -> [u8; GRENADES] {
+        let near = self.stash.things().filter(|(_, p)| p.place.is_at_hand());
+        placeholders::count_grenades(near.map(|(_, packed)| packed.item.kind.as_str()))
+    }
+
+    /// Whether there still is what they hold, if they are about to throw a grenade. It is one of those
+    /// within reach until it leaves the hand, so none of them may go anywhere else before.
+    pub fn has_in_hand(&self, held: Option<u8>) -> bool {
+        held.is_none_or(|kind| self.grenades()[usize::from(kind) % GRENADES] > 0)
     }
 
     /// What comes along into a raid: the weapons and the armour that are worn. What they are
@@ -648,6 +693,8 @@ impl Locker {
             money: 0,
             made: BTreeSet::new(),
             was_helped: false,
+            presets: Vec::new(),
+            charisma: Stat::Charisma.first(),
             unknown: BTreeSet::new(),
             path: None,
             home: self.path.clone(),
@@ -664,10 +711,13 @@ impl Locker {
         }
     }
 
-    /// What is left of what was taken along by whoever does not come back: nothing.
+    /// What is left of what was taken along by whoever does not come back: the secured container
+    /// and what is in it.
     pub fn lost(&self) -> Self {
+        let kept = self.stash.clone().take_kept();
+        let room = self.stash.room(Grid::Stash, &self.catalogue);
         Self {
-            stash: Stash::new(self.stash.room(Grid::Stash, &self.catalogue)),
+            stash: Stash::restored(room, kept, self.stash.next()),
             unknown: BTreeSet::new(),
             ..self.clone()
         }
@@ -725,7 +775,7 @@ impl Locker {
         let mut things = self.stash.things();
         let has_gun = things.any(|(id, p)| placeholders::is_gun(&p.item.kind) && is_whole(id));
         drop(things);
-        let price = traders::cheapest_gun(&self.catalogue)?;
+        let price = trade::cheapest_gun(self);
         let can_buy = price.is_some_and(|price| self.money >= price);
         if self.was_helped || has_gun || can_buy {
             return Ok(false);
@@ -855,6 +905,7 @@ impl Locker {
             made: self.made.clone(),
             rows: self.rows(),
             was_helped: self.was_helped,
+            presets: self.presets.clone(),
             things,
         };
         if let Err(error) = file::write(path, &saved) {
@@ -937,8 +988,14 @@ fn add(
     added.map_err(|why| anyhow!("things could not be moved: {why:?}"))
 }
 
-/// What is in a file: the things, the money, what was made, and whether the free kit was given.
-type Read = (Stash, u32, BTreeSet<String>, bool);
+/// What is in a file.
+struct Read {
+    stash: Stash,
+    money: u32,
+    made: BTreeSet<String>,
+    was_helped: bool,
+    presets: Vec<Preset>,
+}
 
 /// Everything goes through the rules again, so a doctored file cannot pack more than fits.
 fn understand(saved: Saved, catalogue: &Catalogue) -> Result<Read> {
@@ -948,6 +1005,7 @@ fn understand(saved: Saved, catalogue: &Catalogue) -> Result<Read> {
         made,
         rows,
         was_helped,
+        presets,
         mut things,
     } = saved;
     // Worn things first: without the backpack there is no room in it.
@@ -1043,7 +1101,13 @@ fn understand(saved: Saved, catalogue: &Catalogue) -> Result<Read> {
     if version < scopes::IN_TWO_PARTS {
         money = money.saturating_add(scopes::add_mounts(&mut stash, catalogue));
     }
-    Ok((stash, money, made, was_helped))
+    Ok(Read {
+        stash,
+        money,
+        made,
+        was_helped,
+        presets: presets::read(presets),
+    })
 }
 
 #[cfg(test)]
@@ -1129,8 +1193,8 @@ pub(super) mod tests {
         let locker = Locker::unsaved().unwrap();
         assert_eq!(
             locker.stash.things().count(),
-            7,
-            "the pistol with its parts and magazine, and two more"
+            8,
+            "the pistol with its parts and magazine, and three more"
         );
         let kit = Kit {
             weapons: [Some(Gun::new("weapons/g9")), None],
@@ -1240,16 +1304,27 @@ pub(super) mod tests {
         pack.stash.add(bag, place, &pack.catalogue).unwrap();
         let id = pack.stash.add(found, tiles_at(0, 0), &pack.catalogue);
         pack.stash.stow(id.unwrap(), &pack.catalogue).unwrap();
+        // But not what is secured.
+        let secured = pack.catalogue.new_item("placeholder:wiring");
+        let added = (pack.stash).add_anywhere(&secured, Grid::Container, &pack.catalogue);
+        added.unwrap();
 
         pack.lost().send_home().unwrap();
         locker.bring_home(&pack.lost()).unwrap();
         for home in [&locker, &Locker::at(path).unwrap()] {
-            let kinds: Vec<_> = home
+            let mut kinds: Vec<_> = home
                 .stash
                 .things()
                 .map(|(_, p)| p.item.kind.clone())
                 .collect();
-            assert_eq!(kinds, ["placeholder:bandage"]);
+            // Where they lie says nothing about which came first.
+            kinds.sort_unstable();
+            let kept = [
+                "placeholder:bandage",
+                "placeholder:tin",
+                "placeholder:wiring",
+            ];
+            assert_eq!(kinds, kept);
             assert_eq!(home.money, money);
         }
         fs::remove_dir_all(folder).unwrap();
@@ -1288,7 +1363,7 @@ pub(super) mod tests {
         assert!(!locker.help_out().unwrap(), "there is a gun");
 
         // Rich enough to buy one, or not.
-        let price = traders::cheapest_gun(&locker.catalogue).unwrap().unwrap();
+        let price = trade::cheapest_gun(&locker).unwrap();
         locker.stash = Stash::new(STASH_SIZE);
         locker.money = price;
         assert!(!locker.help_out().unwrap());
@@ -1410,7 +1485,7 @@ pub(super) mod tests {
             assert_eq!((again.rows(), &again.made), (locker.rows(), &locker.made));
             locker = again;
         }
-        assert_eq!((locker.rows(), locker.made.len()), (31, 5));
+        assert_eq!((locker.rows(), locker.made.len()), (31, 7));
 
         // Down there things are kept too, also by whoever comes home from a raid.
         let last = corner(30);
@@ -1424,7 +1499,7 @@ pub(super) mod tests {
             let mut things = again.stash.things();
             assert!(things.any(|(_, packed)| packed.place == place), "{place:?}");
         }
-        assert_eq!((again.rows(), again.made.len()), (31, 5));
+        assert_eq!((again.rows(), again.made.len()), (31, 7));
         fs::remove_dir_all(folder).unwrap();
     }
 
@@ -1907,6 +1982,40 @@ pub(super) mod tests {
     }
 
     /// They were still in one piece when other guns were not any more.
+    /// From before the XRC had magazines of its own: it keeps the one that it was loaded with.
+    #[test]
+    fn a_gun_keeps_the_mk7_magazine_of_an_old_save() {
+        let (folder, path) = new_file();
+        let old = r#"{"version": 4, "money": 100, "rows": 13, "things": [
+            {"kind": "placeholder:xrc", "in": "worn", "slot": 0, "count": 43, "fitted": {
+                "barrel": "placeholder:xrc_stub",
+                "magazine": "placeholder:mk7_drum_magazine_8_6_blk_copper"}},
+            {"kind": "placeholder:mk7_magazine", "in": "stash", "x": 0, "y": 0,
+                "turned": false, "count": 7},
+            {"kind": "placeholder:mk7_25_round_magazine", "in": "stash", "x": 2, "y": 0,
+                "turned": false, "count": 0}]}"#;
+        fs::write(&path, old).unwrap();
+        let locker = Locker::at(path.clone()).unwrap();
+        let counts = |locker: &Locker| {
+            let things = locker.stash.things();
+            let magazines = things.filter(|(_, p)| p.item.kind.contains("magazine"));
+            let counts = magazines.map(|(_, p)| (p.item.kind.clone(), p.item.count));
+            let mut counts: Vec<_> = counts.collect();
+            counts.sort();
+            counts
+        };
+        let mk7 = |kind: &str, count| (format!("placeholder:mk7_{kind}"), count);
+        let there = [
+            mk7("25_round_magazine", 0),
+            mk7("drum_magazine_8_6_blk_copper", 43),
+            mk7("magazine", 7),
+        ];
+        assert_eq!(counts(&locker), there);
+        locker.save();
+        assert_eq!(counts(&Locker::at(path).unwrap()), there);
+        fs::remove_dir_all(folder).unwrap();
+    }
+
     #[test]
     fn old_shotguns_get_their_parts_once() {
         let folder = std::env::temp_dir().join(format!("backup-stash-{}", uuid::Uuid::new_v4()));

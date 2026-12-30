@@ -36,8 +36,11 @@ a level III plate stops 30, III+ stops 40 and IV stops 50. `slows` is how many p
 
 | Round | Damage | Penetration | Speed | Slows | Beside |
 | --- | --- | --- | --- | --- | --- |
-| 9x39 ball | 58 | 23 | 290 | 1.7 (estimate) | 300 BLK subsonic, 50 and 18: a bullet that is wider, 13% heavier and has steel in it |
-| 9x39 armour piercing | 50 | 38 | 290 | 1.7 (estimate) | Goes through III and is stopped by III+ and IV |
+| 9x39 ball | 64 | 27 | 290 | 1.7 (estimate) | 58 and 23 until 0.8.0, which players found too weak. As much as 7.62x39, for whoever puts up with how it falls |
+| 9x39 heavy ball | 70 | 20 | 290 | 1.5 (estimate) | Below 8.6 BLK subsonic, 72 and 20, which has a quarter more energy |
+| 9x39 sniper | 62 | 34 | 290 | 1.7 (estimate) | Between the ball and the armour piercing one |
+| 9x39 armour piercing | 54 | 42 | 290 | 1.7 (estimate) | 50 and 38 until 0.8.0. Goes through III+, and is stopped by IV as the real one is |
+| 9x39 hardened | 60 | 45 | 290 | 1.7 (estimate) | The best there is, so it is only found |
 | 7.62x39 ball | 64 | 29 | 718 | 11.8 | 300 BLK ball, 60 and 28: 14% more energy |
 | 7.62x39 armour piercing | 56 | 43 | 718 (that of the ball) | 11.8 | 5.56 armour piercing, 38 and 49: steel and not tungsten |
 | 5.45x39 ball | 47 | 29 | 880 | 10.0 | 5.56 ball, 50 and 29: 10% less energy, flies better and kicks less |
@@ -45,6 +48,10 @@ a level III plate stops 30, III+ stops 40 and IV stops 50. `slows` is how many p
 | 8.6 BLK subsonic | 72 | 20 | 320 | 1.2 (estimate) | 300 BLK subsonic with 40% more energy |
 | 8.6 BLK copper | 80 | 33 | 600 | 8.9 | 300 BLK copper, 55 and 34: as much energy for its width, and a third more in all |
 
+- **Three more of 9x39, added for 0.8.0**, seen in search results only *(s)*: the SPP, a round for snipers that gets through more and was to
+  take the place of the SP-5, and the 7N12 (BP), which was to do so for the SP-6 [r1]; and a commercial ball with 278 grains (18 g) at
+  about 290 m/s, sold by Wolf [seller]. How much more the first two get through was not found, so their numbers are estimates. The
+  PAB-9 was left out: it is a cheaper SP-6, and a gun takes five kinds at most.
 - The weight of a whole 8.6 is an estimate from its bullet and a case of 6.5 Creedmoor: 30 and 26 g.
 - 7N23 flies like the ball round in the game, as nobody says how fast it is.
 

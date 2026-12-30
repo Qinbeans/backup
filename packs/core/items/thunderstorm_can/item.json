@@ -3,7 +3,7 @@
   "name": "Thunderstorm can",
   "description": "Takes the place of the front grip. The rubber is for the hand.",
   "price": 690,
-  "tags": ["attachment"],
+  "tags": ["attachment", "russian"],
   "model": "thunderstorm_can.vox",
   "changes": {"loud": 0.35, "flash": 0.0, "recoil": 0.9, "raise_ms": 1.14, "draw_ms": 1.1, "aimed": 0.94}
 }

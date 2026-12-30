@@ -124,7 +124,7 @@ pub fn deals() -> Page {
 
 /// Whether a line is written in amber.
 pub fn warns(line: &str) -> bool {
-    let refused = ["NOT ", "NO ", "AGAIN", "NOTHING", "THE PRICE"];
+    let refused = ["NOT ", "NO ", "AGAIN", "NOTHING", "THE PRICE", "TAKES"];
     line.starts_with("WIP") || refused.iter().any(|start| line.starts_with(start))
 }
 

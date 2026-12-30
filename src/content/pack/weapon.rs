@@ -8,7 +8,7 @@ use backup_sim::utils::angle::Turn;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::{Again, Ammo, Changes, Dot, Item, Magazine, Terms, extends, file};
+use super::{Again, Ammo, Changes, Dot, Item, Magazine, Swing, Terms, extends, file, swing};
 use crate::config::paths;
 
 /// `weapons/<id>/weapon.json`
@@ -30,6 +30,9 @@ pub struct Weapon {
     pub tags: Vec<String>,
     /// Beside this file.
     pub model: String,
+    /// What it does if it is no gun, but only swung with both hands. Then all of the file that is about shots
+    /// and loading is left out.
+    pub swing: Option<Swing>,
     pub calibre: String,
     /// The full ids of those that fit.
     #[serde(default)]
@@ -240,7 +243,7 @@ pub struct Jump {
 }
 
 /// The nearest number of the rules' steps, but at least one.
-fn steps(ms: u32) -> u16 {
+pub(super) fn steps(ms: u32) -> u16 {
     let steps = (ms * STEP_RATE + 500) / 1000;
     steps.clamp(1, u32::from(u16::MAX)) as u16
 }
@@ -255,7 +258,7 @@ impl Weapon {
     pub fn load(folder: &str) -> Result<Self> {
         let name = folder.strip_prefix("weapons/");
         let name = name.with_context(|| format!("{folder} is no weapon"))?;
-        let read = Value::Object(extends::read("weapon", name)?);
+        let read = Value::Object(swing::filled(extends::read("weapon", name)?)?);
         let path = paths::core_pack()?.join(folder).join("weapon.json");
         let read = || -> Result<Self> {
             let weapon: Self = serde_json::from_value(read)?;
@@ -340,6 +343,7 @@ impl Weapon {
             slows: ammo.flight(speed).slows,
             noise: noise.round().clamp(1.0, 255.0) as u8,
             muffled: changes.loud < MUFFLED,
+            bursts: ammo.bursting(speed),
             traces: ammo
                 .tracer
                 .map_or([0; 2], |tracer| [tracer.lights, tracer.burns_out]),
@@ -348,6 +352,9 @@ impl Weapon {
 
     /// The full ids of the rounds that it can fire with these things on it, the usual one first.
     pub fn fires(&self, fitted: &Fitted) -> Result<Vec<String>> {
+        if self.swing.is_some() {
+            return Ok(Vec::new());
+        }
         let muzzle = self.muzzle(fitted);
         let mut all = match &self.tube {
             Some(tube) => tube.shells.clone(),
@@ -378,6 +385,10 @@ impl Weapon {
             folder.rsplit('/').next() == Some(&self.id),
             "id is not the folder's name"
         );
+        if let Some(swing) = &self.swing {
+            ensure!(self.places.is_empty(), "swing: nothing goes on it");
+            return swing.check();
+        }
         let all = &self.selector[..];
         ensure!(
             all.len() <= POSITIONS,
@@ -412,9 +423,13 @@ impl Weapon {
         use StageName::{Bolt, MagazineIn, MagazineOut, Pump, Shell, SlideForward};
         match &self.tube {
             Some(tube) => {
-                ensure!(tube.holds > 0, "tube.holds has to be more than 0");
                 ensure!(self.magazines.is_empty(), "it has a tube and magazines");
                 ensure!(stages == [Shell, Pump], "reload has to be shell and pump");
+                let is_worked = self.reload[1].ms > 0;
+                ensure!(
+                    is_worked == all.contains(&Selector::Pump) && (tube.holds > 0 || !is_worked),
+                    "a drum or a single barrel has no pump, and a pump takes some ms"
+                );
             }
             None if has_bolt => ensure!(
                 stages == [MagazineOut, MagazineIn, Bolt],
@@ -469,6 +484,8 @@ impl Weapon {
             changes.with_context(|| format!("without.{place}"))?;
         }
         let stages = self.reload.iter().map(|stage| ("reload.ms", stage.ms));
+        // One without a pump says 0 there.
+        let stages = stages.filter(|(_, ms)| *ms > 0 || self.tube.is_none());
         for (field, ms) in stages.chain([
             ("recoil.recover_ms", self.recoil.recover_ms),
             ("check_ms", self.check_ms),
@@ -501,6 +518,9 @@ impl Weapon {
 
     /// What the rules have to know, with these things fitted.
     pub fn rules(&self, fitted: &Fitted) -> Result<player::Weapon> {
+        if let Some(swing) = &self.swing {
+            return Ok(swing.rules());
+        }
         let changes = self.changes(fitted);
         let changed = |ms: u32, by: f32| steps((ms as f32 * by) as u32);
         let first = self.takes().first().context("nothing can be loaded")?;
@@ -525,7 +545,8 @@ impl Weapon {
                 let magazine = player::Magazine {
                     kind: usual,
                     holds,
-                    rounds: holds,
+                    // One lies before the barrel already, if nothing has to be worked for that.
+                    rounds: holds + u8::from(self.reload[1].ms == 0),
                     round: usual,
                     mixed: Mixed::NONE,
                     change: 100,
@@ -534,7 +555,11 @@ impl Weapon {
                 };
                 let loading = Loading::Shells {
                     each: changed(stage(0), changes.shell_ms),
-                    pump: steps(stage(1)),
+                    // One without a pump says 0, and stays so.
+                    pump: match stage(1) {
+                        0 => 0,
+                        ms => steps(ms),
+                    },
                 };
                 (magazine, loading)
             }
@@ -577,6 +602,7 @@ impl Weapon {
             check: steps(self.check_ms),
             settings: first_dot(fitted).map_or(1, |dot| dot.settings() as u8),
             ranges: first_dot(fitted).map_or(1, Dot::ranges),
+            finds: (first_dot(fitted).and_then(|dot| dot.finds_range_to_m)).unwrap_or(0),
             canted: self.canted(fitted),
             magnifier: magnifier(fitted),
             // Of two that shine, the one that is seen from further off.
@@ -589,6 +615,7 @@ impl Weapon {
             again: fitted
                 .values()
                 .find_map(|item| Some(self.again(item.again?))),
+            swing: None,
         })
     }
 }
@@ -618,7 +645,8 @@ mod tests {
         let load = |name| Weapon::load(&format!("weapons/{name}")).unwrap();
         let all = ["novacain", "giselle", "mk4", "mk16"].map(load);
         // A stock for a rifle tube goes on no carbine tube, and a burst group in no plain receiver.
-        let own = ["trigger", "stock"];
+        // And only one of them is as strong as a launcher under it needs.
+        let own = ["trigger", "stock", "under"];
         for weapon in &all {
             for other in &all {
                 let shared = |weapon: &Weapon| {
@@ -823,9 +851,11 @@ mod tests {
         let [jukebox, xrc, mk7] = ["jukebox", "xrc", "mk7"].map(|gun| rules(gun, &[]));
         for gun in [jukebox, xrc] {
             assert_eq!(gun.selector, [Some(Safe), Some(Semi), None, None]);
-            assert_eq!(gun.magazine.holds, mk7.magazine.holds);
             assert!(gun.round(gun.magazine.round).speed < 340);
         }
+        let [light, usual, steel] = [jukebox, mk7, xrc].map(|gun| gun.magazine);
+        assert_eq!([light.holds, usual.holds, steel.holds], [18, 20, 22]);
+        assert!(light.kind == usual.kind && steel.kind == usual.kind);
         assert!(jukebox.aim_steps < xrc.aim_steps && jukebox.draw < xrc.draw);
         assert!(xrc.recoil.up < jukebox.recoil.up && xrc.spread[1] < jukebox.spread[1]);
     }

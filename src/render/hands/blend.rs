@@ -57,6 +57,19 @@ impl Blend {
         });
     }
 
+    /// The same for what looks as it did after every turn by so many degrees. It never goes back by a whole
+    /// one.
+    pub fn change_alike(&mut self, wanted: Placed, takes: f32, alike: f32) {
+        self.shown = self.shown.map(|shown| {
+            let off = Off::between(wanted, shown);
+            let turned = off.turn.length().max(0.001);
+            let left = turned - (turned / alike).round() * alike;
+            let turn = off.turn * (left / turned);
+            Off { turn, ..off }.on(wanted)
+        });
+        self.change(wanted, takes);
+    }
+
     /// How far what was shown last is from this, in metres.
     pub fn way_to(&self, wanted: Placed) -> f32 {
         self.shown
@@ -173,6 +186,27 @@ mod tests {
         assert!(way.is_sorted() && way[5] > 0.45 && way[5] < 0.55, "{way:?}");
         assert!(way[10] > 0.97);
         assert!((way[11] - 1.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn a_drum_does_not_turn_back() {
+        for (from, left) in [
+            (0.0, 0.0),
+            (60.0, 0.0),
+            (180.0, 0.0),
+            (70.0, 10.0),
+            (110.0, -10.0),
+        ] {
+            let turned = |degrees| Placed {
+                turn: Rotation::about(1, degrees),
+                by: Vec3::ZERO,
+            };
+            let mut blend = Blend::default();
+            blend.follow(turned(from), DELTA);
+            blend.change_alike(turned(0.0), 12.0 * DELTA, 60.0);
+            let off = blend.follow(turned(0.0), 0.0).turn.as_one() - turned(left).turn.as_one();
+            assert!(off.length() < 0.1, "{from}: {off:?}");
+        }
     }
 
     #[test]

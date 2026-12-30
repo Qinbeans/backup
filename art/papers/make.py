@@ -4,6 +4,7 @@ this script.
 
 LEVELS is a folder with the ground plans, one for each map:
     cargo run -p backup-sim --example blocks -- 1 dam > LEVELS/dam.txt
+LEVELS can be `-` instead: then only the pages without a drawing are made, which are in pages.py.
 The papers leave out whatever would be of use: ways in and out, what can be searched, and who is there.
 Needs numpy, scipy and PIL."""
 import json
@@ -16,6 +17,7 @@ from PIL import Image
 from scipy.ndimage import gaussian_filter, map_coordinates
 
 import letters
+import pages
 from sheet import Land, Sheet, far, fitted, noise
 
 
@@ -274,6 +276,38 @@ def carpathia_weather_page(land):
     return sheet
 
 
+def quarry_haul_plan(land):
+    """A photocopy of the pit from above, which somebody had on their knee in a lorry."""
+    sheet = Sheet("quarry_haul_plan", 288, 182, (214, 192, 150), 5)
+    grey, pencil, red = (108, 92, 74), (62, 56, 52), (168, 62, 36)
+    left, top, wide, high = 62, 20, 162, 154
+    # The pit and what is around it: every rock face is a line.
+    part = gaussian_filter(land.top.astype(float), 1.2)[110:530, 100:540]
+    height = shaken(sheet, put(sheet, fitted(part, wide, high), left, top), 0.8)
+    inside = (sheet.x > left + 1) & (sheet.x < left + wide - 2) & (sheet.y > top + 1) & (sheet.y < top + high - 2)
+    sheet.ink(sheet.contours(height, 13) & inside, grey, 0.75, 0.25)
+    sheet.ink(inside & (height < 27) & ((sheet.x + sheet.y) % 5 == 0), grey, 0.35, 0.3)
+    for (ax, ay), (bx, by) in (((left, top), (left + wide, top)), ((left, top + high), (left + wide, top + high)), ((left, top), (left, top + high)), ((left + wide, top), (left + wide, top + high))):
+        sheet.line([(ax, ay), (bx, by)], grey, much=0.7)
+    at = lambda x, z: (left + (x - 50) / 220 * wide, top + (z - 55) / 210 * high)
+    # Down on one road and up on the other, as he drove it.
+    for begins, colour in ((312, red), (132, pencil)):
+        way = []
+        for i in range(60):
+            share = i / 59
+            turn = np.radians(begins + share * 450)
+            out = 88 - 50 * share + 7 * np.cos(3 * turn - np.radians(60))
+            way.append(at(160 + out * np.sin(turn), 156 - out * np.cos(turn)))
+        sheet.line(way, colour, bend=0.7, dash=(8, 4), much=0.85, worn=0.2)
+        sheet.arrow(way[2:5], colour)
+    x, y = at(164, 150)
+    sheet.ring(x, y, 11, 10, pencil, turns=1.6)
+    sheet.folds((96, 192), (91,), light=20, dark=22)
+    sheet.stain(250, 146, 12, (150, 104, 62), 0.4)
+    sheet.stain(30, 60, 8, (150, 112, 74), 0.3)
+    return sheet
+
+
 def folded(name, picture, palette):
     """As it lies there: folded up, with what is on it, coarsely."""
     wide, high = 26, 20
@@ -307,14 +341,16 @@ def main(levels, pack):
     papers.mkdir(exist_ok=True)
     for hand in letters.HANDS:
         letters.save(hand, papers)
-    for make in (factory_floor_plan, forest_walking_map, dam_blueprint, moor_range_card, carpathia_weather_page):
-        name = make.__name__
-        picture = make(Land(Path(levels) / f"{name.split('_')[0]}.txt")).save(papers)
-        model, points = folded(name, picture, 24)
-        folder = Path(pack) / "items" / name
+    sheets = [make() for make in pages.ALL]
+    if levels != "-":
+        for make in (factory_floor_plan, forest_walking_map, dam_blueprint, moor_range_card, carpathia_weather_page, quarry_haul_plan):
+            sheets.append(make(Land(Path(levels) / f"{make.__name__.split('_')[0]}.txt")))
+    for sheet in sheets:
+        model, points = folded(sheet.name, sheet.save(papers), 24)
+        folder = Path(pack) / "items" / sheet.name
         folder.mkdir(exist_ok=True)
-        (folder / f"{name}.vox").write_bytes(model)
-        (folder / f"{name}.points.json").write_text(points)
+        (folder / f"{sheet.name}.vox").write_bytes(model)
+        (folder / f"{sheet.name}.points.json").write_text(points)
 
 
 if __name__ == "__main__":

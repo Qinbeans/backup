@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use anyhow::{Result, ensure};
+use backup_sim::explosives::Grenades;
 use backup_sim::player::{Hands, Magazine};
 use backup_sim::stash::{Grid, Id, Item, Layers, Place, Size, Slot, put_on};
 
@@ -129,8 +130,8 @@ pub fn count(
     let stash = &mut pack.stash;
     let known: BTreeMap<u32, Magazine> =
         (hands.magazines().iter().filter_map(|m| Some((m.id?, m)))).collect();
-    // Not what is in a bag that lies there: nobody has that with them.
-    let in_pack = |place: Place| matches!(place, Place::Tiles { .. }) && place.goes_along();
+    // Not what is in a bag that lies there: nobody has that with them. Nor what is secured.
+    let in_pack = Place::is_at_hand;
     let there: Vec<(Id, Option<Loads>)> = stash
         .things()
         .filter(|(_, packed)| in_pack(packed.place))
@@ -157,6 +158,21 @@ pub fn count(
         stash.use_rounds(kind, &Grid::CARRIED, gone);
     }
     has_changed
+}
+
+/// Take away the grenades that were thrown since.
+pub fn count_grenades(pack: &mut Locker, grenades: &Grenades) {
+    let there = pack.grenades();
+    for (number, kind) in (0u8..).zip(placeholders::grenades()) {
+        let gone = there[usize::from(number)].saturating_sub(grenades.left(number));
+        let own = pack.stash.things();
+        let own = own.filter(|(_, p)| p.place.is_at_hand() && p.item.kind == kind);
+        let own: Vec<Id> = own.map(|(id, _)| id).take(gone.into()).collect();
+        for id in own {
+            // It has just been found there.
+            let _ = pack.stash.use_up(id, &pack.catalogue);
+        }
+    }
 }
 
 /// Put magazines that came out of a gun into a pocket or the backpack, if there is room for them.

@@ -1,0 +1,7 @@
+{
+  "id": "quarry_haul_plan",
+  "name": "Quarry haul plan",
+  "description": "Which lorry goes where, in pencil. Dust in every fold.",
+  "price": 10,
+  "model": "quarry_haul_plan.vox"
+}

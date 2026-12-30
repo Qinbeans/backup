@@ -3,6 +3,7 @@
 mod close;
 mod clouds;
 mod flat;
+mod hazes;
 mod picture;
 mod screen;
 
@@ -13,8 +14,9 @@ use beam::{Manager, Shader};
 pub use close::CloseShader;
 pub use clouds::{Clouds, CloudsAt, with_clouds};
 pub use flat::flat;
+pub use hazes::{HAZES, Haze, Hazes};
 pub use picture::{PictureLook, PictureShader};
-pub use screen::{Reticle, ScreenShader, minute};
+pub use screen::{Double, Reticle, ScreenShader, WAVES, Wave, minute};
 
 use super::vision::{Told, Vision, whole};
 use crate::storage::file::Advice;
@@ -68,6 +70,7 @@ pub struct WorldShader {
     other_reach: i32,
     told: Told,
     clouds: Clouds,
+    hazes: Hazes,
 }
 
 impl WorldShader {
@@ -106,6 +109,7 @@ impl WorldShader {
             other_reach: shader.get_location("otherReach"),
             told: Told::of(&shader),
             clouds: Clouds::of(&shader),
+            hazes: Hazes::of(&shader),
             shader,
         })
     }
@@ -113,6 +117,11 @@ impl WorldShader {
     /// Have clouds lie there, as they are seen from a place. They stay so, and none is none.
     pub fn clouds(&self, clouds: Option<CloudsAt>, from: Vec3) {
         self.clouds.set(&self.shader, clouds, from);
+    }
+
+    /// Have dust hang there, after `clouds` was told where the eye is. It stays so.
+    pub fn hazes(&self, hazes: &[Haze]) {
+        self.hazes.set(&self.shader, hazes);
     }
 
     /// Light everything up from the muzzle, from 0, not at all, to 1. It stays so.

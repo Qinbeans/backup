@@ -19,6 +19,7 @@
     {"item": "core:threadcutter_magazine", "loot": 40},
     {"item": "core:9x39", "loot": 60, "count": [8, 20]},
     {"item": "core:9x39_armour_piercing", "loot": 20, "count": [4, 10]},
+    {"item": "core:9x39_hardened", "loot": 6, "count": [3, 8]},
     {"item": "core:bandage", "loot": 90},
     {"item": "core:medkit", "loot": 40},
     {"item": "core:psst_scope", "loot": 5}

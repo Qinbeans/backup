@@ -1,5 +1,5 @@
 {
-  "_": "A machine, see ugv_saw.json. It keeps its lamp on whoever it is after.",
+  "_": "A machine, see ugv_saw.json. It keeps its lamp on whoever it is after, and calls bandits to them.",
   "id": "ugv_mast",
   "name": "UGV Mast",
   "experience": 30,
@@ -10,7 +10,9 @@
   "inventory": [
     {"item": "core:scrap", "loot": 40},
     {"item": "core:wiring", "loot": 55},
-    {"item": "core:nuts_and_bolts", "loot": 40}
+    {"item": "core:nuts_and_bolts", "loot": 40},
+    {"item": "core:car_battery", "loot": 20},
+    {"item": "core:antenna", "loot": 20}
   ],
   "health": {
     "head": 15,
@@ -52,5 +54,6 @@
     "damage": 7,
     "limbs": {"legs": 5, "arms": 1},
     "penetration": 10
-  }
+  },
+  "calls": {"of": "bandits", "within": 25, "takes_ms": 2500, "every_ms": 20000}
 }

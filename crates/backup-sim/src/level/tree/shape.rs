@@ -172,6 +172,12 @@ impl Shape {
         if tree.kind == TreeKind::Post {
             let up = UP * (high + ROOTS);
             prisms.push(Prism::new(root, up, [0.25, 0.22], true));
+        } else if tree.kind == TreeKind::Bush {
+            // The upper one bulges out of the lower one, so that it looks round.
+            for (low, wide) in [(0.15, 0.9), (high * 0.5, 0.68)] {
+                tiers.push(Tier::new(foot, [low, high * 0.8 + low * 0.3], wide, any()));
+            }
+            widest = 0.9;
         } else if let Some((crown, _)) = tree.crown() {
             let from = crown as f32 * BLOCK_SIZE;
             if from > 0.0 {
@@ -345,6 +351,7 @@ mod tests {
         for (kind, size) in [
             (TreeKind::Pine, 18),
             (TreeKind::Spruce, 5),
+            (TreeKind::Bush, 3),
             (TreeKind::Dead, 9),
             (
                 TreeKind::Log {

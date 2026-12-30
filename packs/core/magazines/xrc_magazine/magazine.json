@@ -1,0 +1,10 @@
+{
+  "id": "xrc_magazine",
+  "name": "XRC magazine",
+  "description": "Two more than usual, in folded steel. You could drive tent pegs with it.",
+  "tags": ["magazine"],
+  "price": 140,
+  "calibres": ["core:6_8_spicy", "core:7_62", "core:8_6_blk"],
+  "holds": 22,
+  "part_of": "core:mk7"
+}

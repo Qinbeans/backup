@@ -10,7 +10,8 @@
   "inventory": [
     {"item": "core:scrap", "loot": 60},
     {"item": "core:wiring", "loot": 30},
-    {"item": "core:nuts_and_bolts", "loot": 40}
+    {"item": "core:nuts_and_bolts", "loot": 40},
+    {"item": "core:car_battery", "loot": 15}
   ],
   "health": {
     "head": 20,

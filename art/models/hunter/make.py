@@ -164,14 +164,14 @@ def body(head, *clothes):
     return posing.with_feet(b, b.with_hands(parts, "support"), people.ANKLE)
 
 
-def write(pack, name, parts):
+def write(pack, name, parts, bearing=people.CALM):
     out = pack / "npcs" / name
     out.mkdir(parents=True, exist_ok=True)
     b.vox(out / f"{name}.vox", [p.cells for p in parts])
     rig = b.rig(parts)
     for one in rig:
         one["model"] = one["model"].replace("bandit.vox", f"{name}.vox")
-    clips = people.armed(b, people.CALM, r.arms, r.seen_from, b.die)
+    clips = people.armed(b, bearing, r.arms, r.seen_from, b.die)
     whole = {"name": name.capitalize(), "parts": rig, "clips": clips}
     (out / f"{name}.rig.json").write_text(json.dumps(whole, default=float))
     print(name, {p.name: int((p.cells > 0).sum()) for p in parts}, len(b.PALETTE), "colours")

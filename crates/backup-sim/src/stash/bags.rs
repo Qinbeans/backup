@@ -9,7 +9,7 @@ use super::{Catalogue, Grid, Id, Packed, Place, Refusal, Size, Stash, lies_there
 impl Grid {
     /// The grid that has its room from what is worn there.
     fn given_at(place: Place) -> Option<Self> {
-        let mut grids = Self::CARRIED.into_iter();
+        let mut grids = Self::WORN.into_iter();
         grids.find(|grid| grid.given_by().map(Place::Worn) == Some(place))
     }
 }

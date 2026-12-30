@@ -1,0 +1,7 @@
+{
+  "id": "moor_school_letter",
+  "name": "Moor school letter",
+  "description": "A printed sheet, folded twice.",
+  "price": 5,
+  "model": "moor_school_letter.vox"
+}

@@ -12,7 +12,8 @@
     "trigger": [
       "core:mk4_trigger", "core:mk16_trigger", "core:novacain_trigger", "core:giselle_trigger",
       "core:timmy_trigger", "core:dtt_ar15"
-    ]
+    ],
+    "under": ["core:slanted_foregrip", "core:finger_stop", "core:leaning_tower", "core:crooked_stub", "core:mn40gl_rail"]
   },
   "comes_with": {
     "sight": "core:mk4_irons",

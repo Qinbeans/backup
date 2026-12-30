@@ -22,7 +22,8 @@ class Bearing:
     walk: how high the hips are, how much that changes, how far they go to a side, tip and turn, how high a foot is
     lifted, and how far each is from the middle. run: the same.
     looks: where the head goes while standing, by the part of the time: up, to a side, and how much of that
-    the shoulders do. seconds: how long that takes."""
+    the shoulders do. seconds: how long that takes.
+    far: how many metres two steps of a run are, the part of them that a foot is down, and how far ahead it comes down."""
     lean: tuple
     wide: tuple
     soft: float
@@ -31,6 +32,7 @@ class Bearing:
     run: tuple
     looks: tuple
     seconds: float
+    far: tuple = (1.70, 0.36, 9.0)
 
 
 # Loose: he leans on one hip, rolls his shoulders, and looks wherever he likes.
@@ -110,7 +112,7 @@ class People:
             return self.walker.gait(metres / VOXEL, carries, ahead, lift, hip, bob, lean, sway, roll, twist, apart, rest, strikes, leaves, late)
         _, walks, runs = self.how.lean
         return (gait(self.how.walk, walks, swings[0], 1.10, 0.60, 11.5, 18, 38, 0),
-                gait(self.how.run, runs, swings[1], 1.70, 0.36, 9.0, 6, 48, 0.13))
+                gait(self.how.run, runs, swings[1], *self.how.far, 6, 48, 0.13))
 
 
 def unarmed(b, die):
@@ -185,7 +187,25 @@ def unarmed(b, die):
         "arm_left": [(0, (52, 6, 0)), (1, (22, 14, 0))], "forearm_left": [(0, (96, 0, -30)), (1, (48, 0, 0))],
         "arm_right": [(0, (-12, -30, 0)), (1, (24, -10, 0))], "forearm_right": [(0, (46, 0, 0)), (1, (40, 0, 0))],
     })
-    return dict(stand=stand, walk=walk, run=run, startled=startled, wind_up=wind_up, swing=swing, aim=aim, shoot=shoot, hurt=hurt, die=die)
+    # Both arms come up before his face.
+    duck = he.posed(0.35, ducked(he), {
+        "arm_left": [(0, (22, 14, 0)), (0.5, (62, 4, 0)), (1, (56, 4, 0))], "forearm_left": [(0, (48, 0, 0)), (0.5, (104, 0, -24)), (1, (100, 0, -24))],
+        "arm_right": [(0, (24, -10, 0)), (0.5, (62, -6, 0)), (1, (58, -6, 0))], "forearm_right": [(0, (40, 0, 0)), (0.5, (92, 0, 16)), (1, (90, 0, 16))],
+    })
+    return dict(stand=stand, walk=walk, run=run, startled=startled, wind_up=wind_up, swing=swing, aim=aim, shoot=shoot, hurt=hurt, duck=duck, die=die)
+
+
+def ducked(he):
+    """Down on his right knee in a moment, his head between his shoulders and his eyes ahead."""
+    side, far = he.how.wide
+    return {
+        "torso": [(0, (he.how.lean[0], 0, 0)), (0.4, (-30, 0, -6)), (1, (-26, 0, -6))],
+        "move": [(0, (0, 0, -0.8)), (0.4, (0, -2.5, -12.4)), (1, (0, -2.5, -12))],
+        "head": [(0, (0, 0, 0)), (0.4, (6, 0, 6)), (1, (14, 0, 6))],
+        "foot_left": [(0, (-side, far, 0)), (0.4, (-side, far + 4, 0)), (1, (-side, far + 4, 0))],
+        # Its toes stay on the floor, behind the knee.
+        "foot_right": [(0, (side, -far, 0, 0)), (0.4, (side + 0.5, -12.2, 0, -70)), (1, (side + 0.5, -12.2, 0, -70))],
+    }
 
 
 def struck(he):
@@ -204,7 +224,7 @@ def armed(b, bearing, arms, seen_from, die):
     he = People(b, bearing)
     # Muzzle down and across him, both hands on it. The butt stays at his shoulder.
     low = (2.0, 8.0, 38.0, -28.0, 34.0)
-    if bearing is CALM:
+    if bearing.looks is CALM.looks:
         low = (1.5, 8.0, 36.5, -20.0, 44.0)
     gaits = []
     for own, swing in zip(he.gaits((lambda _: {}, lambda _: {})), (1.2, 4)):
@@ -248,4 +268,6 @@ def armed(b, bearing, arms, seen_from, die):
         "head": [(at, (5, 0, 10 + side * 0.4)) for at, side in turns], **he.feet(6.0),
     }, arms([(0, half)]), True, 36)
     hurt = he.posed(0.14, struck(he), arms([(0, (low[0], low[1] - 1, low[2], low[3] - 14, low[4] + 8)), (1, low)], 3))
-    return dict(stand=stand, walk=walk, run=run, startled=startled, wind_up=aim, swing=swing, aim=aim, shoot=shoot, search=search, hurt=hurt, die=die)
+    # The gun stays before him, as he carries it.
+    duck = he.posed(0.35, ducked(he), arms([(0, low), (1, low)], 4))
+    return dict(stand=stand, walk=walk, run=run, startled=startled, wind_up=aim, swing=swing, aim=aim, shoot=shoot, search=search, hurt=hurt, duck=duck, die=die)

@@ -2,7 +2,8 @@
 //! of another faction. Of several players it is the same with whoever is in the way to one of them.
 
 use super::behaviour::Blow;
-use super::{Enemy, Foe, HitBox, Whom};
+use super::{Call, Enemy, Foe, HitBox, Whom};
+use crate::explosives::Live;
 use crate::health::{Limb, Side, Wound};
 use crate::party::Party;
 use crate::protocol::{By, Did, Event, Events, Harm};
@@ -16,6 +17,10 @@ pub(crate) struct Friends<'a> {
     pub struck: Vec<Struck>,
     /// Players who stood in fire that was meant for another one.
     pub burnt: Vec<(Foe, Blow)>,
+    /// What the others get to know of.
+    pub calls: Vec<Call>,
+    /// What they have thrown or fired that will go off.
+    pub thrown: Vec<Live>,
 }
 
 /// Who was hit, and where.
@@ -36,11 +41,22 @@ pub(crate) struct Struck {
 }
 
 impl Friends<'_> {
-    /// Who is first on the way from here, no further than this, and where.
-    pub fn first(&self, from: Vec3, direction: Vec3, within: f32) -> Option<(usize, f32, &HitBox)> {
+    /// Who is first on the way of a shot from here, no further than this, and where. Somebody who keeps to a place and
+    /// those who stand before them shoot past each other.
+    pub fn first(
+        &self,
+        shooter: &Enemy,
+        from: Vec3,
+        direction: Vec3,
+        within: f32,
+    ) -> Option<(usize, f32, &HitBox)> {
         let all = self.all.iter().enumerate();
         let met = all.filter_map(|(who, friend)| {
-            let (near, part) = friend.as_ref()?.first_hit(from, direction)?;
+            let friend = friend.as_ref()?;
+            if friend.shoots_past(shooter) {
+                return None;
+            }
+            let (near, part) = friend.first_hit(from, direction)?;
             (near < within).then_some((who, near, part))
         });
         met.min_by(|a, b| a.1.total_cmp(&b.1))
@@ -57,7 +73,7 @@ impl Friends<'_> {
         direction: Vec3,
         within: f32,
     ) -> bool {
-        let friend = self.first(from, direction, within);
+        let friend = self.first(shooter, from, direction, within);
         let friend = friend.map(|(who, near, part)| (near, Part::Enemy(who, *part)));
         let within = friend.as_ref().map_or(within, |(near, _)| *near);
         let player = self.first_player(whom, from, direction, within);
@@ -104,7 +120,7 @@ impl Friends<'_> {
     /// Hit whoever is in between, if somebody is. `way` is all of it, to whom this was meant for.
     pub fn is_in_the_way(&mut self, shooter: &Enemy, whom: &Whom, from: Vec3, way: Vec3) -> bool {
         let (direction, within) = (way.normalized(), way.length());
-        let met = self.first(from, direction, within);
+        let met = self.first(shooter, from, direction, within);
         let is_caught = met.is_some_and(|(who, ..)| !whom.is_number(who))
             || self.first_player(whom, from, direction, within).is_some();
         is_caught && self.hit(shooter, whom, from, direction, within)
@@ -119,6 +135,10 @@ impl Whom {
 }
 
 impl Enemy {
+    fn shoots_past(&self, other: &Self) -> bool {
+        self.stalk.is_with(&other.stalk) && (self.kind.keeps > 0 || other.kind.keeps > 0)
+    }
+
     /// A shell that burst there hits somebody else as hard as this.
     pub(super) fn blasts(&self, who: usize, other: &Self, burst: Vec3, damage: u16) -> Struck {
         let parts = || other.kind.boxes.iter();
@@ -128,6 +148,19 @@ impl Enemy {
             part: Part::Enemy(who, part.unwrap_or(HitBox::new(Limb::Torso, burst, burst))),
             direction: (other.middle() - burst).normalized(),
             at: other.middle(),
+            damage,
+            penetration: self.kind.attack.penetration,
+        }
+    }
+
+    /// A shock in the ground gets to somebody else.
+    pub(super) fn shakes_legs(&self, who: usize, other: &Self, damage: u16) -> Struck {
+        let at = other.feet();
+        let limb = Limb::LEGS[who % 2];
+        Struck {
+            part: Part::Enemy(who, HitBox::new(limb, at, at)),
+            direction: (at - self.feet()).normalized(),
+            at,
             damage,
             penetration: self.kind.attack.penetration,
         }
@@ -177,7 +210,12 @@ impl Struck {
             return;
         };
         let side = Side::hit(self.direction, enemy.facing);
-        let wound: Wound = part.hurt(&mut enemy.health, side, self.damage, self.penetration);
+        let before = enemy.health;
+        let wound: Wound = {
+            let pierces = Some(self.penetration);
+            enemy.is_hurt(&part, side, self.damage, pierces, events)
+        };
+        let wound = enemy.keeps_a_rest(&before, wound);
         enemy.is_hit_by(by, self.at, wound, events);
     }
 }
@@ -191,7 +229,9 @@ impl Blow {
         let direction = enemy.position - by.position;
         let side = Side::hit(direction, enemy.facing);
         let limb = self.region.hit(direction, enemy.facing, self.chance);
+        let before = enemy.health;
         let wound = (enemy.health).hurt(limb, side, self.damage, self.penetration);
+        let wound = enemy.keeps_a_rest(&before, wound);
         enemy.is_hit_by(by, enemy.middle(), wound, events);
     }
 }
@@ -206,6 +246,9 @@ impl Blow {
         let direction = member.player.position - from;
         let side = Side::hit(direction, yaw);
         let limb = self.region.hit(direction, yaw, self.chance);
+        if self.how == Harm::Quake {
+            member.player.hands.is_shaken();
+        }
         let health = &mut member.player.health;
         let event = Event::Hurt {
             by: By::Enemy(by.number),

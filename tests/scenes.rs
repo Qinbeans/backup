@@ -111,7 +111,7 @@ fn raids_can_be_entered_again_and_again() {
         (&app, screen),
         store,
         Sheet::default(),
-        Frames::new(None, None),
+        Frames::new(None, None, Vec::new()),
     )
     .unwrap();
     stage.show_new(

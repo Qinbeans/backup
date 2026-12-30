@@ -3,7 +3,7 @@
   "name": "K9 hider",
   "description": "Slotted, with a collar behind it. The K9 can locks onto that.",
   "price": 90,
-  "tags": ["attachment"],
+  "tags": ["attachment", "russian"],
   "model": "k9_hider.vox",
   "calibres": ["core:9x39"],
   "changes": {"flash": 0.35}

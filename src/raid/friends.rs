@@ -60,16 +60,18 @@ const MADE: [Made; MOST_PLAYERS - 1] = [
         magazines: ["g9_magazine", "00_buck"],
     },
     Made {
-        guns: [("mk16", &[]), PISTOL],
+        guns: [("mk16", &[]), ("breakers_hammer", &[])],
         helmet: "helmet",
         goggles: None,
         vest: "soft_vest",
-        magazines: ["stanag_magazine", "g9_magazine"],
+        magazines: ["stanag_magazine", "stanag_magazine"],
     },
 ];
 /// How many of the magazines they have at most, and how many bandages.
 const MAGAZINES: usize = 5;
 const BANDAGES: usize = 2;
+/// And one of each of these, to throw.
+const GRENADES: [&str; 3] = ["mk67", "mk2", "g5"];
 /// How far they let one go ahead, and from where on they run, in metres.
 const STAYS: f32 = 3.5;
 const RUNS: f32 = 9.0;
@@ -138,7 +140,8 @@ impl Made {
             }
         }
         let magazines = std::iter::repeat_n(self.magazines, MAGAZINES).flatten();
-        for thing in std::iter::repeat_n("bandage", BANDAGES).chain(magazines) {
+        let more = std::iter::repeat_n("bandage", BANDAGES).chain(GRENADES);
+        for thing in more.chain(magazines) {
             // They have as many as there is room for.
             let _ = stash.add_along(&catalogue.new_item(&kind(thing)), catalogue);
         }

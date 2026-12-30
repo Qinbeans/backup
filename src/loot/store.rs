@@ -12,7 +12,7 @@ use backup_sim::utils::angle::Turn;
 use backup_sim::utils::rng::Rng;
 use backup_sim::utils::vec3::Vec3;
 
-use super::carrier::{Armed, Carrier, FINDS};
+use super::carrier::{Carrier, FINDS};
 use super::ground::{Grounds, REACH};
 use super::messages::{Answer, Ask, Floor, Laid};
 use super::pile::{Found, Pile, Where};
@@ -301,8 +301,12 @@ impl Store {
                 }
                 Ask::Do(deed) => {
                     self.settle_others(who, rules)?;
+                    let member = rules.raid().state().players.get(who);
+                    let held = member.and_then(|member| member.player.grenades.held());
                     let is_done = self.with(who, |carrier, pile| {
                         let Some(pile) = pile else { return false };
+                        let before =
+                            held.map(|_| (carrier.pack.stash.clone(), pile.unknown.clone()));
                         let Locker {
                             stash, catalogue, ..
                         } = &mut carrier.pack;
@@ -311,7 +315,14 @@ impl Store {
                         stash.keep_unknown(&mut pile.unknown);
                         // They could not know how it goes, or have just got to know it.
                         carrier.is_stale |= is_blind;
-                        is_done
+                        match before {
+                            // It would fly, and still be where they have put it.
+                            Some(before) if !carrier.pack.has_in_hand(held) => {
+                                (carrier.pack.stash, pile.unknown) = before;
+                                false
+                            }
+                            _ => is_done,
+                        }
                     });
                     self.done(who, is_done, rules.raid().state());
                     if let Some(carrier) = self.carrier_mut(who).filter(|_| is_done) {
@@ -366,30 +377,29 @@ impl Store {
         Ok(all)
     }
 
-    /// They are out of the raid. Returns what they have to take home, once, and nothing for whoever
-    /// did not get out.
+    /// They are out of the raid. Returns what they have to take home, once. For whoever did not get
+    /// out that is what is secured.
     pub fn leave(&mut self, who: u8, rules: &mut impl Rules) -> Result<Option<Locker>> {
         self.look_after(rules)?;
         self.close(who, rules)?;
         let answers = self.tell(rules)?;
         self.answers.extend(answers);
         if self.carrier(who).is_some_and(|one| one.is_dead) {
-            return Ok(None);
+            let carrier = self.carriers[usize::from(who)].as_mut();
+            return Ok(carrier.map(|carrier| carrier.pack.clone()));
         }
         let member = rules.raid().state().players.get(who);
         let member = member.filter(|member| member.out == Some(Out::Escaped));
         let carrier = self.carriers.get_mut(usize::from(who));
         let carrier = carrier.and_then(Option::take);
-        let home = carrier.zip(member).map(|(carrier, member)| {
-            let player = &member.player;
-            let (hands, health) = (&player.hands, &player.health);
-            carrier.home(&self.kinds, hands, health)
-        });
+        let home = carrier
+            .zip(member)
+            .map(|(carrier, member)| carrier.home(&self.kinds, &member.player));
         Ok(home)
     }
 
     /// Those who are dead leave what they had, those who are gone have nothing open, and those who
-    /// gave up have nothing.
+    /// gave up have only what is secured.
     fn look_after(&mut self, rules: &mut impl Rules) -> Result<()> {
         for who in self.all() {
             let is_dead = self.carrier(who).is_none_or(|one| one.is_dead);
@@ -402,7 +412,11 @@ impl Store {
             };
             match member.out {
                 Some(Out::Escaped) => {}
-                Some(Out::GaveUp) => self.carriers[usize::from(who)] = None,
+                Some(Out::GaveUp) => {
+                    if let Some(carrier) = self.carriers[usize::from(who)].as_mut() {
+                        carrier.lose();
+                    }
+                }
                 None => self.dies(who, member)?,
             }
         }
@@ -414,8 +428,7 @@ impl Store {
             return Ok(());
         };
         let catalogue = carrier.pack.catalogue.clone();
-        let (hands, health) = (&member.player.hands, &member.player.health);
-        let had = carrier.fall(&self.kinds, hands, health)?;
+        let had = carrier.fall(&self.kinds, &member.player)?;
         let pile = Pile {
             things: had.things,
             worn: had.worn,
@@ -436,8 +449,7 @@ impl Store {
             return Ok(());
         };
         let kinds = self.kinds.clone();
-        let (hands, health) = (&member.player.hands, &member.player.health);
-        self.with(who, |carrier, _| carrier.count(&kinds, hands, health));
+        self.with(who, |carrier, _| carrier.count(&kinds, &member.player));
         self.see(who, now);
         // What they have put away is not in their hands any more, and must not be put away again.
         self.restock(who, rules)
@@ -448,7 +460,8 @@ impl Store {
         // A gun that lies there now can still be in their hands, with what is in it.
         let changes = self.with(who, |carrier, _| {
             let has_restocked = std::mem::take(&mut carrier.has_restocked);
-            has_restocked.then(|| anyhow::Ok([carrier.restock()?, carrier.burden()]))
+            has_restocked
+                .then(|| anyhow::Ok([carrier.restock()?, carrier.grenades(), carrier.burden()]))
         });
         for change in changes.transpose()?.into_iter().flatten() {
             rules.change(who, change, None);
@@ -675,7 +688,10 @@ impl Store {
                     return Ok(None);
                 };
                 let chance = Npc::chance((who, before), self.chance);
-                let (npc, left) = (cast.npc(who.into()), enemy.left());
+                let (npc, left) = (
+                    cast.npc(who.into()),
+                    [enemy.left(), enemy.grenades(), enemy.launched()],
+                );
                 Pile::body(npc, (&enemy.health, left), chance, self.next, all)?
             }
             Where::Container(number) => {
@@ -724,20 +740,20 @@ impl Store {
         // What they wear is with them, whatever lies there.
         let worn = carrier.pack.kit().rules()?;
         rules.change(who, carrier.restock()?, None);
+        rules.change(who, carrier.grenades(), None);
         let (armour, plates) = (worn.armour, worn.plates);
         rules.change(who, Change::Wear { armour, plates }, None);
         rules.change(who, carrier.burden(), None);
         for (place, armed) in changed {
-            let (gun, carried) = armed
-                .map(
-                    |Armed {
-                         gun,
-                         weapon,
-                         loaded,
-                     }| (gun, (weapon, loaded)),
-                )
-                .unzip();
-            rules.change(who, Change::Carry { place, carried }, gun.as_ref());
+            let under = armed.as_ref().and_then(|one| one.under);
+            let carried = armed.as_ref().map(|one| (one.weapon, one.loaded));
+            let gun = armed.map(|one| one.gun);
+            let change = Change::Carry {
+                place,
+                carried,
+                under,
+            };
+            rules.change(who, change, gun.as_ref());
             self.answers
                 .push((Some(who), Answer::Carries { place, gun }));
         }
@@ -828,7 +844,7 @@ impl Store {
     pub fn take_home(&mut self, who: u8, raid: &Raid) -> Locker {
         let player = &raid.state().players[who];
         let carrier = self.carriers[usize::from(who)].take().unwrap();
-        carrier.home(&self.kinds, &player.hands, &player.health)
+        carrier.home(&self.kinds, player)
     }
 
     /// What a player has with what is in front of them, and what they have not found of that.

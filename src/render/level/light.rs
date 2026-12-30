@@ -61,6 +61,8 @@ pub struct Lights {
     daylight: Option<Daylight>,
     /// The ways to the sun and the moon that shadows are known for.
     ways: Option<[Vec3; WAYS]>,
+    /// Whether the ground is dry, see [`Air::dry`].
+    pub is_dry: bool,
     /// What it is like now.
     now: RwLock<Now>,
 }
@@ -102,6 +104,7 @@ impl Lights {
             tops: Tops::of(level),
             daylight: air.inside.map(|_| Daylight::of(level)),
             ways: day.map(|day| std::array::from_fn(|i| day.towards(way(i)))),
+            is_dry: air.dry,
             now: RwLock::new(Now::of(air)),
         };
         let parts: Vec<_> = thread::scope(|scope| {

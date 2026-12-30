@@ -28,6 +28,8 @@ const APART: f32 = 0.03;
 const LOOKED_AT: f32 = 0.06;
 /// How far the ground may be from flat below something, in metres, and how steep it may be.
 const UNEVEN: f32 = 0.04;
+/// How far the ground may fall away below something that lies on its highest place there.
+const HOLLOW: f32 = 0.06;
 const STEEP: f32 = 1.1;
 /// How many blocks further down things may fall: from the roof of a lorry.
 const FALLS: i32 = 8;
@@ -220,7 +222,7 @@ fn lies(
     if !is_free(&spot) {
         return None;
     }
-    let mut highest = 0.0f32;
+    let (mut highest, mut lowest) = (0.0f32, 0.0f32);
     let steps = half.map(|half| ((half + APART) * 2.0 / LOOKED_AT).ceil().max(1.0) as i32);
     for i in 0..=steps[0] {
         for j in 0..=steps[1] {
@@ -237,6 +239,10 @@ fn lies(
             }
             if is_below {
                 highest = highest.max(over);
+                lowest = lowest.min(over);
+                if highest - lowest > HOLLOW {
+                    return None;
+                }
             }
             let place = Vec3::new(place.x, top, place.z);
             if thin(high.max(0.3)).is_stuck(level, place) {
@@ -417,7 +423,9 @@ mod tests {
                 let at = spot.at + spot.turn.turn(Vec3::new(u, 0.0, v));
                 // The top of the block below, which can be drawn as a slope up to the next one.
                 let mut top = ((at.y - 0.02) / BLOCK_SIZE).ceil() * BLOCK_SIZE + BLOCK_SIZE;
-                while !level.block_at(Vec3::new(at.x, top - 0.1, at.z)).is_solid() {
+                // Twigs over it are not the ground. Whether it is in them is looked at below.
+                let is_ground = |block: Block| block.is_solid() && block != Block::Needles;
+                while !is_ground(level.block_at(Vec3::new(at.x, top - 0.1, at.z))) {
                     top -= BLOCK_SIZE;
                 }
                 let ground = Vec3::new(at.x, top, at.z);

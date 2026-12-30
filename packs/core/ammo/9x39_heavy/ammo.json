@@ -1,0 +1,18 @@
+{
+  "_": "After a commercial round with 278 grains (18 g) in a full jacket. Almost no steel in it.",
+  "id": "9x39_heavy",
+  "name": "9x39 heavy ball",
+  "description": "All lead, and as much of it as goes into the case. For whoever forgot their vest.",
+  "tags": ["ammo", "russian"],
+  "price": 200,
+  "calibre": "core:9x39",
+  "pellets": 1,
+  "damage": 70,
+  "penetration": 20,
+  "speed": 290,
+  "slows": 1.5,
+  "pattern": 1.0,
+  "recoil": 1.08,
+  "loud": 1.0,
+  "stack": 30
+}

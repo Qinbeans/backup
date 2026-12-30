@@ -1,0 +1,10 @@
+{
+  "id": "lockbox",
+  "name": "Lockbox",
+  "description": "Steel, with a key that you never lose. What is in it is yours, dead or alive.",
+  "price": 1400,
+  "tags": [
+    "container"
+  ],
+  "model": "lockbox.vox"
+}

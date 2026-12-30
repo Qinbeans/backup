@@ -196,3 +196,30 @@ fn a_charge_is_announced_and_whoever_steps_aside_leaves_him_dazed_at_the_wall() 
         }
     }
 }
+
+/// The UGV Mast calls others unless its camera breaks before that.
+#[test]
+fn a_mast_that_is_shot_in_time_calls_nobody() {
+    for shoots in [false, true] {
+        let mut raid = raid(hall(), "ugv_mast", 8.0, true);
+        let (mut signs, mut calls) = (0, 0);
+        for _ in 0..STEP_RATE * 6 {
+            let now = raid.snapshot();
+            let mast = now.enemies[0].unwrap();
+            let to = mast.feet() + Vec3::new(0.0, mast.kind().eyes, 0.0) - now.players[0].eye();
+            let flat = Vec3::new(to.x, 0.0, to.z).length();
+            let events = raid.step(&Command {
+                yaw: Turn::towards(to.x, to.z).unwrap_or_default(),
+                pitch: Turn::towards(to.y, -flat).unwrap_or_default(),
+                aiming: true,
+                fire: shoots && mast.mood == Mood::Calling && now.step % 12 == 0,
+                ..Command::default()
+            });
+            signs += usize::from(did(&events, Did::Signalled));
+            calls += usize::from(did(&events, Did::Called));
+        }
+        let is_dead = raid.snapshot().enemies[0].unwrap().is_dead();
+        assert!(signs > 0);
+        assert_eq!((is_dead, calls), (shoots, usize::from(!shoots)));
+    }
+}

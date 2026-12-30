@@ -14,6 +14,13 @@ const STAGGER: f32 = 4.0;
 /// What not everybody has.
 const SEARCH: &str = "search";
 
+const THROW: &str = "throw";
+const MEND: &str = "mend";
+/// How somebody stops who ran somebody down, if there is more to it than after a blow.
+pub const RAMMED: &str = "rammed";
+/// The shoulder down, to ram somebody.
+const LOWER: &str = "lower";
+
 const CLIPS: [&str; 6] = ["stand", "walk", "run", "startled", "hurt", "die"];
 
 /// Whether a model has all that its npc does.
@@ -25,6 +32,8 @@ pub fn check(shape: &Shape, npc: &Npc) -> Result<()> {
         _ => &["wind_up", "swing"],
     };
     let charge: &[&str] = match npc.charges() {
+        // Whoever lobs braces for that.
+        true if npc.lobs() => &[LOWER, "charge", "dazed"],
         true => &["brace", "charge", "dazed"],
         false => &[],
     };
@@ -32,10 +41,45 @@ pub fn check(shape: &Shape, npc: &Npc) -> Result<()> {
         true => &["brace", "lob"],
         false => &[],
     };
+    let quakes: &[&str] = match npc.quakes() {
+        true => &["brace", "quake"],
+        false => &[],
+    };
     let clips = CLIPS.iter().chain(attack).chain(charge).chain(lobs);
+    let stamps: &[&str] = match npc.stamps() {
+        true => &["rear", "stamp"],
+        false => &[],
+    };
+    let loads: &[&str] = if npc.reloads() { &["reload"] } else { &[] };
+    let throws: &[&str] = if npc.throws() { &[THROW] } else { &[] };
+    let clips = clips.chain(quakes).chain(stamps);
+    let mends: &[&str] = if npc.mends() { &[MEND] } else { &[] };
+    let clips = clips.chain(loads).chain(throws).chain(mends);
     clips
         .into_iter()
         .try_for_each(|name| shape.clip(name).map(drop))
+}
+
+/// How much faster than it was made that clip goes, for it to end when the wound is treated.
+fn mending(shape: &Shape, enemy: &Enemy) -> f32 {
+    let takes = enemy.kind().mends.map_or(1, |mends| mends.takes);
+    let seconds = shape.clip(MEND).map_or(0.0, |clip| clip.seconds());
+    seconds / (f32::from(takes) * STEP)
+}
+
+/// The same for throwing a grenade. In the first second of that clip the arm goes back, however long it
+/// takes them, and then the grenade is gone.
+pub fn throws(enemy: &Enemy, has_thrown: bool, part: f32) -> Option<(&'static str, f32)> {
+    let since = f32::from(enemy.since) + part;
+    let seconds = match enemy.mood {
+        Mood::Throwing => {
+            let throws = enemy.kind().wits.throws?;
+            (since / f32::from(throws.wind_up.max(1))).min(1.0)
+        }
+        Mood::Recovering if has_thrown && !enemy.is_flinching() => 1.0 + since * STEP,
+        _ => return None,
+    };
+    Some((THROW, (seconds * POSES).floor() / POSES))
 }
 
 /// The clip, and how many seconds into it. `time` is what standing around goes by, and
@@ -69,7 +113,8 @@ pub fn of(
         Mood::Searching if shape.clip(SEARCH).is_ok() => around(SEARCH),
         Mood::Searching => around("stand"),
         Mood::Roaming | Mood::Stalking => ("walk", walked),
-        Mood::Startled => ("startled", since),
+        // It ends with its eye on whoever it sees.
+        Mood::Startled | Mood::Calling => ("startled", since),
         Mood::Hunting => ("run", walked),
         Mood::WindingUp if shoots && since_shot < since => ("shoot", since_shot),
         Mood::WindingUp if shoots => ("aim", since),
@@ -77,7 +122,23 @@ pub fn of(
         // A second long, and it ends as it began.
         Mood::Spraying => ("spray", since.fract()),
         Mood::Bracing => ("brace", since),
+        // Below.
+        Mood::Throwing => (THROW, since),
+        // Its launcher up, as others aim, or as high as an arm goes.
+        Mood::Levelling if shape.clip("aim").is_ok() => ("aim", since),
+        Mood::Levelling => ("wind_up", since),
+        // Down on its heels with its head low, if it can, and else with an arm before it.
+        Mood::Ducking if shape.clip("duck").is_ok() => ("duck", since),
+        Mood::Ducking => ("hurt", 0.0),
+        Mood::FallingBack => ("run", walked),
+        // Down and up again, however long it takes for it.
+        Mood::Mending => (MEND, since * mending(shape, enemy)),
+        Mood::Lowering => (LOWER, since),
         Mood::Lobbing => ("lob", since),
+        Mood::Quaking => ("quake", since),
+        Mood::Loading => ("reload", since),
+        Mood::Rearing => ("rear", since),
+        Mood::Stamping => ("stamp", since),
         Mood::Charging => ("charge", walked),
         Mood::Dazed => ("dazed", since),
         Mood::Recovering if has_struck && shoots => ("shoot", since_shot),
@@ -162,8 +223,9 @@ mod tests {
                         assert!(least < 0.05, "{} {clip} {i}: {least}", npc.id);
                     }
                 }
-                // Whoever gallops is in the air in between.
-                let least = if npc.is_game() && clip == "run" { 5 } else { 8 };
+                // Whoever gallops, or runs in long bounds, is in the air in between.
+                let bounds = clip == "run" && (npc.is_game() || stride > 1.0);
+                let least = if bounds { 5 } else { 8 };
                 assert!(stood >= least, "{} {clip} stands {stood} times", npc.id);
             }
         }

@@ -1,0 +1,9 @@
+{
+  "id": "breakers_hammer",
+  "name": "Breaker's hammer",
+  "description": "Nobody else could lift it, it was said. It takes both hands and most of your breath.",
+  "price": 6800,
+  "tags": ["melee"],
+  "model": "breakers_hammer.rig.json",
+  "swing": {"takes_ms": 1600, "reach": 2.0, "damage": 110, "pushes": 160, "breath": 1700, "draw_ms": 1200, "stow_ms": 900}
+}

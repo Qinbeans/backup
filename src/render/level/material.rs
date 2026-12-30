@@ -86,8 +86,16 @@ impl Material {
         matches!(self, Self::Grating | Self::Rail)
     }
 
-    pub fn texture(self) -> Option<&'static str> {
+    /// The name of its texture. Where the land is dry, the ground and what grows there have others.
+    pub fn texture(self, is_dry: bool) -> Option<&'static str> {
         Some(match self {
+            Self::Earth if is_dry => "dry_earth",
+            Self::Grass if is_dry => "dry_grass",
+            Self::Gravel if is_dry => "dry_gravel",
+            Self::Rock if is_dry => "dry_rock",
+            Self::Sand if is_dry => "dry_sand",
+            Self::Plaster if is_dry => "dry_plaster",
+            Self::Needles if is_dry => "dry_needles",
             Self::Concrete => "concrete",
             Self::Floor => "floor",
             Self::Rust => "rust",

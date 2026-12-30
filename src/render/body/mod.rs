@@ -4,6 +4,7 @@
 mod gun;
 mod hands;
 mod reach;
+pub mod swinging;
 
 use anyhow::{Context, Result};
 use backup_sim::utils::vec3::Vec3;
@@ -13,18 +14,23 @@ use super::view::vector;
 use super::voxel::{MeshArrays, VOXEL as FINE};
 use crate::content::kit::Gun;
 use crate::content::looks::{Colours, Kind};
-use crate::content::models::{Placed, Shape};
+use crate::content::models::{Placed, Shape, loaded};
 use crate::content::outfit::Outfit;
 use crate::content::pack::HELD;
-use crate::render::hands::arms::look;
+use crate::render::hands::arms::{hand, look};
 use crate::render::hands::swung;
 use crate::utils::rotation::Rotation;
 pub use gun::Front;
 use hands::Hand;
 use reach::in_hand;
+use swinging::{Grasped, in_fist};
 
 /// Poses in a second, as in games of that time.
 pub const POSES: f32 = 12.0;
+/// How much nearer to an eye the lower arms of somebody may be than the rest, in metres.
+const ARMS: f32 = 0.2;
+/// The pieces that are what somebody holds, or are only there to hold it.
+const HOLDS: [&str; 4] = ["hammer", "grasp", "tube", "gun"];
 /// The edge of a voxel of a body, in metres.
 const COARSE: f32 = 0.03;
 /// The same for a gun in somebody's hand. A little larger than life, or one would hardly see it at
@@ -46,6 +52,8 @@ pub struct Dress {
     /// What its hands look like in gloves, with the name of what is taken off with them.
     pub gloves: Option<(String, String)>,
     pub gun: Option<Gun>,
+    /// The folder of the magazine in that, if it is not the one that it comes with.
+    pub magazine: Option<String>,
 }
 
 impl Dress {
@@ -62,6 +70,7 @@ impl Dress {
             skin: outfit.looks.colours(Kind::Face),
             gloves: gloves.transpose()?,
             gun: outfit.gun.clone(),
+            magazine: None,
         })
     }
 }
@@ -93,6 +102,8 @@ pub struct Body {
     parts: Vec<Part>,
     hands: Vec<Hand>,
     held: Option<Held>,
+    /// The ways from the middle of each fist to its wrist, in voxels of the whole, for what is only swung.
+    fists: Option<[Vec3; 2]>,
 }
 
 /// Where all of it is at a moment.
@@ -108,9 +119,31 @@ pub struct Stance {
     /// How far its muzzle is up out of the way, in degrees, and how far the hand holds it back.
     up: f32,
     back: Vec3,
+    /// How what is only swung is in the right fist.
+    grasped: Grasped,
 }
 
 impl Stance {
+    /// Where it stands.
+    pub fn at(&self) -> Vec3 {
+        self.at
+    }
+
+    /// Which way it looks.
+    pub fn ahead(&self) -> Vec3 {
+        self.facing.turn(Vec3::new(0.0, 0.0, -1.0))
+    }
+
+    /// All of it moved by so much.
+    pub fn moved_by(mut self, by: Vec3) -> Self {
+        self.at += by;
+        self
+    }
+
+    pub fn with_haft(self, grasped: Grasped) -> Self {
+        Self { grasped, ..self }
+    }
+
     pub fn with_gun_kept(self, up: f32, back: Vec3) -> Self {
         Self { up, back, ..self }
     }
@@ -133,7 +166,19 @@ impl Body {
     ) -> Result<Self> {
         let feet = dress.shape.point("feet");
         let feet = feet.context("the model has no feet")?;
-        let poses = Hand::all(&dress.shape)?;
+        let mut poses = Hand::all(&dress.shape)?;
+        let fists = match &dress.gun {
+            Some(gun) if !poses.is_empty() && gun.is_swung()? => Some(fists(&dress)?),
+            _ => None,
+        };
+        if let Some(wrists) = fists {
+            let points = ["hand", "support"].map(|name| dress.shape.piece_with(name));
+            let hands = ["fist", "left_fist"].into_iter().zip(points).zip(wrists);
+            let hands = hands.filter_map(|((pose, piece), wrist)| {
+                Some((pose, piece?, dress.shape.joint(piece?) + in_fist(wrist)))
+            });
+            poses = hands.collect();
+        }
         let replaced = |number| poses.iter().any(|(_, piece, _)| *piece == number);
         let [name, name_of_gun] = &dress.names;
         let mut parts = Vec::new();
@@ -156,7 +201,10 @@ impl Body {
             if let Some(held) = held.filter(|held| held.gun == *gun) {
                 return Ok(held);
             }
-            let shape = Shape::of_gun(gun)?;
+            let shape = match &dress.magazine {
+                Some(magazine) => loaded(gun, magazine)?,
+                None => Shape::of_gun(gun)?,
+            };
             let grip = shape.point("grip").context("there is no point grip")?;
             let joint = shape.hinge();
             let mesh = |swings: bool| {
@@ -174,6 +222,8 @@ impl Body {
             let hinge = joint.unwrap_or_default() - Vec3::new(grip[0], grip[1], grip[2]);
             let hand = dress.shape.point("hand");
             let [x, y, z] = hand.context("there is no point hand")?;
+            let fist = poses.first().filter(|_| fists.is_some());
+            let hand = fist.map_or(Vec3::new(x, y, z), |(_, _, at)| *at);
             let piece = dress.shape.piece_with("hand");
             Ok(Held {
                 gun: gun.clone(),
@@ -181,7 +231,7 @@ impl Body {
                 swings,
                 hinge: hinge * (GUN * dress.scale),
                 piece: piece.context("nothing has the hand")?,
-                hand: Vec3::new(x, y, z),
+                hand,
             })
         });
         let held = held.transpose()?;
@@ -193,6 +243,7 @@ impl Body {
             feet: Vec3::new(feet[0], feet[1], feet[2]),
             parts,
             held,
+            fists,
             shape: dress.shape,
         })
     }
@@ -220,6 +271,7 @@ impl Body {
             aside: 0.0,
             up: 0.0,
             back: Vec3::ZERO,
+            grasped: Grasped::ALONE,
         }
     }
 
@@ -233,10 +285,39 @@ impl Body {
         }
     }
 
+    /// How near the nearest of it is to an eye, in metres, without what is in its hands. Its lower arms may be nearer
+    /// than the rest by [`ARMS`]. Each of its pieces counts as a box.
+    pub fn nearest(&self, stance: &Stance, eye: Vec3) -> f32 {
+        let of = |part: &Part| {
+            let piece = &self.shape.pieces[part.piece];
+            let own = stance.placed[part.piece];
+            // The eye as that piece has it, in voxels.
+            let eye = stance.facing.back().turn(eye - stance.at) * (1.0 / self.voxel) + self.feet;
+            let eye = own.turn.back().turn(eye - own.by);
+            let [low, size] = [piece.at, piece.model.size()].map(|v| v.map(|n| n as f32));
+            let beside = |i: usize, at: f32| (low[i] - at).max(at - low[i] - size[i]).max(0.0);
+            let beside = Vec3::new(beside(0, eye.x), beside(1, eye.y), beside(2, eye.z));
+            let is_forearm = piece.name.starts_with("forearm");
+            beside.length() * self.voxel + if is_forearm { ARMS } else { 0.0 }
+        };
+        let counts = |part: &&Part| {
+            let name = &self.shape.pieces[part.piece].name;
+            !HOLDS.contains(&name.as_str())
+        };
+        (self.parts.iter().filter(counts))
+            .map(of)
+            .fold(f32::INFINITY, f32::min)
+    }
+
     /// Where the grip of its gun is, and how that is turned.
     pub fn gun(&self, stance: &Stance) -> Option<Placed> {
         let held = self.held.as_ref()?;
         let Placed { turn, by } = self.put(stance, held.piece, held.hand);
+        if self.fists.is_some() {
+            let turn = Rotation::about(2, stance.grasped.rolled).then(turn);
+            let up = turn.turn(Vec3::new(0.0, 0.0, -stance.grasped.up));
+            return Some(Placed { turn, by: by - up });
+        }
         let turn = Rotation::about(0, stance.up)
             .then(in_hand(stance.rolled))
             .then(turn);
@@ -305,6 +386,17 @@ impl Body {
     pub fn hide(&self) {
         self.meshes().for_each(|mesh| mesh.set_active(false));
     }
+}
+
+/// From the middle of the right and the left fist to its wrist, in voxels of the body.
+fn fists(dress: &Dress) -> Result<[Vec3; 2]> {
+    let shape = hand(&look(None)?, "fist")?;
+    let point = |name: &str| {
+        let at = shape.point(name).context("a fist has no such point")?;
+        anyhow::Ok(Vec3::new(at[0], at[1], at[2]))
+    };
+    let way = (point("wrist")? - point("hold")?) * (GUN * 2.0 * dress.scale / dress.voxel);
+    Ok([way, Vec3::new(-way.x, way.y, way.z)])
 }
 
 fn place(mesh: &Mesh3D, at: &Placed, tint: Color) {

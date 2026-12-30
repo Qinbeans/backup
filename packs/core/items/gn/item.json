@@ -1,0 +1,23 @@
+{
+  "id": "gn",
+  "name": "GN",
+  "description": "Goes off where it hits something. Its few splinters stay close. Throw it in the open.",
+  "price": 300,
+  "tags": ["grenade", "russian"],
+  "model": "gn.vox",
+  "grenade": {
+    "fuse_ms": 3700,
+    "wakes_ms": 1000,
+    "speed": 21.0,
+    "bursts": {
+      "damage": 100,
+      "reach": 3.5,
+      "splinters": {
+        "count": 280,
+        "damage": 18,
+        "penetration": 8,
+        "reach": 10
+      }
+    }
+  }
+}

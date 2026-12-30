@@ -15,19 +15,20 @@ const BOX: (f32, f32) = (5.0, 6.0);
 const BOX_PITCH: f32 = 6.0;
 const NUMBER: f32 = 230.0;
 const RADAR: Radar = Radar {
-    middle: (155.0, 169.0),
-    radius: 22.0,
+    middle: (190.0, 176.0),
+    radius: 20.0,
 };
 /// The names of the axes, and where each starts from the middle of its place.
-const NAMES: [(&str, f32); 5] = [
+const NAMES: [(&str, f32); Stat::ALL.len()] = [
     ("STR", -9.0),
     ("DEX", -4.0),
     ("AGI", -4.0),
-    ("STA", -12.0),
+    ("STA", -9.0),
     ("INT", -12.0),
+    ("CHA", -12.0),
 ];
 /// What the chosen stat is for, and how much of that there is.
-const ABOUT: (f32, f32) = (111.0, 121.0);
+const ABOUT: (f32, f32) = (123.0, 132.0);
 
 pub fn show(pen: &mut Pen, pages: &Pages, character: &Character, points: &Points) {
     let stats = character.stats();
@@ -75,7 +76,7 @@ pub fn show(pen: &mut Pen, pages: &Pages, character: &Character, points: &Points
     pen.write(&words, LEFT, ABOUT.1, color);
 }
 
-fn diagram(pen: &mut Pen, numbers: [u8; 5]) {
+fn diagram(pen: &mut Pen, numbers: [u8; Stat::ALL.len()]) {
     let (x, y) = RADAR.middle;
     let radar = Radar {
         middle: (x + pen.shift, y),
@@ -110,6 +111,7 @@ fn effect(character: &Character, stat: Stat) -> (&'static str, String) {
         Stat::Intelligence => ("Workbench", |stats| {
             format!("level {}", Stats::crafts(stats))
         }),
+        Stat::Charisma => ("Traders", |stats| format!("level {}", Stats::charms(stats))),
     };
     let now = measure(stats);
     let does = match stats.with_more(stat).map(measure) {

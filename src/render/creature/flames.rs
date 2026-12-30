@@ -1,6 +1,11 @@
 //! The fire that some of them spray, and what bursts out of their weak points: voxels that fly,
 //! grow, and go from white to a dark red. Walls stop them, as they stop the fire in the rules.
 
+mod blasts;
+
+pub use blasts::Place;
+use blasts::{Pieces, air::Airs};
+
 use anyhow::Result;
 use backup_sim::level::Level;
 use backup_sim::utils::rng::Rng;
@@ -13,15 +18,14 @@ use crate::render::voxel::Shade;
 use crate::render::voxel::boxes::{self, Part};
 
 /// Two of them can spray at once. The oldest go first.
-const MOST: usize = 480;
+const MOST: usize = 640;
 /// How many a second come out of a lance, and how fast, in metres a second.
 const FLOWS: f32 = 420.0;
 const FAST: f32 = 11.0;
 /// And how many while it does not spray.
 const PILOTS: f32 = 9.0;
-/// How many a second a shell leaves behind, and how many burst out of one.
+/// How many a second a shell leaves behind.
 const TRAILS: f32 = 45.0;
-const BLASTS: usize = 150;
 /// Seconds that one burns.
 const BURNS: f32 = 0.55;
 /// The same of smoke, how many of it come in a second, and its colours.
@@ -30,11 +34,24 @@ const PUFFS: f32 = 7.0;
 /// How many a second rise from a hot gun, at most.
 const WISPS: f32 = 14.0;
 const PALE: [[f32; 3]; 3] = [
-    [176.0, 174.0, 168.0],
-    [150.0, 148.0, 143.0],
-    [124.0, 122.0, 118.0],
+    [214.0, 214.0, 212.0],
+    [200.0, 200.0, 198.0],
+    [184.0, 184.0, 182.0],
 ];
 const SMOKE: [[f32; 3]; 3] = [[64.0, 60.0, 56.0], [48.0, 46.0, 44.0], [30.0, 30.0, 30.0]];
+/// Of dry ground, and of air that turns to mist.
+const DUST: [[f32; 3]; 3] = [
+    [196.0, 170.0, 130.0],
+    [172.0, 148.0, 112.0],
+    [148.0, 128.0, 100.0],
+];
+const AIR: [[f32; 3]; 2] = [[232.0, 236.0, 240.0], [196.0, 204.0, 212.0]];
+/// Of current that jumps, how long one is seen, and how many a second there are.
+const SPARK: [[f32; 3]; 2] = [[236.0, 246.0, 255.0], [120.0, 190.0, 255.0]];
+const FLASHES: f32 = 0.18;
+/// Seconds for which dust is there, and how many clouds of it and puffs of air there are in one.
+const SETTLES: f32 = 0.7;
+const CLOUDS: f32 = 170.0;
 /// Pictures of it in a second, as in games of that time.
 const POSES: f32 = 30.0;
 /// How large it is at first and at last, in metres.
@@ -70,11 +87,25 @@ const COLORS: [[f32; 3]; 5] = [
     [110.0, 24.0, 8.0],
 ];
 
-struct Lick {
+#[derive(Clone, Copy, PartialEq)]
+enum Of {
+    Fire,
     /// Grey, slow and longer there than fire.
-    is_smoke: bool,
+    Smoke,
     /// Smoke of a gun, which is paler.
-    is_pale: bool,
+    Pale,
+    /// What a shock throws up from the ground.
+    Dust,
+    /// Air under pressure, which one sees for a moment.
+    Air,
+    /// Current that jumps.
+    Spark,
+}
+
+struct Lick {
+    of: Of,
+    /// The light of the place, for what does not shine by itself.
+    lit: [f32; 3],
     mesh: Mesh3D,
     from: Vec3,
     ahead: Vec3,
@@ -86,6 +117,8 @@ struct Lick {
     /// How much of its colours it is ahead of the others.
     cools: f32,
     age: Option<f32>,
+    /// How many seconds there is of it, if that is not the usual.
+    lasts: f32,
 }
 
 pub struct Flames {
@@ -96,6 +129,10 @@ pub struct Flames {
     due: f32,
     /// Where the light of it is, and how bright, from 0 to 1.
     light: (Vec3, f32),
+    /// Seconds that it takes to go out.
+    fades: f32,
+    /// What is there of blasts.
+    pieces: Pieces,
 }
 
 impl Flames {
@@ -109,8 +146,8 @@ impl Flames {
             camera.add(&mesh);
             Ok(Lick {
                 mesh,
-                is_smoke: false,
-                is_pale: false,
+                of: Of::Fire,
+                lit: [1.0; 3],
                 from: Vec3::ZERO,
                 ahead: Vec3::ZERO,
                 way: 0.0,
@@ -119,6 +156,7 @@ impl Flames {
                 turned: 0.0,
                 cools: 0.0,
                 age: None,
+                lasts: 0.0,
             })
         };
         Ok(Self {
@@ -127,6 +165,8 @@ impl Flames {
             rng: Rng::new(0xf1_a3e5),
             due: 0.0,
             light: (Vec3::ZERO, 0.0),
+            fades: FADES,
+            pieces: Pieces::new(camera, shader, manager)?,
         })
     }
 
@@ -140,7 +180,9 @@ impl Flames {
         self.next = (self.next + 1) % MOST;
         let next = &mut self.all[self.next];
         (next.age, next.turned, next.cools) = (Some(0.0), turned, cools);
-        (next.is_smoke, next.is_pale) = (false, false);
+        next.of = Of::Fire;
+        next.lit = [1.0; 3];
+        next.lasts = 0.0;
         lick(next);
     }
 
@@ -174,6 +216,7 @@ impl Flames {
         // One light is all there is, and the nearest fire has it.
         let lit = at + ahead * AHEAD.min(reach);
         if self.light.1 < 1.0 || (lit - eye).length() <= (self.light.0 - eye).length() + 1.0 {
+            self.fades = FADES;
             self.light = (lit, 1.0);
         }
     }
@@ -197,12 +240,60 @@ impl Flames {
         let up = Vec3::new(self.about() * 0.2, 1.0, self.about() * 0.2);
         self.add(|lick| {
             (lick.from, lick.ahead, lick.way) = (at, up.normalized(), 1.0);
-            (lick.speed, lick.size, lick.is_smoke) = (0.55, 0.7, true);
+            (lick.speed, lick.size, lick.of) = (0.55, 0.7, Of::Smoke);
         });
     }
 
-    /// `delta` seconds of the smoke of a hot gun, which smokes this much, from 0 to 1.
-    pub fn wisp(&mut self, at: Vec3, much: f32, delta: f32) {
+    /// How many clouds of dust there are to add after `delta` seconds of a shock.
+    pub fn clouds(&mut self, delta: f32) -> usize {
+        let many = CLOUDS * delta.min(0.1);
+        many as usize + usize::from(self.rng.below(1000) as f32 / 1000.0 < many.fract())
+    }
+
+    /// Between -1 and 1, for whoever says where those are.
+    pub fn aside(&mut self) -> f32 {
+        self.about()
+    }
+
+    /// One of them, thrown up from there.
+    pub fn dust(&mut self, at: Vec3) {
+        let up = Vec3::new(self.about() * 0.5, 1.0, self.about() * 0.5);
+        let (speed, size) = (1.6 + 0.8 * self.about(), 1.9 + 0.7 * self.about());
+        self.add(|lick| {
+            (lick.from, lick.ahead, lick.way) = (at, up.normalized(), 0.7);
+            (lick.speed, lick.size, lick.of) = (speed, size, Of::Dust);
+        });
+    }
+
+    /// Current jumps out of the floor there.
+    pub fn spark(&mut self, at: Vec3) {
+        let to = Vec3::new(self.about(), 0.6 + 0.5 * self.about(), self.about());
+        let speed = 5.0 + 3.0 * self.about();
+        self.add(|lick| {
+            (lick.from, lick.ahead, lick.way) = (at, to.normalized(), 0.5);
+            (lick.speed, lick.size, lick.of) = (speed, 0.45, Of::Spark);
+        });
+    }
+
+    /// So many puffs of smoke out of a hole that a hit has just made.
+    pub fn puffs(&mut self, at: Vec3, count: usize) {
+        for _ in 0..count {
+            self.air(at, Vec3::new(0.0, 0.3, 0.0));
+        }
+    }
+
+    fn air(&mut self, at: Vec3, ahead: Vec3) {
+        let off = Vec3::new(self.about(), self.about(), self.about()) * 0.45;
+        let speed = 4.0 + self.about();
+        self.add(|lick| {
+            (lick.from, lick.ahead, lick.way) = (at, (ahead + off).normalized(), 1.0);
+            (lick.speed, lick.size, lick.of) = (speed, 0.8, Of::Air);
+        });
+    }
+
+    /// `delta` seconds of the smoke of a hot gun, which smokes this much: from 0 to 1, or more with a
+    /// silencer. `light` is that of the place.
+    pub fn wisp(&mut self, at: Vec3, much: f32, light: [f32; 3], delta: f32) {
         let come = WISPS * (0.3 + 0.7 * much);
         if self.rng.below(1000) as f32 >= come * delta * 1000.0 {
             return;
@@ -211,8 +302,14 @@ impl Flames {
         self.add(|lick| {
             (lick.from, lick.ahead, lick.way) = (at, up.normalized(), 0.5);
             (lick.speed, lick.size) = (0.3, 0.3);
-            (lick.is_smoke, lick.is_pale) = (true, true);
+            lick.of = Of::Pale;
+            lick.lit = light;
         });
+    }
+
+    /// What blasts did to the air.
+    pub fn airs(&self) -> &Airs {
+        &self.pieces.airs
     }
 
     /// So many burst out of one place.
@@ -225,6 +322,7 @@ impl Flames {
                 (lick.speed, lick.size) = (speed, 0.7);
             });
         }
+        self.fades = FADES;
         self.light = (at, 1.0);
     }
 
@@ -239,24 +337,17 @@ impl Flames {
         });
     }
 
-    /// One comes down there, and it gets this far.
-    pub fn blast(&mut self, at: Vec3, wide: f32) {
-        for _ in 0..BLASTS {
-            let to = Vec3::new(self.about(), self.about().abs() * 0.8, self.about());
-            let (way, speed) = (wide * 0.6, 7.0 + 4.0 * self.about());
-            let size = 2.2 + self.about();
-            self.add(|lick| {
-                (lick.from, lick.ahead, lick.way) = (at, to.normalized(), way);
-                (lick.speed, lick.size) = (speed, size);
-            });
-        }
-        self.light = (at + Vec3::new(0.0, 0.8, 0.0), 1.0);
-    }
-
-    pub fn update(&mut self, eye: Vec3, delta: f32) {
+    pub fn update(&mut self, eye: Vec3, level: &Level, delta: f32) {
+        self.pieces.update(eye, level, delta);
         for lick in &mut self.all {
             let age = lick.age.map(|age| age + delta);
-            let lasts = if lick.is_smoke { RISES } else { BURNS };
+            let lasts = match lick.of {
+                _ if lick.lasts > 0.0 => lick.lasts,
+                Of::Smoke | Of::Pale => RISES,
+                Of::Dust => SETTLES,
+                Of::Fire | Of::Air => BURNS,
+                Of::Spark => FLASHES,
+            };
             lick.age = age.filter(|age| *age < lasts);
             let Some(age) = lick.age else {
                 lick.mesh.set_active(false);
@@ -276,19 +367,23 @@ impl Flames {
             lick.mesh.set_scale(vector(Vec3::new(size, size, size)));
             lick.mesh
                 .set_euler(lick.turned, lick.turned * 1.7 + age * 400.0, 0.0);
-            let colors: &[_] = match (lick.is_smoke, lick.is_pale) {
-                (true, true) => &PALE,
-                (true, false) => &SMOKE,
-                _ => &COLORS,
+            let colors: &[_] = match lick.of {
+                Of::Smoke => &SMOKE,
+                Of::Pale => &PALE,
+                Of::Dust => &DUST,
+                Of::Air => &AIR,
+                Of::Spark => &SPARK,
+                Of::Fire => &COLORS,
             };
             let shade = ((part + lick.cools) * colors.len() as f32) as usize;
             let shade = colors[shade.min(colors.len() - 1)];
             // Half is neutral.
-            let [r, g, b] = shade.map(|channel| (channel / 2.0) as u8);
+            let lit = |i: usize| (shade[i] / 2.0 * lick.lit[i].min(1.2)) as u8;
+            let [r, g, b] = [lit(0), lit(1), lit(2)];
             lick.mesh.set_tint(Color::new(r, g, b, SHINES));
             lick.mesh.set_active((at - eye).length() > NEAR);
         }
-        self.light.1 = (self.light.1 - delta / FADES).max(0.0);
+        self.light.1 = (self.light.1 - delta / self.fades).max(0.0);
     }
 
     /// Where it lights everything, and how brightly. It flickers with `time`, in seconds.

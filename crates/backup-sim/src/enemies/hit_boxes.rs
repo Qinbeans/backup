@@ -15,6 +15,18 @@ pub struct HitBox {
     pub guard: Option<Guard>,
     /// How many times as much a hit there does. More than 1 is a weak point.
     pub times: u8,
+    pub serves: Serves,
+}
+
+/// What else a part is good for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Serves {
+    #[default]
+    Nothing,
+    /// It is held in front of the others, and at times put aside.
+    Cover,
+    /// Its current comes out of it, until it breaks.
+    Coils,
 }
 
 /// Plate that takes a share of each hit, and does not wear.
@@ -81,6 +93,18 @@ impl HitBoxes {
         from: Vec3,
         direction: Vec3,
     ) -> Option<(f32, &HitBox)> {
+        self.first_of(at, facing, from, direction, 100)
+    }
+
+    /// The same, but only so many percent of what covers the others are there, from the bottom up.
+    pub(super) fn first_of(
+        &self,
+        at: Vec3,
+        facing: Turn,
+        from: Vec3,
+        direction: Vec3,
+        covered: u8,
+    ) -> Option<(f32, &HitBox)> {
         // As the body sees it.
         let (sin, cos) = facing.sin_cos();
         let (right, back) = (Vec3::new(cos, 0.0, sin), Vec3::new(-sin, 0.0, cos));
@@ -88,7 +112,8 @@ impl HitBoxes {
         let (from, direction) = (own(from - at), own(direction));
         let hits = self
             .iter()
-            .filter_map(|hit_box| Some((hit_box.reached(from, direction)?, hit_box)));
+            .filter(|hit_box| covered > 0 || hit_box.serves != Serves::Cover)
+            .filter_map(|hit_box| Some((hit_box.left(covered).reached(from, direction)?, hit_box)));
         hits.min_by(|a, b| a.0.total_cmp(&b.0))
     }
 }
@@ -101,11 +126,20 @@ impl HitBox {
             high,
             guard: None,
             times: 1,
+            serves: Serves::Nothing,
         }
     }
 
     pub fn is_weak(&self) -> bool {
         self.times > 1
+    }
+
+    /// What is there of it if only so many percent of what covers the others are.
+    fn left(mut self, covered: u8) -> Self {
+        if self.serves == Serves::Cover {
+            self.high.y = self.low.y + (self.high.y - self.low.y) * f32::from(covered) / 100.0;
+        }
+        self
     }
 
     /// What a hit there does to somebody with this health.
@@ -161,7 +195,14 @@ impl HitBox {
     }
 }
 
-wire!(struct HitBox { limb, low, high, guard, times });
+wire!(struct HitBox { limb, low, high, guard, times, serves });
+wire!(
+    enum Serves {
+        Nothing,
+        Cover,
+        Coils,
+    }
+);
 wire!(struct Guard { stops, rating });
 wire!(struct HitBoxes(one));
 

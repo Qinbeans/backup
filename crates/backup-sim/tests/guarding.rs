@@ -3,14 +3,14 @@
 
 use backup_sim::STEP_RATE;
 use backup_sim::enemies::{
-    Attack, Enemy, Faction, HitBox, HitBoxes, Kind, Lobs, Mood, Role, Stalks,
+    Attack, Enemy, Faction, HitBox, HitBoxes, Kind, Lobs, Mends, Mood, Role, Stalks, Wits,
 };
 use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
 use backup_sim::level::{Block, Level};
 use backup_sim::player::{Loading, Loadout, Magazine, Mode, Recoil, Round, Weapon};
 use backup_sim::protocol::{Command, Did, Event, Harm};
-use backup_sim::raid::{Raid, Roamer, Roamers};
+use backup_sim::raid::{Boss, Flood, MOST_OF_FLOOD, Place, Raid, Roamer, Roamers, Wave};
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
 
@@ -63,6 +63,11 @@ fn kind(role: Role, sees: f32) -> Kind {
         tracks: false,
         startled: 20,
         flees: None,
+        calls: None,
+        air: 0,
+        keeps: 0,
+        wits: Wits::default(),
+        mends: None,
         stalks: Some(Stalks {
             role,
             notices: 90,
@@ -85,9 +90,13 @@ fn kind(role: Role, sees: f32) -> Kind {
             noise: 0,
             is_muffled: false,
             holds: 0,
+            reload: 0,
             pattern: [None; backup_sim::enemies::PATTERN],
             spray: None,
             charge: None,
+            quake: None,
+            stamp: None,
+            current: None,
         },
     }
 }
@@ -190,6 +199,7 @@ fn loadout() -> Loadout {
                 muffled: false,
                 slows: 1_300,
                 traces: [0; 2],
+                bursts: None,
             }),
             None,
             None,
@@ -199,6 +209,7 @@ fn loadout() -> Loadout {
         check: 60,
         settings: 1,
         ranges: 1,
+        finds: 0,
         seen: 150,
         grip: 0,
         barrel: 0,
@@ -207,6 +218,7 @@ fn loadout() -> Loadout {
         again: None,
         canted: None,
         magnifier: None,
+        swing: None,
         grams: 700,
     };
     Loadout {
@@ -404,4 +416,205 @@ fn it_is_the_same_every_time() {
         raid.state().checksum()
     };
     assert_eq!(run(), run());
+}
+
+/// The number of the boss: one comes in each of six waves, and nobody can be of the flood.
+const BOSS: usize = 6 + MOST_OF_FLOOD;
+
+/// Six short waves of one who sees nobody, with a boss and two guards.
+fn with_boss(comes: Vec<u8>, place: Place, player: Vec3) -> Raid {
+    let wave = Wave {
+        who: vec![guard(0.0)],
+        together: 1,
+        every: STEP_RATE,
+        lasts: STEP_RATE * 10,
+        hunt: None,
+    };
+    let flood = Flood {
+        who: vec![guard(0.0)],
+        every: STEP_RATE * 1000,
+    };
+    Raid::new(land(player), 3, &loadout())
+        .with_waves(vec![wave; 6])
+        .with_flood(flood, STEP_RATE * 3)
+        .with_boss(Boss::new(
+            vec![leader(0.0), guard(0.0), guard(0.0)],
+            comes,
+            place,
+        ))
+}
+
+/// Those with the numbers of the boss and their guards who are there.
+fn of_boss(raid: &Raid) -> Vec<(usize, bool)> {
+    let all = raid.state().enemies.iter().enumerate().skip(BOSS);
+    all.filter_map(|(i, one)| Some((i - BOSS, one.as_ref()?.is_dead())))
+        .collect()
+}
+
+fn kill(raid: &mut Raid, who: &[usize]) {
+    let mut state = raid.snapshot();
+    for i in who {
+        state.enemies[BOSS + i].as_mut().unwrap().mood = Mood::Dead;
+    }
+    raid.show(&state);
+}
+
+/// Until this wave has gone on for so many seconds.
+fn until(raid: &mut Raid, wave: u8, seconds: u32) -> Vec<Event> {
+    let mut told = Vec::new();
+    for _ in 0..STEP_RATE * 200 {
+        let now = raid.state();
+        if now.wave + 1 == wave && now.wave_since >= STEP_RATE * seconds && !now.is_open() {
+            return told;
+        }
+        let events = raid.step(&Command::default());
+        told.extend(
+            events
+                .into_iter()
+                .filter(|e| matches!(e, Event::BossComes { .. })),
+        );
+    }
+    panic!("no wave {wave}");
+}
+
+#[test]
+fn a_boss_comes_again_if_they_were_killed_with_those_who_were_killed() {
+    let mut raid = with_boss(vec![2, 5], Place::Anywhere, PLACE);
+    let before = raid.state().checksum();
+    assert!(until(&mut raid, 2, 1).is_empty() && of_boss(&raid).is_empty());
+    let first = BOSS as u8;
+    let told = until(&mut raid, 2, 8);
+    let (who, again) = (first, false);
+    assert_eq!(told, [Event::BossComes { who, again }]);
+    assert_eq!(of_boss(&raid), [(0, false), (1, false), (2, false)]);
+    assert_ne!(
+        raid.state().returns,
+        with_boss(vec![2, 5], Place::Anywhere, PLACE)
+            .state()
+            .returns
+    );
+    assert_ne!(before, raid.state().checksum());
+    // One of the guards lives on, and goes with the next.
+    kill(&mut raid, &[0, 2]);
+    let told = until(&mut raid, 5, 8);
+    let (who, again) = (first + 3, true);
+    assert_eq!(told, [Event::BossComes { who, again }]);
+    let there = [(0, true), (1, false), (2, true), (3, false), (5, false)];
+    assert_eq!(of_boss(&raid), there, "the bodies stay");
+}
+
+#[test]
+fn a_boss_who_lives_is_not_there_twice() {
+    let mut raid = with_boss(vec![2, 5], Place::Anywhere, PLACE);
+    until(&mut raid, 2, 8);
+    kill(&mut raid, &[1]);
+    assert!(until(&mut raid, 6, 8).is_empty());
+    assert_eq!(of_boss(&raid).len(), 3);
+}
+
+/// From the beginning, far off and unannounced, and around a place of the level.
+#[test]
+fn a_boss_can_roam_or_hold_a_place() {
+    let mut raid = with_boss(vec![0, 4], Place::Anywhere, PLACE);
+    assert_eq!(of_boss(&raid).len(), 3, "they are there at once");
+    let player = raid.state().players[0].position;
+    let boss = raid.state().enemies[BOSS].unwrap();
+    assert!((boss.position - player).length() > 40.0);
+    assert!(until(&mut raid, 1, 9).is_empty());
+    let mut raid = with_boss(vec![2], Place::At(PLACE), FAR);
+    until(&mut raid, 5, 1);
+    let boss = raid.state().enemies[BOSS].unwrap();
+    assert!(
+        (boss.position - PLACE).length() < 25.0,
+        "{:?}",
+        boss.position
+    );
+}
+
+/// One who treats their wounds, and a player who has just hit them once, 16 metres to the south. There are
+/// rocks to the north.
+fn hurt(times: u8) -> (Raid, Vec3) {
+    let (at, player) = (Vec3::new(57.0, 0.5, 60.0), Vec3::new(57.0, 0.5, 76.0));
+    let wide = HitBox::new(
+        Limb::Torso,
+        Vec3::new(-1.2, 0.0, -0.2),
+        Vec3::new(1.2, 2.4, 0.2),
+    );
+    let kind = Kind {
+        boxes: HitBoxes::new([wide]),
+        health: Health::new([35, 400, 30, 30, 35, 35], [Armour::default(); 4]),
+        stalks: None,
+        hunts: 0.5,
+        mends: Some(Mends {
+            below: 99,
+            times,
+            takes: 200,
+            gets: 5,
+            spoils: 30,
+            speed: 4.0,
+            within: 24.0,
+        }),
+        ..guard(120.0)
+    };
+    let mut raid = Raid::new(land(player), 3, &loadout());
+    raid = raid.with_enemy_at(kind, at, Turn::from_degrees(180.0));
+    shoots(&mut raid);
+    assert!(torso(&raid) < 400, "the shot went past");
+    (raid, player)
+}
+
+fn torso(raid: &Raid) -> u16 {
+    raid.state().enemies[0].unwrap().health.left(Limb::Torso)
+}
+
+/// Until it kneels, if it does within so many seconds.
+fn kneels(raid: &mut Raid, seconds: u32) -> bool {
+    let knelt = |event: &Event| {
+        matches!(
+            event,
+            Event::Enemy {
+                did: Did::Knelt,
+                ..
+            }
+        )
+    };
+    (0..seconds * STEP_RATE).any(|_| raid.step(&Command::default()).iter().any(knelt))
+}
+
+#[test]
+fn whoever_is_badly_hurt_treats_it_out_of_sight_and_only_so_often() {
+    let (mut raid, player) = hurt(1);
+    let before = torso(&raid);
+    assert!(kneels(&mut raid, 12), "it never got there");
+    let one = raid.state().enemies[0].unwrap();
+    let (eye, head) = (
+        player + Vec3::new(0.0, 1.6, 0.0),
+        one.position + Vec3::new(0.0, 1.6, 0.0),
+    );
+    assert!(!raid.level().is_seen(eye, head), "{:?}", one.position);
+    assert_eq!(torso(&raid), before, "not before it is done");
+    assert!(!kneels(&mut raid, 20), "once is enough");
+    assert_eq!(torso(&raid), before + 20);
+}
+
+#[test]
+fn whoever_comes_after_it_spoils_that() {
+    let (mut raid, _) = hurt(1);
+    assert!(kneels(&mut raid, 12));
+    let at = raid.state().enemies[0].unwrap().position;
+    raid.put_player(0, at + Vec3::new(0.0, 0.0, 3.0));
+    let before = torso(&raid);
+    let fires = |step| Command {
+        fire: step == 0,
+        ..Command::default()
+    };
+    for step in 0..30 {
+        raid.step(&fires(step));
+    }
+    assert!(torso(&raid) < before, "the shot went past");
+    let mood = raid.state().enemies[0].unwrap().mood;
+    assert_ne!(mood, Mood::Mending);
+    let before = torso(&raid);
+    assert!(!kneels(&mut raid, 20), "it had its chance");
+    assert_eq!(torso(&raid), before);
 }

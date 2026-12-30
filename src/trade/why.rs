@@ -27,6 +27,8 @@ pub enum Why {
     Impossible,
     /// What it begins with is not what there is: somebody else has changed that.
     Elsewhere,
+    /// The trader only does that with somebody who has as much charisma as this.
+    Charisma(u8),
     /// They are in a raid.
     InRaid,
     /// Somebody else was quicker, or it is not on the market any more.
@@ -57,6 +59,7 @@ impl Why {
             Self::Price => "THE PRICE HAS CHANGED".into(),
             Self::Gone => "NOT THERE ANY MORE".into(),
             Self::TooMany => format!("NOT MORE THAN {OFFERS} OFFERS"),
+            Self::Charisma(takes) => format!("TAKES CHARISMA {takes}"),
             Self::InRaid => "NOT IN A RAID".into(),
             _ => "NOT NOW".into(),
         }
@@ -71,6 +74,7 @@ impl Why {
             Self::NoRoom => "Taken back: there was no room for it",
             Self::NotEmpty => "Taken back: there were still things in it",
             Self::Price => "Taken back: the price is another one. Is the game up to date?",
+            Self::Charisma(_) => "Taken back: it takes more charisma",
             _ => "Taken back: the server says that this cannot be done",
         }
     }

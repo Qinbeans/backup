@@ -1,4 +1,5 @@
 use super::Magazine;
+use crate::explosives::Bursting;
 use crate::wire::wire;
 
 /// What the rules have to know about a weapon. Times are in steps, and angles in the steps
@@ -30,6 +31,9 @@ pub struct Weapon {
     /// For how many distances its scope can be set. With fewer than two there is only the usual
     /// one.
     pub ranges: u8,
+    /// How far off it measures how far away something is, and sets itself for that, in metres. Most
+    /// sights cannot.
+    pub finds: u16,
     /// How far off an enemy sees somebody whose gun shines, in percent of the usual.
     pub seen: u16,
     /// How far its grip is in front of the eye, and its muzzle in front of that, in
@@ -46,6 +50,8 @@ pub struct Weapon {
     pub canted: Option<Canted>,
     /// If there is a magnifier behind the first sight.
     pub magnifier: Option<Magnifier>,
+    /// If it is no gun, but only swung.
+    pub swing: Option<Swing>,
     /// What it weighs with everything on it, without a magazine.
     pub grams: u16,
 }
@@ -93,12 +99,65 @@ pub struct Fold {
     pub spread: [u16; 2],
 }
 
+/// Something that is only swung with both hands, such as a hammer. It has no trigger, nothing goes into
+/// it, and one does not aim with it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Swing {
+    /// Steps that a blow takes in all. It lands halfway.
+    pub takes: u16,
+    /// How far from the eye it reaches, in centimetres.
+    pub reach: u16,
+    /// What it does to a torso, and how hard it pushes whoever is hit.
+    pub damage: u16,
+    pub pushes: u16,
+    /// The breath it takes.
+    pub breath: u16,
+}
+
 impl Weapon {
+    /// One that is only swung. `draw` is for taking it out, and `stow` for putting it away.
+    pub fn to_swing(swing: Swing, draw: u16, stow: u16) -> Self {
+        Self {
+            aim_steps: 1,
+            draw,
+            stow,
+            magazine: Magazine::NOTHING,
+            loading: Loading::Magazines {
+                out: 1,
+                back_in: 1,
+                slide_forward: 1,
+            },
+            selector: [Some(Mode::Safe), None, None, None],
+            between_shots: 1,
+            recoil: Recoil {
+                up: 0,
+                side: 0,
+                recover: 1,
+            },
+            spread: [0; 2],
+            rounds: [None; ROUNDS],
+            check: 1,
+            settings: 1,
+            ranges: 1,
+            finds: 0,
+            seen: 100,
+            grip: 0,
+            barrel: 0,
+            is_whole: true,
+            fold: None,
+            again: None,
+            canted: None,
+            magnifier: None,
+            swing: Some(swing),
+            grams: 0,
+        }
+    }
+
     /// As it is aimed with the second sight, if it has one.
     pub(super) fn canted(mut self) -> Self {
         if let Some(Canted { aim_steps, spread }) = self.canted {
             (self.aim_steps, self.spread[1]) = (aim_steps, spread);
-            (self.settings, self.ranges) = (1, 1);
+            (self.settings, self.ranges, self.finds) = (1, 1, 0);
         }
         self
     }
@@ -194,7 +253,13 @@ impl Weapon {
 
     /// Whether its pump or its bolt is worked by hand to bring up the next round.
     pub(super) fn is_worked(&self) -> bool {
-        matches!(self.loading, Loading::Shells { .. }) || self.has_bolt()
+        matches!(self.loading, Loading::Shells { pump, .. } if pump > 0) || self.has_bolt()
+    }
+
+    /// Whether the round that is loaded is ready to fire at once, as in a drum or a single barrel. What
+    /// was fired stays in there.
+    pub fn has_drum(&self) -> bool {
+        matches!(self.loading, Loading::Shells { pump: 0, .. })
     }
 
     /// Whether it is a bolt that is worked after each shot.
@@ -216,7 +281,9 @@ impl Weapon {
 
     /// Whether it can be loaded with this magazine: it has to fit, and what is in it too.
     pub fn takes(&self, magazine: Magazine) -> bool {
-        magazine.kind == self.magazine.kind && (magazine.rounds == 0 || self.fires(magazine.round))
+        self.swing.is_none()
+            && magazine.kind == self.magazine.kind
+            && (magazine.rounds == 0 || self.fires(magazine.round))
     }
 
     /// Whether a round of this kind can be fired from it.
@@ -224,7 +291,7 @@ impl Weapon {
         self.rounds.iter().flatten().any(|round| round.kind == kind)
     }
 
-    pub(super) const NUMBERS: usize = 41 + ROUNDS * Round::NUMBERS;
+    pub(super) const NUMBERS: usize = 46 + ROUNDS * Round::NUMBERS;
 
     /// What a round of this kind does when fired from it. For a kind that it does not take,
     /// what its usual one does.
@@ -250,6 +317,7 @@ impl Weapon {
             check,
             settings,
             ranges,
+            finds,
             seen,
             grip,
             barrel,
@@ -258,6 +326,7 @@ impl Weapon {
             again,
             canted,
             magnifier,
+            swing,
             grams,
         } = self;
         let fold = fold.map_or([0; 6], |fold| {
@@ -272,6 +341,16 @@ impl Weapon {
             [canted.aim_steps, canted.spread].map(u32::from)
         });
         let magnifier = magnifier.map_or([0; 2], |m| [m.aim, m.spread].map(u32::from));
+        let swing = swing.map_or([0; 5], |swing| {
+            let Swing {
+                takes,
+                reach,
+                damage,
+                pushes,
+                breath,
+            } = swing;
+            [takes, reach, damage, pushes, breath].map(u32::from)
+        });
         let loading = match loading {
             Loading::Magazines {
                 out,
@@ -304,7 +383,7 @@ impl Weapon {
             spread[0].into(),
             spread[1].into(),
             check.into(),
-            u32::from(settings) | u32::from(ranges.saturating_sub(1)) << 8,
+            u32::from(settings) | u32::from(ranges.saturating_sub(1)) << 8 | u32::from(finds) << 16,
             seen.into(),
             grip.into(),
             barrel.into(),
@@ -315,12 +394,14 @@ impl Weapon {
         let folds = first.len() + fold.len();
         let seconds = folds + again.len();
         let thirds = seconds + canted.len();
-        let own = thirds + magnifier.len();
+        let fourths = thirds + magnifier.len();
+        let own = fourths + swing.len();
         all[..first.len()].copy_from_slice(&first);
         all[first.len()..folds].copy_from_slice(&fold);
         all[folds..seconds].copy_from_slice(&again);
         all[seconds..thirds].copy_from_slice(&canted);
-        all[thirds..own].copy_from_slice(&magnifier);
+        all[thirds..fourths].copy_from_slice(&magnifier);
+        all[fourths..own].copy_from_slice(&swing);
         let each = all[own..].chunks_exact_mut(Round::NUMBERS);
         for (place, round) in each.zip(rounds) {
             place.copy_from_slice(&round.map_or([0; Round::NUMBERS], Round::numbers));
@@ -362,10 +443,12 @@ pub struct Round {
     pub slows: u16,
     /// From where to where one sees it fly, in metres. Both are 0 if it is no tracer.
     pub traces: [u16; 2],
+    /// If it goes off where it hits.
+    pub bursts: Option<Bursting>,
 }
 
 impl Round {
-    const NUMBERS: usize = 8;
+    const NUMBERS: usize = 12;
 
     fn numbers(self) -> [u32; Self::NUMBERS] {
         let Self {
@@ -380,7 +463,9 @@ impl Round {
             muffled,
             slows,
             traces: [lights, burns_out],
+            bursts,
         } = self;
+        let [blast, splinters, each, wakes] = bursts.map_or([0; 4], Bursting::numbers);
         [
             u32::from_le_bytes([1, kind, pellets, penetration]),
             u32::from(aside) << 16 | u32::from(up),
@@ -390,6 +475,10 @@ impl Round {
             u32::from(muffled) << 8 | u32::from(noise),
             slows.into(),
             u32::from(lights) << 16 | u32::from(burns_out),
+            blast,
+            splinters,
+            each,
+            wakes,
         ]
     }
 }
@@ -434,7 +523,8 @@ pub enum Loading {
         slide_forward: u16,
     },
     /// Shells of its magazine's kind go into the tube one by one. The pump, worked by hand,
-    /// brings up the first, and each one after a shot unless the gun does so by itself.
+    /// brings up the first, and each one after a shot unless the gun does so by itself. Without a pump
+    /// they lie in a drum, or straight in the barrel. The tube holds one less than fits then.
     Shells { each: u16, pump: u16 },
 }
 
@@ -452,12 +542,13 @@ pub(super) fn share(much: u16, percent: u32) -> u16 {
     (u32::from(much) * percent).div_ceil(100) as u16
 }
 
-wire!(struct Weapon { aim_steps, draw, stow, magazine, loading, selector, between_shots, recoil, spread, rounds, check, settings, ranges, seen, grip, barrel, is_whole, fold, again, canted, magnifier, grams });
+wire!(struct Weapon { aim_steps, draw, stow, magazine, loading, selector, between_shots, recoil, spread, rounds, check, settings, ranges, finds, seen, grip, barrel, is_whole, fold, again, canted, magnifier, swing, grams });
+wire!(struct Swing { takes, reach, damage, pushes, breath });
 wire!(struct Canted { aim_steps, spread });
 wire!(struct Magnifier { aim, spread });
 wire!(struct Again { between_shots, recoil, spread });
 wire!(struct Fold { takes, aim, draw, recoil, spread });
-wire!(struct Round { kind, pellets, pattern, damage, penetration, kick, speed, noise, muffled, slows, traces });
+wire!(struct Round { kind, pellets, pattern, damage, penetration, kick, speed, noise, muffled, slows, traces, bursts });
 wire!(
     enum Mode {
         Safe,

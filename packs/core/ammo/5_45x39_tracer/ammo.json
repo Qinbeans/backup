@@ -3,7 +3,7 @@
   "id": "5_45x39_tracer",
   "name": "5.45x39 tracer",
   "description": "A green line as far as you can hit with it. Everybody sees both ends.",
-  "tags": ["ammo"],
+  "tags": ["ammo", "russian"],
   "price": 150,
   "calibre": "core:5_45x39",
   "pellets": 1,

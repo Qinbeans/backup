@@ -2,14 +2,20 @@
 
 mod arriving;
 mod behaviour;
+mod calling;
 mod charge;
+mod current;
 mod fleeing;
 mod foes;
 mod friends;
+mod grenades;
 mod hit_boxes;
 mod kind;
+mod launchers;
+mod mending;
 mod night;
 mod players;
+mod quake;
 mod senses;
 mod spray;
 mod stalking;
@@ -17,17 +23,27 @@ mod stalking;
 pub(crate) use arriving::nearest;
 pub(crate) use behaviour::Around;
 pub use behaviour::Mood;
+pub(crate) use calling::Call;
+pub use calling::Calls;
 pub use charge::Charge;
+pub use current::{Current, is_live};
 pub use fleeing::Flees;
 pub(crate) use foes::Whom;
 pub use foes::{Faction, Foe};
 pub(crate) use friends::Friends;
-pub use hit_boxes::{Guard, HitBox, HitBoxes};
+pub use grenades::{Throws, Wits};
+pub use hit_boxes::{Guard, HitBox, HitBoxes, Serves};
 pub use kind::{Attack, Kind, Load, PATTERN};
+pub use launchers::Launches;
+pub use mending::Mends;
 pub(crate) use night::Night;
+pub use quake::Quake;
 pub use spray::Spray;
 pub use stalking::{Lobs, Role, Stalks, Trail};
 
+use grenades::Wary;
+use launchers::Levels;
+use mending::Mending;
 use stalking::Stalk;
 
 use crate::health::{Health, Limb, Wound};
@@ -78,8 +94,10 @@ pub struct Enemy {
     pub since_shot: u16,
     /// The rounds in its gun. Whoever hunts counts them there.
     left: u8,
-    /// Steps until it can charge again.
+    /// Steps until it can charge, call or shake the ground again.
     rests: u16,
+    /// How much its coils still take.
+    air: u16,
     /// Steps since a blow made it stagger.
     reeled: u16,
     /// Whom it is after, for how many steps, and who else has hit it since the last one.
@@ -90,6 +108,10 @@ pub struct Enemy {
     players: Option<u8>,
     /// How it moves, in metres a second.
     velocity: Vec3,
+    /// What it knows of grenades.
+    wary: Wary,
+    mending: Mending,
+    levels: Levels,
     /// Only for whoever hunts.
     stalk: Stalk,
 }
@@ -117,12 +139,16 @@ impl Enemy {
             since_shot: u16::MAX,
             left: kind.attack.holds,
             rests: 0,
+            air: kind.air,
             reeled: u16::MAX,
             foe: Foe::default(),
             held: u16::MAX,
             struck_by: None,
             players: Some(0),
             velocity: Vec3::default(),
+            wary: Wary::default(),
+            mending: Mending::default(),
+            levels: Levels::default(),
             stalk: Stalk::new(0, kind.stalks.map_or(0, |stalks| stalks.holds)),
         }
         .at_post()
@@ -251,7 +277,8 @@ impl Enemy {
         if self.is_dead() {
             return None;
         }
-        self.kind.boxes.first(feet, facing, from, direction)
+        let covered = self.covered();
+        (self.kind.boxes).first_of(feet, facing, from, direction, covered)
     }
 
     /// Let it be seen to feel something, for whoever knows of that before it is told.
@@ -301,7 +328,7 @@ impl Enemy {
         self.knows = behaviour::REMEMBERS;
         if self.health.is_dead() {
             self.become_(Mood::Dead);
-        } else if damage >= self.kind.staggers {
+        } else if self.is_spoilt(damage) || damage >= self.kind.staggers {
             self.become_(Mood::Recovering);
         } else if damage >= self.kind.flinches {
             self.flinching = FLINCHES;
@@ -350,6 +377,7 @@ impl Enemy {
             flinching: self.flinching,
             fired: self.fired,
             since_shot: self.since_shot,
+            air: self.air,
             foe: self.foe,
             left: 0,
             stalk: Stalk::default(),
@@ -387,12 +415,16 @@ impl Enemy {
             since_shot,
             left,
             rests,
+            air,
             reeled,
             foe,
             held,
             struck_by,
             players,
             velocity,
+            wary,
+            mending,
+            levels,
             stalk,
         } = self;
         let floats = [position, goal, next, velocity].into_iter();
@@ -411,9 +443,13 @@ impl Enemy {
             .chain(health.numbers())
             .chain(injuries.numbers())
             .chain(self.kind.stalks.iter().flat_map(|_| stalk.numbers()))
+            .chain(wary.numbers())
+            .chain(mending.numbers())
+            .chain(levels.numbers())
             .chain((self.kind.attack.holds > 0).then_some(u32::from(*left)))
+            .chain((self.kind.air > 0).then_some(u32::from(*air)))
             .chain((*before > 0 && !is_flood).then_some(u32::from(*before)))
     }
 }
 
-wire!(struct Enemy { kind, number, before, is_flood, position, lifted, facing, steps, health, injuries, mood, since, goal, next, knows, flinching, fired, since_shot, rests, reeled, foe, held, struck_by, players, velocity } but { left, stalk });
+wire!(struct Enemy { kind, number, before, is_flood, position, lifted, facing, steps, health, injuries, mood, since, goal, next, knows, flinching, fired, since_shot, rests, air, reeled, foe, held, struck_by, players, velocity } but { left, wary, mending, levels, stalk });

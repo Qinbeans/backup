@@ -8,6 +8,7 @@ use std::sync::{Mutex, PoisonError};
 use anyhow::{Context, Result};
 use backup_recording::{Begin, Book, hash};
 use backup_sim::character::Stats;
+use backup_sim::explosives::{GRENADES, Grenade};
 use backup_sim::player::{Begins, Loadout, Magazines, Weapon};
 use backup_sim::raid::Raid;
 use backup_sim::stash::Slot;
@@ -77,6 +78,7 @@ pub fn loadout(taken: &Locker, stats: Stats) -> Result<Loadout> {
         }),
         magazines: Magazines::new(magazines),
         shells,
+        grenades: placeholders::grenades_of(taken.grenades())?,
         stats,
         grams: taken.grams(),
         ..kit.rules()?
@@ -189,6 +191,14 @@ impl Book for Core {
         Some(weapon)
     }
 
+    fn under(&self, gun: &backup_recording::Gun) -> Option<Weapon> {
+        self.gun(gun)?.under().ok()?
+    }
+
+    fn grenades(&self) -> [Option<Grenade>; GRENADES] {
+        placeholders::grenade_rules().unwrap_or_default()
+    }
+
     fn raid(&self, begin: &Begin) -> Option<Raid> {
         self.begin(begin).ok()
     }
@@ -255,6 +265,10 @@ mod tests {
             let gun = placeholders::new_gun(placeholders::looks(kind).model.unwrap()).unwrap();
             assert_eq!(core.weapon(&named(&gun)), Some(gun.rules().unwrap()));
         }
+        // What is only swung is carried like them.
+        let hammer = placeholders::new_gun("weapons/breakers_hammer").unwrap();
+        let hammer = core.weapon(&named(&hammer)).unwrap();
+        assert!(hammer.swing.is_some() && hammer.grams > 8000);
         for name in ["weapons/none", "items/helmet", "../../etc/passwd", ""] {
             let gun = backup_recording::Gun {
                 name: name.into(),

@@ -33,7 +33,7 @@ const fn needed(level: u32) -> u32 {
 
 impl Character {
     /// The last level that still gives a point: by then every stat is as high as it gets.
-    pub const LAST_LEVEL: u32 = 1 + Stat::ALL.len() as u32 * (Stats::MOST - Stats::FIRST) as u32;
+    pub const LAST_LEVEL: u32 = 1 + Stats::POINTS;
 
     /// As they were saved. None if they have more points than their experience gives.
     pub fn restore(stats: Stats, experience: u32, record: Record) -> Option<Self> {
@@ -123,7 +123,7 @@ mod tests {
 
     #[test]
     fn nobody_has_more_than_they_earned() {
-        let strong = Stats::new([5, 3, 3, 3, 3]);
+        let strong = Stats::new([5, 3, 3, 3, 3, 0]);
         let strong = strong.unwrap();
         let restored = |experience| Character::restore(strong, experience, Record::default());
         assert_eq!(restored(299), None);

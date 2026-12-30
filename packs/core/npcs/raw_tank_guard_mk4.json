@@ -1,0 +1,56 @@
+{
+  "extends": "core:elite_raider",
+  "_": "One of those who come with Raw Tank. In between: four fast rounds that go through armour. See solenya_a.json for hunts. as guard, and with in raids/quarry.json: they stay near him, go round to the sides of whomever he goes for, and every other one runs at somebody who loads or treats a wound.",
+  "id": "raw_tank_guard_mk4",
+  "name": "Raw Tank's guard",
+  "experience": 400,
+  "tint": [1.0, 0.9, 0.74],
+  "wears": [
+    {"item": "core:heavy_helmet", "part": "heavy_helmet", "loot": 100},
+    {
+      "item": "core:assault_carrier", "part": "assault_carrier",
+      "fitted": {"front": "core:level_iv_plate", "back": "core:level_iv_plate"},
+      "loot": 100
+    },
+    {"item": "core:rucksack", "part": "rucksack", "loot": 100},
+    {"item": "core:dark_gloves", "part": "gloves", "loot": 100}
+  ],
+  "equipped": {
+    "item": "core:mk4",
+    "fitted": {
+      "sight": "core:spurr_mount",
+      "scope": "core:maelstrom_hit_eagle",
+      "canted": "core:plan_b_irons",
+      "barrel": "core:mk4_barrel",
+      "handguard": "core:mk4_handguard",
+      "muzzle": "core:jaymack_brake",
+      "silencer": "core:sandbag_can",
+      "stock": "core:mk4_stock",
+      "grip": "core:kung_foo_grip",
+      "trigger": "core:dtt_ar15",
+      "bolt": "core:gate_bolt",
+      "charging_handle": "core:rapture_handle",
+      "under": "core:slanted_foregrip"
+    },
+    "loot": 100
+  },
+  "inventory": [
+    {"item": "core:stanag_magazine_armour_piercing", "pattern": ["core:5_56_armour_piercing"], "loot": 100},
+    {"item": "core:stanag_magazine_armour_piercing", "pattern": ["core:5_56_armour_piercing"], "loot": 100},
+    {"item": "core:5_56_armour_piercing", "loot": 100, "count": [20, 20]},
+    {"item": "core:medkit", "loot": 100},
+    {"item": "core:bandage", "loot": 100}
+  ],
+  "health": {"head": 60, "torso": 220, "left_arm": 90, "right_arm": 90, "left_leg": 90, "right_leg": 90},
+  "moves": {"hunts": 3.4},
+  "attack": {
+    "reach": 45,
+    "wind_up_ms": 900,
+    "recover_ms": 660,
+    "damage": 24,
+    "hits": 84,
+    "shots": 4,
+    "between_ms": 80
+  },
+  "hunts": {"as": "guard", "notices_ms": 1200, "hears_shots": 4, "leaves_after": 6, "keeps": 26}
+}

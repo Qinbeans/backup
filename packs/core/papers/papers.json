@@ -1,5 +1,5 @@
 {
-  "_": "What is written on the papers that lie around on the maps. Change `says` as you like; nothing has to be made anew. item: the thing that it is. picture and size: what is drawn, which art/papers/make.py makes. hand: whose letters, one of print, pencil, ink, chalk, grease and pen; print, chalk and grease have only capitals. ink: red, green and blue. at: the upper left corner, in pixels from that of the paper. A line is 11 high. `cargo test papers` says whether all of it fits.",
+  "_": "What is written on the papers that lie around on the maps. Change `says` as you like; nothing has to be made anew. item: the thing that it is. picture and size: what is drawn, which art/papers/make.py makes. page_of: the map that it is one of the pages of, if it is not a drawn map. hand: whose letters, one of print, pencil, ink, chalk, grease and pen; print, chalk and grease have only capitals. ink: red, green and blue. at: the upper left corner, in pixels from that of the paper. A line is 11 high. `cargo test papers` says whether all of it fits.",
   "papers": [
     {
       "item": "core:factory_floor_plan",
@@ -100,6 +100,110 @@
         {"hand": "pen", "ink": [52, 54, 92], "at": [180, 28], "says": "Home. Bring socks."},
         {"hand": "pen", "ink": [52, 54, 92], "at": [20, 127], "says": "The cloud lives here."},
         {"hand": "pen", "ink": [52, 54, 92], "at": [150, 166], "says": "Nobody believes the sun."}
+      ]
+    },
+    {
+      "item": "core:quarry_haul_plan",
+      "picture": "quarry_haul_plan.png",
+      "size": [288, 182],
+      "lines": [
+        {"hand": "print", "ink": [70, 58, 46], "at": [8, 5], "says": "HAUL PLAN, WEEK 31"},
+        {"hand": "grease", "ink": [168, 62, 36], "at": [6, 34], "says": "DOWN: LEFT"},
+        {"hand": "grease", "ink": [168, 62, 36], "at": [228, 60], "says": "UP: LEFT"},
+        {"hand": "pencil", "ink": [62, 56, 52], "at": [228, 22], "says": "Water cans."},
+        {"hand": "pencil", "ink": [62, 56, 52], "at": [228, 34], "says": "Not for tea."},
+        {"hand": "pencil", "ink": [62, 56, 52], "at": [4, 92], "says": "Digger asleep."},
+        {"hand": "pencil", "ink": [62, 56, 52], "at": [4, 104], "says": "Let it."},
+        {"hand": "pencil", "ink": [62, 56, 52], "at": [4, 140], "says": "My lorry. Was."},
+        {"hand": "pencil", "ink": [62, 56, 52], "at": [216, 112], "says": "This rock stays."},
+        {"hand": "pencil", "ink": [62, 56, 52], "at": [180, 8], "says": "Shade: 12 to 2"}
+      ]
+    },
+    {
+      "item": "core:moor_school_letter",
+      "page_of": "core:moor",
+      "picture": "moor_school_letter.png",
+      "size": [172, 156],
+      "lines": [
+        {"hand": "print", "ink": [58, 66, 104], "at": [59, 13], "says": "MOOR SCHOOL"},
+        {"hand": "print", "ink": [58, 66, 104], "at": [51, 27], "says": "TO ALL PARENTS"},
+        {"hand": "print", "ink": [58, 66, 104], "at": [14, 50], "says": "VESTS HANG BY THE DOOR."},
+        {"hand": "print", "ink": [58, 66, 104], "at": [14, 64], "says": "THE SMALL ONES HANG LOWEST."},
+        {"hand": "print", "ink": [58, 66, 104], "at": [14, 84], "says": "NO VEST, NO PLAYING"},
+        {"hand": "print", "ink": [58, 66, 104], "at": [14, 98], "says": "BEYOND THE LAST HOUSE."},
+        {"hand": "ink", "ink": [52, 70, 150], "at": [22, 132], "says": "Wash with nothing white."}
+      ]
+    },
+    {
+      "item": "core:moor_station_page",
+      "page_of": "core:moor",
+      "picture": "moor_station_page.png",
+      "size": [164, 160],
+      "lines": [
+        {"hand": "print", "ink": [66, 58, 52], "at": [14, 7], "says": "STATION BOOK"},
+        {"hand": "print", "ink": [66, 58, 52], "at": [57, 25], "says": "SET OUT"},
+        {"hand": "print", "ink": [66, 58, 52], "at": [111, 25], "says": "FETCHED"},
+        {"hand": "pen", "ink": [44, 48, 84], "at": [16, 39], "says": "Mon"},
+        {"hand": "pen", "ink": [44, 48, 84], "at": [70, 39], "says": "12"},
+        {"hand": "pen", "ink": [44, 48, 84], "at": [126, 39], "says": "12"},
+        {"hand": "pen", "ink": [44, 48, 84], "at": [16, 51], "says": "Tue"},
+        {"hand": "pen", "ink": [44, 48, 84], "at": [70, 51], "says": "12"},
+        {"hand": "pen", "ink": [44, 48, 84], "at": [126, 51], "says": "11"},
+        {"hand": "pen", "ink": [44, 48, 84], "at": [16, 63], "says": "Wed"},
+        {"hand": "pen", "ink": [44, 48, 84], "at": [70, 63], "says": "14"},
+        {"hand": "pen", "ink": [44, 48, 84], "at": [126, 63], "says": "11"},
+        {"hand": "pen", "ink": [44, 48, 84], "at": [16, 75], "says": "Thu"},
+        {"hand": "pen", "ink": [44, 48, 84], "at": [70, 75], "says": "14"},
+        {"hand": "pen", "ink": [44, 48, 84], "at": [126, 75], "says": "9"},
+        {"hand": "pen", "ink": [44, 48, 84], "at": [16, 87], "says": "Fri"},
+        {"hand": "pen", "ink": [44, 48, 84], "at": [70, 87], "says": "16"},
+        {"hand": "pen", "ink": [44, 48, 84], "at": [126, 87], "says": "9"},
+        {"hand": "pen", "ink": [44, 48, 84], "at": [16, 111], "says": "I counted twice."},
+        {"hand": "pen", "ink": [44, 48, 84], "at": [16, 135], "says": "Nobody asked me to."}
+      ]
+    },
+    {
+      "item": "core:moor_shop_list",
+      "page_of": "core:moor",
+      "picture": "moor_shop_list.png",
+      "size": [176, 160],
+      "lines": [
+        {"hand": "print", "ink": [84, 56, 44], "at": [57, 10], "says": "OUT TO LUNCH."},
+        {"hand": "print", "ink": [84, 56, 44], "at": [46, 22], "says": "PLEASE WRITE DOWN"},
+        {"hand": "print", "ink": [84, 56, 44], "at": [54, 34], "says": "WHAT YOU TAKE."},
+        {"hand": "pencil", "ink": [68, 62, 70], "at": [16, 57], "says": "2 bread, 1 tea. Will pay."},
+        {"hand": "ink", "ink": [52, 70, 150], "at": [34, 75], "says": "Candles. Sorry."},
+        {"hand": "pen", "ink": [134, 44, 40], "at": [14, 93], "says": "All the tins. Not sorry."},
+        {"hand": "ink", "ink": [40, 40, 44], "at": [26, 113], "says": "The back door is open."},
+        {"hand": "pencil", "ink": [70, 84, 66], "at": [18, 131], "says": "Please close the front."}
+      ]
+    },
+    {
+      "item": "core:moor_relief_note",
+      "page_of": "core:moor",
+      "picture": "moor_relief_note.png",
+      "size": [196, 140],
+      "lines": [
+        {"hand": "grease", "ink": [44, 36, 32], "at": [12, 10], "says": "DAY 1. RELIEF IS ON ITS WAY."},
+        {"hand": "grease", "ink": [44, 36, 32], "at": [12, 30], "says": "DAY 4. RELIEF IS ON ITS WAY."},
+        {"hand": "grease", "ink": [44, 36, 32], "at": [12, 50], "says": "DAY 9. MOVED. BETTER VIEW."},
+        {"hand": "grease", "ink": [44, 36, 32], "at": [12, 70], "says": "DAY 10. MOVED BACK."},
+        {"hand": "grease", "ink": [44, 36, 32], "at": [12, 90], "says": "DAY 16. ASKED AGAIN."},
+        {"hand": "grease", "ink": [44, 36, 32], "at": [12, 110], "says": "ON ITS WAY."}
+      ]
+    },
+    {
+      "item": "core:moor_letter_to_gran",
+      "page_of": "core:moor",
+      "picture": "moor_letter_to_gran.png",
+      "size": [160, 132],
+      "lines": [
+        {"hand": "ink", "ink": [52, 70, 150], "at": [14, 14], "says": "Dear Gran,"},
+        {"hand": "ink", "ink": [52, 70, 150], "at": [20, 32], "says": "the hill hums again."},
+        {"hand": "ink", "ink": [52, 70, 150], "at": [20, 50], "says": "Dad says it is the wind."},
+        {"hand": "ink", "ink": [52, 70, 150], "at": [20, 68], "says": "Mum says it is Dad."},
+        {"hand": "ink", "ink": [52, 70, 150], "at": [20, 86], "says": "We all wear orange now."},
+        {"hand": "ink", "ink": [52, 70, 150], "at": [20, 104], "says": "The dog too."}
       ]
     }
   ]

@@ -1,0 +1,89 @@
+{
+  "_": "The boss of the Dam: he keeps to its turbine hall, see boss in raids/dam.json. moves.keeps: so far from his own place he goes for somebody, and then back. attack.current: he takes the copper rod from his belt and rams it into the floor, and for lasts_ms all metal and all wet floor as far as reach is live and hurts whoever stands on it every beats_ms. Dry floor and being in the air help. air: the coils that this comes out of. Once they are broken he cannot do it any more. attack.reload_ms: he stands there for so long each time his drum is empty. gun_size: how much larger than with others his gun is drawn, as he is so large himself. See raw_tank.json and gunner_b.json for the rest.",
+  "id": "engineer",
+  "name": "The Engineer",
+  "experience": 1500,
+  "model": "engineer/engineer.rig.json",
+  "sounds": "engineer/sounds",
+  "voxel": 0.0245,
+  "gun_size": 1.35,
+  "equipped": {
+    "item": "core:saba",
+    "fitted": {
+      "rail": "core:hind_leg_rail",
+      "sight": "core:red_dot",
+      "barrel": "core:saba_pipe",
+      "muzzle": "core:saba_brake",
+      "handguard": "core:saba_rail_guard",
+      "stock": "core:strikefarce_stock",
+      "grip": "core:hoagie_grip_saba"
+    },
+    "loot": 100
+  },
+  "inventory": [
+    {"item": "core:saba_drum_magazine_slug", "loot": 100},
+    {"item": "core:slug", "loot": 100, "count": [20, 20]},
+    {"item": "core:leather_apron", "part": "apron", "fitted": {"front": "core:level_iv_plate", "back": "core:level_iv_plate"}, "loot": 100},
+    {"item": "core:welding_mask", "part": "mask", "loot": 100},
+    {"item": "core:rucksack", "loot": 100},
+    {"item": "core:medkit", "loot": 100},
+    {"item": "core:medkit", "loot": 100},
+    {"item": "core:wrench", "loot": 100},
+    {"item": "core:work_gloves", "loot": 100},
+    {"item": "core:wiring", "loot": 100},
+    {"item": "core:wiring", "loot": 100},
+    {"item": "core:scrap", "loot": 100}
+  ],
+  "health": {
+    "head": 600,
+    "torso": 1800,
+    "left_arm": 460,
+    "right_arm": 460,
+    "left_leg": 560,
+    "right_leg": 560
+  },
+  "limbs": {
+    "head": ["head", "mask"],
+    "torso": ["torso", "apron", "coils"],
+    "left_arm": ["arm_left", "forearm_left"],
+    "right_arm": ["arm_right", "forearm_right"],
+    "left_leg": ["leg_left", "shin_left"],
+    "right_leg": ["leg_right", "shin_right"]
+  },
+  "shown": ["cable", "tools", "rod", "gun", "grasp", "torn"],
+  "guards": {"mask": {"level": "III+", "stops": 75}, "apron": {"level": "III+", "stops": 55}},
+  "weak": {"coils": 2},
+  "air": {"part": "coils", "holds": 650, "torn": "torn"},
+  "flinches": 80,
+  "staggers": 260,
+  "mends": {"below": 40, "times": 1, "takes_ms": 5000, "gets": 25, "spoils": 300, "speed": 3.4, "within": 24},
+  "moves": {
+    "half_width": 0.4,
+    "height": 1.95,
+    "roams": 0.95,
+    "hunts": 1.7,
+    "turns_per_second": 95,
+    "strides": [0.6125, 0.7105],
+    "keeps": 24
+  },
+  "senses": {"eyes": 1.9, "sees": 40, "hears": 18, "startled_ms": 800, "tracks": true},
+  "attack": {
+    "reach": 24,
+    "wind_up_ms": 1400,
+    "recover_ms": 2200,
+    "damage": 22,
+    "penetration": 30,
+    "hits": 46,
+    "shots": 5,
+    "between_ms": 260,
+    "reload_ms": 5000,
+    "current": {
+      "reach": 45,
+      "wind_up_ms": 1600,
+      "lasts_ms": 2400,
+      "every_ms": 12000,
+      "beats_ms": 400,
+      "damage": 11
+    }
+  }
+}

@@ -19,7 +19,11 @@ pub mod portal;
 #[cfg(feature = "window")]
 pub mod shaders;
 #[cfg(feature = "window")]
+mod swings;
+#[cfg(feature = "window")]
 pub mod textures;
+#[cfg(feature = "window")]
+pub mod thrown;
 #[cfg(feature = "window")]
 pub mod tracers;
 #[cfg(feature = "window")]

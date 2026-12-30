@@ -30,6 +30,18 @@ pub const SHELL: [Part; 4] = [
     ([6, -3, -4], [12, 3, 4], BRASS),
 ];
 
+/// A round for a launcher: 40 mm across and 100 long.
+pub const BIG: [Part; 6] = [
+    ([-22, -6, -4], [-12, 6, 4], BRASS),
+    ([-22, -4, -6], [-12, 4, 6], BRASS),
+    ([-12, -8, -6], [2, 8, 6], GOLD),
+    ([-12, -6, -8], [2, 6, 8], GOLD),
+    ([2, -8, -6], [18, 8, 6], ALLOY),
+    ([2, -6, -8], [18, 6, 8], ALLOY),
+];
+const GOLD: Shade = [150, 118, 44];
+const ALLOY: Shade = [150, 152, 150];
+
 /// As many as can be in the air at a time: an automatic throws out fifteen in a second.
 const MOST: usize = 14;
 /// Seconds until it is out of sight.

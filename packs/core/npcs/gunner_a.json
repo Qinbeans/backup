@@ -2,33 +2,39 @@
   "_": "A boss. See gunner_b.json: this one is less tall, so that there is no room in the Factory that he does not get into.",
   "id": "gunner_a",
   "name": "Gunner",
-  "experience": 300,
+  "experience": 600,
   "model": "gunner/gunner.rig.json",
   "sounds": "gunner/sounds",
   "voxel": 0.0285,
+  "gun_size": 1.35,
+  "equipped": {
+    "item": "core:xrc",
+    "fitted": {
+      "sight": "core:eyeotek_holo",
+      "barrel": "core:xrc_7_62_barrel",
+      "stock": "core:xrc_stock",
+      "grip": "core:gate_grip",
+      "trigger": "core:straight_answer"
+    },
+    "loot": 100
+  },
   "inventory": [
-    {"item": "core:level_iv_plate", "loot": 80},
-    {"item": "core:level_iii_plus_plate", "loot": 60},
-    {"item": "core:rucksack", "loot": 50},
+    {"item": "core:gunner_coat", "part": "coat", "fitted": {"front": "core:level_iv_plate", "back": "core:level_iii_plus_plate"}, "loot": 100},
+    {"item": "core:gunner_helmet", "part": "helmet", "loot": 100},
+    {"item": "core:rucksack", "loot": 100},
     {"item": "core:medkit", "loot": 100},
-    {"item": "core:medkit", "loot": 60},
-    {"item": "core:5_56_armour_piercing", "loot": 100, "count": [20, 40]},
-    {"item": "core:300_blk_copper", "loot": 70, "count": [15, 30]},
-    {"item": "core:6_8_spicy_hybrid", "loot": 35, "count": [6, 14]},
-    {"item": "core:mk7", "loot": 5},
-    {"item": "core:stanag_drum_magazine_armour_piercing", "loot": 25},
-    {"item": "core:mk7_25_round_magazine", "loot": 25},
-    {"item": "core:9mm_armour_piercing", "loot": 80, "count": [20, 40]},
-    {"item": "core:eyeotek_holo", "loot": 25},
-    {"item": "core:silentco_hider", "loot": 20}
+    {"item": "core:medkit", "loot": 100},
+    {"item": "core:mk7_drum_magazine_7_62_armour_piercing", "loot": 100},
+    {"item": "core:7_62_armour_piercing", "loot": 100, "count": [30, 30]},
+    {"item": "core:7_62_armour_piercing", "loot": 100, "count": [30, 30]}
   ],
   "health": {
-    "head": 200,
-    "torso": 620,
-    "left_arm": 180,
-    "right_arm": 180,
-    "left_leg": 215,
-    "right_leg": 215
+    "head": 400,
+    "torso": 1240,
+    "left_arm": 360,
+    "right_arm": 360,
+    "left_leg": 430,
+    "right_leg": 430
   },
   "limbs": {
     "head": ["head", "helmet"],
@@ -38,7 +44,7 @@
     "left_leg": ["leg_left", "shin_left"],
     "right_leg": ["leg_right", "shin_right"]
   },
-  "shown": ["belt", "gun", "barrels"],
+  "shown": ["gun", "grasp"],
   "guards": {
     "helmet": {"level": "III", "stops": 60},
     "coat": {"level": "IIIA", "stops": 35},
@@ -46,6 +52,7 @@
   },
   "flinches": 80,
   "staggers": 260,
+  "mends": {"below": 40, "times": 1, "takes_ms": 5000, "gets": 25, "spoils": 300, "speed": 3.0, "within": 24},
   "moves": {
     "half_width": 0.45,
     "height": 2.45,
@@ -64,11 +71,11 @@
   "attack": {
     "reach": 14,
     "wind_up_ms": 1400,
-    "recover_ms": 2600,
+    "recover_ms": 1800,
     "damage": 12,
-    "penetration": 24,
+    "penetration": 53,
     "hits": 34,
-    "shots": 18,
-    "between_ms": 85
+    "shots": 30,
+    "between_ms": 67
   }
 }

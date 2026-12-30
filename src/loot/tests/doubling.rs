@@ -160,7 +160,8 @@ fn whoever_dies_while_taking_leaves_everything_there_once() {
     let looks = looks.unwrap();
     assert_eq!((looks.guns, looks.worn.gear.len()), ([None, None], 2));
     let home = world.store.leave(0, &mut world.raid).unwrap();
-    assert!(home.is_none(), "nobody who is dead takes anything home");
+    let home = home.unwrap().stash;
+    assert_eq!(home.things().count(), 0, "nothing of theirs was secured");
 }
 
 /// Four rifles and their magazines are on the body of whoever carried them, on as many rows as that takes, and somebody
@@ -547,14 +548,15 @@ fn whoever_leaves_while_taking_takes_what_they_have_and_no_more() {
 }
 
 #[test]
-fn whoever_gives_up_has_nothing_and_what_they_put_down_stays() {
+fn whoever_gives_up_has_only_what_is_secured_and_what_they_put_down_stays() {
     let mut world = two();
     let bandage = world.has(0, "bandage");
     world.ask(0, [Ask::Open(None), Ask::Do(Deed::Across(bandage))]);
     world.raid.give_up(0);
     world.seen[0] = None;
     world.wait(1);
-    assert!(world.store.pack(0).is_none());
+    let left = world.store.pack(0).unwrap();
+    assert!(left.stash.things().all(|(_, p)| p.place.is_kept()));
     world.ask(1, [Ask::Open(Some(Where::Friend(0)))]);
     assert_eq!(world.seen[1], None);
     world.ask(1, [Ask::Open(None)]);
@@ -645,6 +647,35 @@ fn a_silencer_comes_off_with_what_it_sits_on() {
     assert_eq!(world.whole(), before);
 }
 
+/// What is secured stays with whoever dies, is on nobody else's screen, and comes home once.
+#[test]
+fn whoever_dies_keeps_what_is_secured_and_nobody_else_gets_it() {
+    let mut victim = pack("g9", &["bandage"]);
+    let Locker {
+        stash, catalogue, ..
+    } = &mut victim;
+    let own = catalogue.new_item(&kind("tin"));
+    let own = stash.add(own, Place::Worn(Slot::Container), catalogue);
+    let inside = catalogue.new_item(&kind("medkit"));
+    let refused = stash.add_anywhere(&inside, Grid::Container, catalogue);
+    assert!(refused.is_err(), "it is larger than a tin");
+    let hush = catalogue.new_item(&kind("bandage"));
+    let kept = stash.add_anywhere(&hush, Grid::Container, catalogue);
+    let secured = [own.unwrap(), kept.unwrap()];
+
+    let mut world = World::new(vec![victim, pack("g9", &[])]);
+    let before = world.whole();
+    world.kill_the_first();
+    world.ask(1, [Ask::Open(Some(Where::Friend(0)))]);
+    world.wait(48 * 8);
+    assert_eq!(world.whole(), before);
+    let (seen, _) = world.store.sees(1).unwrap();
+    assert!(secured.iter().all(|id| seen.get(*id).is_none()));
+    let home = world.store.leave(0, &mut world.raid).unwrap().unwrap();
+    let left: Vec<Id> = home.stash.things().map(|(id, _)| id).collect();
+    assert_eq!(left, secured);
+}
+
 /// Four who do anything at all with anything, whether it is theirs or not.
 #[test]
 fn nothing_is_there_twice_whatever_is_asked() {
@@ -660,6 +691,7 @@ fn nothing_is_there_twice_whatever_is_asked() {
         "shurfire_prong",
         "shurfire_hush",
         "sling_bag",
+        "tin",
     ];
     let guns = ["g9", "bernard", "smg9", "mk16"];
     let packs = guns.map(|gun| pack(gun, &kinds));
@@ -699,8 +731,9 @@ fn nothing_is_there_twice_whatever_is_asked() {
                 at: any(15),
             },
             _ => Place::Tiles {
-                grid: match any(5) {
+                grid: match any(6) {
                     0 | 1 => Grid::Stash,
+                    4 => Grid::Container,
                     2 => Grid::Backpack,
                     3 => Grid::Vest,
                     _ => Grid::Inside(other),
@@ -922,4 +955,63 @@ fn a_gun_that_is_unloaded_loses_and_doubles_no_round() {
     world.wait(60);
     assert_eq!(world.weapon(0, 0), Some(0), "nothing is left in it");
     assert_eq!(world.rounds(), before);
+}
+
+/// A grenade is one of those in the backpack until it leaves the hand. So the last of them cannot go
+/// anywhere else before: it would fly, and still be there.
+#[test]
+fn what_is_about_to_be_thrown_cannot_be_put_away() {
+    let mut own = pack("g9", &["g5", "bandage"]);
+    let Locker {
+        stash, catalogue, ..
+    } = &mut own;
+    let tin = catalogue.new_item(&kind("tin"));
+    let _ = stash.add(tin, Place::Worn(Slot::Container), catalogue);
+    let mut world = World::new(vec![own, pack("g9", &[])]);
+    world.does(throws(), 60);
+    assert_eq!(world.raid.state().players[0].grenades.held(), Some(0));
+
+    let before = world.whole();
+    let [grenade, bandage, bag] = ["g5", "bandage", "backpack"].map(|name| world.has(0, name));
+    world.ask(0, [Ask::Open(None)]);
+    world.does(throws(), 48 * 4);
+    let into = |grid| Deed::Put {
+        id: grenade,
+        place: Place::Tiles {
+            grid,
+            x: 0,
+            y: 0,
+            turned: false,
+        },
+    };
+    let ways = [
+        into(Grid::Container),
+        into(Grid::Stash),
+        Deed::Across(grenade),
+        Deed::ThrowAway(grenade),
+        Deed::Across(bag),
+    ];
+    for way in ways {
+        world.ask(0, [Ask::Do(way.clone())]);
+        assert_eq!(world.has(0, "g5"), grenade, "{way:?}");
+        assert_eq!(world.whole(), before, "{way:?}");
+    }
+    // Anything else goes where it is put, as ever.
+    world.ask(0, [Ask::Do(Deed::Across(bandage))]);
+    assert_eq!(world.sees(0, "bandage"), bandage);
+
+    world.wait(60);
+    world.ask(0, [Ask::Close]);
+    assert_eq!(world.find(0, "g5", false), None, "it is thrown, and gone");
+    world.wait(1);
+    let there = world.store.everything();
+    assert!(there.iter().all(|(_, item)| item.kind != kind("g5")));
+}
+
+/// Hold a grenade ready.
+fn throws() -> Command {
+    Command {
+        throw: true,
+        ..ahead()
+    }
 }

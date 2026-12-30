@@ -1,7 +1,9 @@
+use backup_sim::character::Stats;
 use backup_sim::stash::{Grid, Stash};
 
 use super::*;
 use crate::content::placeholders;
+use crate::menus::screens::terminal;
 
 fn index(id: &str) -> usize {
     traders::all().iter().position(|t| t.id == id).unwrap()
@@ -182,10 +184,40 @@ fn every_type_can_be_clicked() {
     }
 }
 
+/// What is closed is on the list with what it takes, and nothing comes of choosing it.
+#[test]
+fn what_is_closed_stays_on_the_list() {
+    let mut locker = Locker::unsaved().unwrap();
+    locker.money = 100_000;
+    let foreman = index("foreman");
+    let mut counter = open(Screen::Buy(foreman), &locker);
+    assert_eq!(counter.offers().len(), traders::all()[foreman].sells.len());
+    let mk7 = row(&counter, "Mk7");
+    let offer = counter.offers()[mk7].clone();
+    assert_eq!((offer.closed, offer.cost().as_str()), (Some(9), "9"));
+    assert!(offer.notes.contains(&("Price", offer.price.to_string())));
+    let before = locker.stash.clone();
+    assert_eq!(
+        counter.choose(mk7, false, &mut locker),
+        Some(Heard::Refusal)
+    );
+    assert_eq!(counter.said(), "TAKES CHARISMA 9");
+    assert!(terminal::warns(counter.said()));
+    assert_eq!((locker.money, &locker.stash), (100_000, &before));
+    assert!(counter.dealt().is_none());
+
+    locker.charisma = 9;
+    let mut counter = open(Screen::Buy(foreman), &locker);
+    let mk7 = row(&counter, "Mk7");
+    assert_eq!(counter.offers()[mk7].closed, None);
+    assert_eq!(counter.choose(mk7, false, &mut locker), Some(Heard::Deal));
+}
+
 /// Whoever starts wears a G9.
 #[test]
 fn only_what_goes_on_a_worn_gun() {
     let mut locker = Locker::unsaved().unwrap();
+    locker.charisma = Stats::MOST;
     let foreman = Screen::Buy(index("foreman"));
     let own = Input {
         own: true,

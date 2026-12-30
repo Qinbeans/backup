@@ -1,6 +1,6 @@
 """make.py PACK [PICTURE]: the gunner, a boss. Padded from the neck to the knees, with a steel helmet
-and a cloth over his face, a box of rounds as large as a child on his back, and at his hip a gun
-with three barrels that belongs on a stand.
+and a cloth over his face, a box of drums as large as a child on his back, and a gun of the pack at
+his hip.
 
 His body comes from ../giant.py."""
 import sys
@@ -94,7 +94,7 @@ def helmet(x, y, z):
 
 
 def box(x, y, z):
-    """What feeds the gun, on a frame on his back."""
+    """More for the gun, on a frame on his back."""
     side = abs(x + 0.5)
     if -13 <= y < -9 and 5 < side < 7 and 46 <= z < 76:
         return EDGE
@@ -107,19 +107,6 @@ def box(x, y, z):
     if y == -21 and z in (67, 68) and side < 2:
         return WORN                                                   # the catch of the lid
     return SCRAPE if b.rng.random() < 0.03 else pick(BOX)
-
-
-def belt(x, y, z):
-    """From the box to the gun, around his right side."""
-    way = ((14, -14, 54), (20, -8, 50), (22, 0, 46), (18, 8, 42), (14, 12, 41))
-    p = np.array((x, y, z)) + 0.5
-    for i, (one, two) in enumerate(zip(way, way[1:])):
-        one, two = np.array(one, float), np.array(two, float)
-        along = np.clip((p - one) @ (two - one) / ((two - one) @ (two - one)), 0, 1)
-        off = np.abs(p - one - (two - one) * along)
-        if off[0] < 1.3 and off[1] < 1.6 and off[2] < 2.2:
-            return TIP if off[2] > 1.4 else pick(BRASS) if (x + y) % 2 else pick(STRAP)
-    return 0
 
 
 def arm(z, out, dx, dy):
@@ -144,39 +131,13 @@ def leg(z, out, dx, dy):
     return worn(0, 0, z, TROUSERS, GRIME, 0.25 if z < 14 else 0.1)
 
 
-# The gun points ahead at rest. Its joint is the grip behind, where his right hand is.
+# The gun is one of the pack, which the game puts into his hand. Here is only where its grip is, with the gun
+# pointing ahead at rest.
 GUN = (13, 6, 40)
-BARRELS = (GUN[0], 30, GUN[2])
 
 
-def gun(x, y, z):
-    dx, dy, dz = x + 0.5 - GUN[0], y - GUN[1], z + 0.5 - GUN[2]
-    if -3 <= dy < 1 and abs(dx) < 1 and abs(dz) < 4:                  # a grip like that of a spade
-        return DARK
-    if 1 <= dy < 4 and abs(dx) < 1.6 and 2 < abs(dz) < 4:
-        return pick(STEEL)
-    if 3 <= dy < 21 and abs(dx) < 4 and abs(dz) < 4.6:                # where it all goes in
-        if abs(dx) > 3 and abs(dz) > 3.6:
-            return 0
-        if dx > 3 and 6 <= dy < 13 and abs(dz) < 2:
-            return pick(BRASS)
-        return WORN if b.rng.random() < 0.04 else EDGE if dy in (3, 20) or dy == 14 else pick(STEEL)
-    if 21 <= dy < 24 and np.hypot(dx, dz) < 4.4:
-        return DARK
-    if dy in (9, 20) and abs(dx) < 1 and 4 < dz < 10 or 9 <= dy < 21 and abs(dx) < 1.2 and 8.6 < dz < 11:
-        return DARK                                                   # the handle on top
-    return 0
-
-
-def barrels(x, y, z):
-    dx, dz = x + 0.5 - BARRELS[0], z + 0.5 - BARRELS[2]
-    if y in (38, 39, 50, 51) and np.hypot(dx, dz) < 4:
-        return EDGE
-    for turn in (90, 210, 330):
-        cx, cz = 2.3 * np.cos(np.radians(turn)), 2.3 * np.sin(np.radians(turn))
-        if np.hypot(dx - cx, dz - cz) < 1.35:
-            return DARK if y >= 54 else pick(STEEL[1:]) if y % 9 else WORN
-    return 0
+def core(x, y, z):
+    return DARK
 
 
 parts = [
@@ -185,22 +146,41 @@ parts = [
     him.head(head),
     Part("helmet", (-7, -6, 77), (7, 10, 88), (0, 2, 78), "head").fill(helmet),
     Part("box", (-10, -21, 46), (10, -9, 76), (0, -9, 50), "torso").fill(box),
-    Part("belt", (12, -17, 38), (25, 15, 58), (14, -14, 54), "torso").fill(belt),
     *him.limbs(arm, leg),
-    Part("gun", (GUN[0] - 5, 2, 34), (GUN[0] + 5, 30, 51), GUN, "torso").fill(gun),
-    Part("barrels", (GUN[0] - 5, 30, 35), (GUN[0] + 5, 56, 45), BARRELS, "gun", {"nozzle": (GUN[0], 57, 40)}).fill(barrels),
+    Part("gun", (12, 5, 39), (14, 7, 41), GUN, "torso").fill(core),
+    # A gun points down in a hand that hangs, so this is turned by a right angle in every clip.
+    Part("grasp", (12, 5, 39), (14, 7, 41), GUN, "gun", {"hand": GUN}).fill(core),
 ]
 
-TOP = (0, 9, 9)                                                       # the handle for his left hand, from the grip
+FORE = np.array((0, 14, 1.0))                                         # where his left hand has it, from the grip
+
+
+def world(torso, move, turn, at):
+    """A turn and a place as seen from his body, as they are in the whole."""
+    him_ = posing.Body((0, 0, HIP), torso, move)
+    return (*posing.angles(him_.turn @ turned(*turn)), *him_.at(at))
 
 
 def holds(body, now):
-    turn, move = now.pop("gun"), now.pop("gun_move")
-    right = np.array(GUN, float) + move
-    left = turned(*turn) @ np.array(TOP, float) + right
+    """`gun` is how that is turned and where its grip is, whatever his body does."""
+    gun, now = now["gun"], {k: v for k, v in now.items() if k != "gun"}
+    turn = turned(*gun[:3])
+    back = lambda at: body.turn.T @ (at - body.joint - body.move) + body.joint
+    right, left = back(gun[3:]), back(gun[3:] + turn @ FORE)
+    MOVES.append(right - GUN)
     # A fist is around what it holds, and that is right in the middle of it.
-    fists = {"right": (right, (1.0, -0.8, -0.2)), "left": (left, (-1.0, -0.3, -0.5))}
-    return {**now, "gun": turn} | him.reaches(body, fists)
+    fists = {"right": (right, (1.0, -0.6, -0.4)), "left": (left, (-0.8, -0.3, -0.8))}
+    return {**now, "gun": posing.angles(body.turn.T @ turn)} | him.reaches(body, fists)
+
+
+MOVES = []
+
+
+def with_moves(made):
+    n = len(MOVES) - 1
+    held(made, "gun", [(i / n, move) for i, move in enumerate(MOVES)])
+    MOVES.clear()
+    return made
 
 
 def still(v):
@@ -209,76 +189,74 @@ def still(v):
 
 def posed(seconds, keys, loop=False, poses=None):
     poses = poses or max(2, round(seconds * b.POSES))
-    made = him.walker.posed(seconds, {k: list(v) for k, v in keys.items()}, loop, poses, holds)
-    return held(made, "gun", [(i / poses, posing.between(keys["gun_move"], i / poses)) for i in range(poses + 1)])
+    return with_moves(him.walker.posed(seconds, {k: list(v) for k, v in keys.items()}, loop, poses, holds))
 
 
-def spins(clip, turns):
-    """The barrels go round so often, as a list of (part of the time, turns)."""
-    for track in clip["tracks"]:
-        if track["part"] == "barrels":
-            clip["tracks"].remove(track)
-            break
-    n = round(clip["duration"] * b.POSES)
-    at, much = zip(*turns)
-    keys = [[round(i / n * clip["duration"], 4), [0, round(float(np.interp(i / n, at, much)) * 360, 2), 0]] for i in range(n + 1)]
-    clip["tracks"].append({"part": "barrels", "keys": keys})
-    return clip
-
-
-LOW, LOW_MOVE = (-16, 0, 10), (0, 2, 0)
-AIMS, AIM_MOVE = (0, 0, 4), (0, 0, 5)
+# Before his belly and across it, as seen from his body, so that both arms get around it; and at his hip, with that side back.
+LOW, LOW_AT = (4, 0, 52), (9, 14, 47)
+REST, OFF = (-3, 0, 0), (0, 0, -0.6)
+LOWERED = world(REST, OFF, LOW, LOW_AT)
+AIMS = (0, 0, 3, 13, 13, 47)
+KICK = (4, 0, 5, 13, 10, 47.5)
+SIDEWAYS, INTO = (-8, 0, -36), (0, 1, -5)
+ASIDE = (6, 0, 32)                                                    # his head
 
 
 def carried(lean):
     def rest(body, swing, beat):
-        return holds(body, {"gun": np.array(LOW, float) + (3 * beat, 0, 2 * swing), "gun_move": np.array(LOW_MOVE, float), "head": (-lean * 0.7, 0, -2 * swing)})
+        at = (*posing.angles(body.turn @ turned(LOW[0] + 2 * beat, 0, LOW[2] + 2 * swing)), *body.at(LOW_AT))
+        return holds(body, {"gun": np.array(at), "head": (-lean * 0.7, 0, -2 * swing)})
     return rest
 
 
-def fixed(clip):
-    return held(clip, "gun", [(0, LOW_MOVE)])
+def at_rest(*all_):
+    """The gun before him while his body is turned and moved like this: (time, turn, move)."""
+    return [(at, world(turn, move, LOW, LOW_AT)) for at, turn, move in all_]
 
 
 WALK, RUN = 25, 29                                                    # voxels from one step to the next
-walk = fixed(him.gait(1.0, WALK * 2, 0.64, 1, 3, 1, 38.0, -3, 3.5, 3, 0.8, carried(-3)))
-run = fixed(him.gait(1.0, RUN * 2, 0.60, 1, 4, 2, 37.4, -6, 4.5, 4, 1.2, carried(-6)))
-OFF = (0, 0, -0.6)
+walk = with_moves(him.gait(1.0, WALK * 2, 0.64, 1, 3, 1, 38.0, -3, 3.5, 3, 0.8, carried(-3)))
+run = with_moves(him.gait(1.0, RUN * 2, 0.60, 1, 4, 2, 37.4, -6, 4.5, 4, 1.2, carried(-6)))
 FEET = {"foot_left": still((-10, 4, 0)), "foot_right": still((10, -4, 0))}
 WIDE = {"foot_left": still((-11, 11, 0)), "foot_right": still((11, -10, 0))}
 # He breathes slowly under all of it, shifts the box on his back, and turns his gun to wherever he looks.
+breathes = [(0, (-3, -1.5, 0), (1.6, 0, -0.7)), (0.14, (-1, -1.5, 8), (1.6, 0, -0.4)), (0.32, (-3, -1.5, 8), (1.6, 0, -0.7)), (0.44, (-8, 0, 0), (0, 0, -2)),
+            (0.48, (1, 1.5, 0), (-1.6, 0, 0)), (0.54, (-3, 1.5, 0), (-1.6, 0, -0.7)), (0.68, (-1, 1.5, -10), (-1.6, 0, -0.65)), (0.86, (-3, 1.5, -10), (-1.6, 0, -0.6)), (1, (-3, -1.5, 0), (1.6, 0, -0.7))]
 stand = posed(9.0, {
-    "torso": [(0, (-3, -1.5, 0)), (0.14, (-1, -1.5, 8)), (0.32, (-3, -1.5, 8)), (0.44, (-8, 0, 0)), (0.48, (1, 1.5, 0)), (0.54, (-3, 1.5, 0)), (0.68, (-1, 1.5, -10)), (0.86, (-3, 1.5, -10)), (1, (-3, -1.5, 0))],
-    "move": [(0, (1.6, 0, -0.7)), (0.14, (1.6, 0, -0.4)), (0.32, (1.6, 0, -0.7)), (0.44, (0, 0, -2)), (0.48, (-1.6, 0, 0)), (0.54, (-1.6, 0, -0.7)), (0.86, (-1.6, 0, -0.6)), (1, (1.6, 0, -0.7))],
-    "head": [(0, (0, 0, 0)), (0.12, (0, 0, 24)), (0.32, (0, 0, 24)), (0.44, (6, 0, 0)), (0.54, (0, 0, 0)), (0.66, (0, 0, -24)), (0.86, (0, 0, -24)), (1, (0, 0, 0))],
-    "gun": [(0, LOW), (0.14, (-14, 0, 12)), (0.44, LOW), (0.48, (-12, 0, 10)), (0.54, LOW), (1, LOW)], "gun_move": still(LOW_MOVE), **FEET,
+    "torso": [(at, turn) for at, turn, _ in breathes], "move": [(at, move) for at, _, move in breathes], "gun": at_rest(*breathes),
+    "head": [(0, (0, 0, 0)), (0.12, (0, 0, 24)), (0.32, (0, 0, 24)), (0.44, (6, 0, 0)), (0.54, (0, 0, 0)), (0.66, (0, 0, -24)), (0.86, (0, 0, -24)), (1, (0, 0, 0))], **FEET,
 }, True, 60)
+jolt = [(0, REST, OFF), (0.5, (4, 0, -6), OFF), (1, REST, OFF)]
 startled = posed(0.6, {
-    "torso": [(0, (-3, 0, 0)), (0.5, (4, 0, -6)), (1, (-3, 0, 0))], "move": [(0, OFF), (1, OFF)], "head": [(0, (0, 0, 0)), (0.5, (8, 0, 6)), (1, (0, 0, 0))],
-    "gun": [(0, LOW), (0.5, (14, 0, 14)), (1, (-6, 0, 6))], "gun_move": [(0, LOW_MOVE), (1, (0, 1, 2))], **FEET,
+    "torso": [(at, turn) for at, turn, _ in jolt], "move": [(at, move) for at, _, move in jolt], "head": [(0, (0, 0, 0)), (0.5, (8, 0, 6)), (1, (0, 0, 0))],
+    "gun": at_rest(*jolt), **FEET,
 })
-# He plants his feet and leans in, and the barrels get going: that takes long enough to get away.
-AIMED = {"torso": (-8, 0, 0), "move": (0, 1, -5), "head": (6, 0, 0)}
-aim = spins(posed(1.4, {
-    "torso": [(0, (-3, 0, 0)), (0.2, (3, 0, 0)), (0.45, AIMED["torso"]), (1, AIMED["torso"])], "move": [(0, OFF), (0.45, AIMED["move"]), (1, AIMED["move"])],
-    "head": [(0, (0, 0, 0)), (0.45, AIMED["head"]), (1, AIMED["head"])],
-    "gun": [(0, LOW), (0.2, (10, 0, 6)), (0.45, AIMS), (0.8, (0.6, 0, 4.6)), (1, AIMS)], "gun_move": [(0, LOW_MOVE), (0.45, AIM_MOVE), (1, AIM_MOVE)],
+# He plants his feet, turns his left side to whoever it is, and takes aim: that takes long enough to get away.
+aim = posed(1.4, {
+    "torso": [(0, REST), (0.2, (3, 0, -8)), (0.45, SIDEWAYS), (1, SIDEWAYS)], "move": [(0, OFF), (0.45, INTO), (1, INTO)],
+    "head": [(0, (0, 0, 0)), (0.45, ASIDE), (1, ASIDE)],
+    "gun": [(0, LOWERED), (0.45, AIMS), (0.8, (0.6, 0, 3.6, *AIMS[3:])), (1, AIMS)],
     "foot_left": [(0, (-10, 4, 0)), (0.15, (-10, 8, 4)), (0.3, (-11, 11, 0)), (1, (-11, 11, 0))], "foot_right": [(0, (10, -4, 0)), (0.3, (10, -4, 0)), (0.4, (11, -8, 3)), (0.5, (11, -10, 0)), (1, (11, -10, 0))],
-}), [(0, 0), (0.25, 0), (0.5, 0.35), (0.75, 1.3), (1, 3)])
+})
 # From one shot on. Those that follow begin it again.
-shoot = spins(posed(2.6, {
-    "torso": [(0, (-4, 0, -4)), (0.05, AIMED["torso"]), (0.3, AIMED["torso"]), (0.6, (-3, 0, 0)), (1, (-3, 0, 0))], "move": [(0, (0, -1, -5)), (0.05, AIMED["move"]), (0.3, AIMED["move"]), (0.6, OFF), (1, OFF)],
-    "head": [(0, (3, 0, 3)), (0.05, AIMED["head"]), (0.3, AIMED["head"]), (0.45, (-14, 0, -10)), (0.8, (-14, 0, -10)), (1, (0, 0, 0))],
-    "gun": [(0, (4, 0, 6)), (0.05, AIMS), (0.3, AIMS), (0.5, (-22, 0, 14)), (0.8, (-24, 0, 14)), (1, LOW)], "gun_move": [(0, (0, -3, 5)), (0.05, AIM_MOVE), (0.3, AIM_MOVE), (0.5, LOW_MOVE), (1, LOW_MOVE)], **WIDE,
-}), [(0, 0.17), (0.05, 0.6), (0.3, 1.7), (0.6, 2.2), (0.75, 2.33), (1, 2.33)])
+shoot = posed(2.6, {
+    "torso": [(0, (-5, 0, -39)), (0.05, SIDEWAYS), (0.3, SIDEWAYS), (0.6, REST), (1, REST)], "move": [(0, (0, -0.5, -5)), (0.05, INTO), (0.3, INTO), (0.6, OFF), (1, OFF)],
+    "head": [(0, (3, 0, 35)), (0.05, ASIDE), (0.3, ASIDE), (0.6, (0, 0, 0)), (1, (0, 0, 0))], "gun": [(0, KICK), (0.05, AIMS), (0.3, AIMS), (0.6, LOWERED), (1, LOWERED)], **WIDE,
+})
+hit = [(0, (8, -4, -12), (0, -2, -3)), (1, (-2, 0, 0), OFF)]
 hurt = posed(0.14, {
-    "torso": [(0, (8, -4, -12)), (1, (-2, 0, 0))], "move": [(0, (0, -2, -3)), (1, OFF)], "head": [(0, (-12, -8, 0)), (1, (0, 0, 0))],
-    "gun": [(0, (12, 0, -10)), (1, LOW)], "gun_move": still(LOW_MOVE), **FEET,
+    "torso": [(at, turn) for at, turn, _ in hit], "move": [(at, move) for at, _, move in hit], "head": [(0, (-12, -8, 0)), (1, (0, 0, 0))], "gun": at_rest(*hit), **FEET,
 })
 
 
-def dying():
-    """He sinks to his knees, and the box pulls him over on his back."""
+# It comes to lie on its side.
+FALLS = [(0, AIMS), (0.25, (-24, 30, 14, 20, 16, 26)), (0.45, (0, 84, 24, 32, 14, 8)), (1, (0, 88, 28, 35, 12, 4))]
+CORNERS = [np.array((x, y, z), float) for x in (-3.6, 3.6) for y in (-16, 34) for z in (-9, 12)]
+
+
+def dying(body=None, falls=FALLS, corners=CORNERS):
+    """He sinks to his knees, and the box pulls him over on his back. `falls`: how the gun is turned and where its
+    grip is, from hand to floor. `corners` are those of the gun."""
     keys = {
         "torso": [(0, (6, 0, 0)), (0.25, (-16, 0, 0)), (0.45, (-6, 0, 0)), (0.6, (18, 0, 0)), (0.8, (66, 0, -4)), (0.86, (62, 0, -4)), (1, (66, 0, -5))],
         "head": [(0, (14, 0, 0)), (0.25, (-22, 0, 0)), (0.45, (12, 0, 0)), (0.8, (10, 0, 0)), (1, (-26, 0, 24))],
@@ -291,12 +269,10 @@ def dying():
     }
     moves = {"torso": [(0, (0, 0, -1)), (0.25, (0, 0, -16)), (0.45, (0, 0, -19)), (0.6, (0, -2, -19)), (0.8, (0, -8, -24)), (1, (0, -8, -24))]}
     seconds, n = 2.0, 24
-    moves["torso"] = posing.on_floor(parts[:-2], b.clip(seconds, keys, moves), "torso")
+    moves["torso"] = posing.on_floor(body or parts[:-2], b.clip(seconds, keys, moves), "torso")
     line = lambda keys, at: np.array([np.interp(at, [k[0] for k in keys], [k[1][i] for k in keys]) for i in range(3)])
     # The gun slips out of his hands, and lies on the floor beside him.
-    falls = [(0, (*AIMS, 13, 8, 44)), (0.25, (-30, 0, 14, 20, 16, 26)), (0.45, (-2, 0, 24, 27, 14, 8)), (1, (0, 0, 28, 30, 12, 6))]
     turns, ways = [], []
-    corners = [np.array((x, y, z), float) for x in (-4, 4) for y in (-3, 50) for z in (-4.6, 4.6)]
     for i in range(n + 1):
         at = i / n
         body = posing.Body((0, 0, HIP), line(keys["torso"], at), line(moves["torso"], at))
@@ -313,11 +289,24 @@ def dying():
 
 
 clips = dict(stand=stand, walk=walk, run=run, startled=startled, aim=aim, shoot=shoot, hurt=hurt, die=dying())
+for own in clips.values():
+    own["tracks"].append({"part": "grasp", "keys": [[0, [90, 0, 0]]]})
+
+
+def like_the_gun(x, y, z):
+    """About as large as what he has in his hand, for the pictures of this file alone."""
+    dx, dy, dz = x + 0.5 - GUN[0], y - GUN[1], z + 0.5 - GUN[2]
+    drum = abs(dx) < 4 and 6 <= dy < 12 and -9 < dz < 0
+    return EDGE if abs(dx) < 1.3 and -13 <= dy < 27 and 0 < dz < 5 or drum else 0
+
 
 if __name__ == "__main__":
     posing.save(b, Path(sys.argv[1]) / "npcs/gunner", "gunner", "Gunner", parts, clips)
     print(posing.lowest(parts, clips))
     if len(sys.argv) > 2:
+        parts[-1] = Part("grasp", (8, -8, 30), (18, 34, 46), GUN, "gun").fill(like_the_gun)
+        for own in clips.values():
+            own["tracks"].pop()
         posing.sheet.palette = list(b.PALETTE)
         views = [("stand", 0, v) for v in (0, 90, 180, 30)] + [("stand", 0, 215), ("startled", 0.3, 30)]
         views += [("run", i / 6, 90) for i in range(6)]

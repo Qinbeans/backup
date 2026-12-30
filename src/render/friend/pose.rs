@@ -10,7 +10,8 @@ use backup_sim::player::{BODY, EYE_HEIGHT, Player, Stage, WALK_SPEED};
 use backup_sim::utils::vec3::Vec3;
 
 use crate::content::models::{Placed, Shape};
-use crate::render::body::POSES;
+use crate::render::body::{POSES, swinging};
+use crate::render::swings::Held;
 use crate::utils::rotation::Rotation;
 
 /// How high the eyes are of whoever crouches and lies down, in metres, as the rules have it.
@@ -75,6 +76,8 @@ pub struct Seen<'a> {
     pub yaw: f32,
     pub pitch: f32,
     pub has_gun: bool,
+    /// How they hold what is only swung.
+    pub swings: Option<Held>,
     /// Seconds for which they have been dead.
     pub dead: Option<f32>,
     /// Seconds since something hit them.
@@ -245,7 +248,12 @@ impl Poser<'_> {
             None => pose,
         };
         if !self.seen.has_gun {
-            return mended(self.clip("stand", snapped(self.seen.time % 3.2)));
+            return self.throws(mended(self.clip("stand", snapped(self.seen.time % 3.2))));
+        }
+        if let Some(held) = &self.seen.swings {
+            let mut pose = self.clip("stand", snapped(self.seen.time % 3.2));
+            pose[self.find("torso")].turn = swinging::back(held);
+            return self.throws(mended(pose));
         }
         let own = match hands.doing() {
             Some(done) => {
@@ -266,7 +274,20 @@ impl Poser<'_> {
                 pose = blend(pose, self.clip(clip, 0.0), much);
             }
         }
-        mended(pose)
+        self.throws(mended(pose))
+    }
+
+    /// With the arm that throws a grenade, if they do that.
+    fn throws(&self, mut pose: Pose) -> Pose {
+        if let Some(throwing) = self.seen.player.grenades.throwing() {
+            let turned = super::throws::turned(&throwing);
+            for (name, turn) in ["arm_left", "forearm_left"].into_iter().zip(turned) {
+                let own = self.find(name);
+                let to = Placed { turn, ..pose[own] };
+                pose[own] = blended(pose[own], to, throwing.lowered());
+            }
+        }
+        pose
     }
 
     fn find(&self, name: &str) -> usize {
@@ -351,7 +372,7 @@ impl Poser<'_> {
     fn lying(&self) -> Pose {
         let Seen { player, pitch, .. } = self.seen;
         let still = match player.hands.doing() {
-            Some(done) if self.seen.has_gun => {
+            Some(done) if self.seen.has_gun && self.seen.swings.is_none() => {
                 let part = f32::from(done.done) / f32::from(done.takes.max(1));
                 self.part("prone_work", part)
             }
@@ -371,6 +392,12 @@ impl Poser<'_> {
         }
         pose
     }
+}
+
+/// How far somebody is down on their belly, from 0 to 1.
+pub fn lies(player: &Player) -> f32 {
+    let [_, lies] = down(player.body());
+    lies * lies * (3.0 - 2.0 * lies)
 }
 
 /// How the pieces of somebody's body are moved, for whom it is turned to where they look.
@@ -442,6 +469,7 @@ mod tests {
             yaw: 90.0,
             pitch,
             has_gun: true,
+            swings: None,
             dead: None,
             since_hurt: f32::MAX,
             time: 0.0,

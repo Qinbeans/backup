@@ -1,0 +1,10 @@
+{
+  "id": "strongbox",
+  "name": "Strongbox",
+  "description": "Out of the wall of a bank, and nobody asks which. It always finds its way home.",
+  "price": 4200,
+  "tags": [
+    "container"
+  ],
+  "model": "strongbox.vox"
+}

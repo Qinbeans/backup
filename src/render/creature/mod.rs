@@ -16,7 +16,8 @@ use std::collections::BTreeSet;
 
 use anyhow::Result;
 use backup_sim::STEP;
-use backup_sim::enemies::Enemy;
+use backup_sim::enemies::{Enemy, Mood};
+use backup_sim::explosives::Explosive;
 use backup_sim::health::Region;
 use backup_sim::level::Level;
 use backup_sim::protocol::Did;
@@ -40,7 +41,7 @@ use bearing::Bearing;
 pub use behind::Behind;
 pub use distant::Distant;
 use eyes::Eyes;
-pub use flames::Flames;
+pub use flames::{Flames, Place};
 use machine::Machine;
 use room::Room;
 pub use splashes::Splashes;
@@ -50,6 +51,15 @@ pub(super) const FIRE: f32 = 0.022;
 pub(super) const FLASHES: u16 = 4;
 /// How light it always is on what glows a little.
 pub(super) const GLOW: f32 = 0.9;
+
+/// Nothing of somebody alive is shown nearer to the eye than this, in metres, but for its lower arms and what they hold:
+/// one's own gun is as long, and would seem to be in them.
+pub const CLEAR: f32 = 0.62;
+/// Whoever is further away than this does not bend that far, in metres.
+const BENDS: f32 = 3.0;
+/// How often they are moved on, and how far at most, in metres.
+const TRIES: usize = 6;
+const FURTHEST: f32 = 1.4;
 
 /// The fire of the gun in its hand.
 struct Muzzle {
@@ -70,6 +80,9 @@ pub struct Creature {
     eyes: Option<Eyes>,
     /// If it is one, and nobody.
     machine: Option<Machine>,
+    /// The coils on its back and what is left of them, if it has any, and where sparks come out then.
+    coils: Option<[String; 2]>,
+    leak: Option<(usize, Vec3)>,
     /// If it shoots with something that is a part of its model.
     flash: Option<Flash>,
     nozzle_at: Cell<Option<Vec3>>,
@@ -83,6 +96,12 @@ pub struct Creature {
     bearing: Bearing,
     /// Its last blow fell, or its last shot, so what it recovers from is that and not a hit.
     has_struck: bool,
+    /// Whether that was with all of its body.
+    has_rammed: bool,
+    /// How near the nearest of it is to the eye, in metres, if it is seen and alive.
+    near: Cell<Option<f32>>,
+    /// The last thing that it did was to throw a grenade.
+    has_thrown: bool,
     /// So that no two shots look the same.
     shots: u32,
 }
@@ -98,12 +117,13 @@ fn dress(npc: &Npc) -> Result<Dress> {
     Ok(Dress {
         shape,
         voxel: npc.voxel,
-        scale: 1.0,
+        scale: npc.gun_size,
         // Many of them have the same meshes.
         names: [npc.model().into(), format!("gun of {}", npc.id)],
         skin: Colours::new(),
         gloves: gloves.transpose()?,
         gun: npc.gun()?,
+        magazine: npc.magazine()?,
     })
 }
 
@@ -128,9 +148,11 @@ impl Creature {
         let body = Body::new(dress(npc)?, None, &add)?;
         let name = format!("enemy {who}");
         let flash = || Flash::new(&name, FIRE, camera, shader, manager);
-        let muzzle = npc.gun()?.map(|carried| -> Result<Muzzle> {
+        let muzzle = npc.fires()?.map(|carried| -> Result<Muzzle> {
+            let mut front = Front::of(&carried)?;
+            front.muzzle = front.muzzle * npc.gun_size;
             Ok(Muzzle {
-                front: Front::of(&carried)?,
+                front,
                 flash: flash()?,
             })
         });
@@ -143,10 +165,14 @@ impl Creature {
             .is_machine()
             .then(|| Machine::new(&name, &body.shape, camera, shader, manager));
         let covers = npc.covers()?.into_iter();
+        let leak = body.shape.point("leak");
+        let leak = leak.zip(body.shape.piece_with("leak"));
         Ok(Self {
             nozzle: nozzle.map(|([x, y, z], piece)| (piece, Vec3::new(x, y, z))),
             nozzle_at: Cell::new(None),
             eyes,
+            coils: npc.coils().map(|parts| parts.map(String::from)),
+            leak: leak.map(|([x, y, z], piece)| (piece, Vec3::new(x, y, z))),
             machine: machine.transpose()?,
             flash: is_own.then(flash).transpose()?,
             covers: covers.map(|(region, part)| (region, part.into())).collect(),
@@ -159,19 +185,42 @@ impl Creature {
             before: 0,
             bearing: Bearing::new(who, 0),
             has_struck: false,
+            has_rammed: false,
+            near: Cell::new(None),
+            has_thrown: false,
             shots: 0,
         })
     }
 
     pub fn follow(&mut self, did: Did) {
         match did {
-            Did::Swung | Did::Sprayed => self.has_struck = true,
-            Did::Fired => {
+            Did::Swung | Did::Rammed | Did::Sprayed => {
+                self.has_struck = true;
+                self.has_rammed = did == Did::Rammed;
+            }
+            Did::Fired | Did::Launched => {
                 self.has_struck = true;
                 self.shots += 1;
             }
-            Did::WoundUp | Did::Braced => self.has_struck = false,
-            Did::Noticed | Did::Stepped { .. } | Did::Charged | Did::Crashed | Did::Died => {}
+            Did::WoundUp | Did::Braced | Did::Reared | Did::Leaked | Did::Levelled => {
+                self.has_struck = false
+            }
+            Did::Noticed
+            | Did::Stepped { .. }
+            | Did::Charged
+            | Did::Crashed
+            | Did::Died
+            | Did::Signalled
+            | Did::Pinned
+            | Did::Threw
+            | Did::Scared
+            | Did::Knelt
+            | Did::Called
+            | Did::Quaked
+            | Did::Stamped => {}
+        }
+        if !matches!(did, Did::Stepped { .. }) {
+            self.has_thrown = did == Did::Threw;
         }
     }
 
@@ -205,8 +254,24 @@ impl Creature {
         self.nozzle_at.get()
     }
 
+    /// The grenade in its hand while it is about to throw that, and where it is.
+    pub fn about_to_throw(&self, now: &Enemy) -> Option<(Explosive, Placed)> {
+        let throws = now.kind().wits.throws?;
+        if now.mood != Mood::Throwing {
+            return None;
+        }
+        let shape = &self.body.shape;
+        let (at, piece) = (shape.point("support")?, shape.piece_with("support")?);
+        let stance = self.stance(now, now, 0.0, 0.0);
+        let hand = self
+            .body
+            .put(&stance, piece, Vec3::new(at[0], at[1], at[2]));
+        Some((Explosive::Grenade(throws.grenade.kind), hand))
+    }
+
     /// Draw nothing of it, until it is shown again as it was.
     pub fn leave(&self) {
+        self.near.set(None);
         self.nozzle_at.set(None);
         if let Some(flash) = &self.flash {
             flash.hide();
@@ -232,7 +297,13 @@ impl Creature {
         let facing = Rotation::about(1, -facing * 360.0 / 65536.0);
         let shape = &self.body.shape;
         let own = self.bearing.time(time);
-        let (clip, seconds) = pose::of(shape, now, self.has_struck, part, own);
+        let throws = pose::throws(now, self.has_thrown, part);
+        let (clip, seconds) =
+            throws.unwrap_or_else(|| pose::of(shape, now, self.has_struck, part, own));
+        let clip = match clip {
+            "swing" if self.has_rammed && shape.clip(pose::RAMMED).is_ok() => pose::RAMMED,
+            _ => clip,
+        };
         // That it has them was checked when it was loaded.
         let mut moved = self.body.moved(clip, seconds);
         if self.machine.is_some() {
@@ -268,7 +339,11 @@ impl Creature {
 
     /// Where its lamp is, if it has one that is on, also if nobody sees the rest of it.
     pub fn shining(&self, [before, now]: [&Enemy; 2], [part, time]: [f32; 2]) -> Option<Shining> {
-        let (piece, at) = self.machine.as_ref()?.lamp.filter(|_| !now.is_dead())?;
+        let (piece, at) = self
+            .machine
+            .as_ref()?
+            .lamp
+            .filter(|_| machine::is_lit(now))?;
         let stance = self.stance(before, now, part, time);
         Some(machine::shining(self.body.put(&stance, piece, at)))
     }
@@ -282,6 +357,13 @@ impl Creature {
                 .put(&self.stance(now, now, 0.0, 0.0), piece, at)
                 .by
         })
+    }
+
+    /// Where sparks come out of its coils, if those are broken.
+    pub fn leaks(&self, now: &Enemy) -> Option<Vec3> {
+        let (piece, at) = self.leak.filter(|_| now.leaks())?;
+        let stance = self.stance(now, now, 0.0, 0.0);
+        Some(self.body.put(&stance, piece, at).by)
     }
 
     /// Show it `part` of the way from one step to the next. `time` is in seconds.
@@ -301,8 +383,16 @@ impl Creature {
             let gun = (&held, muzzle.front.muzzle);
             stance = self.room.keep(stance, level, gun, chest, time);
         }
+        if !now.is_dead() {
+            stance = self.clear_of(stance, eye);
+        }
         let holds = |region: Region| now.health.armour[region as usize].holds > 0;
         let is_there = |name: &str| {
+            if let Some([coils, torn]) = &self.coils
+                && (name == torn && !now.leaks() || name == coils && now.leaks())
+            {
+                return false;
+            }
             let covers = self.covers.iter().find(|(_, part)| part == name);
             covers.is_none_or(|(region, _)| holds(*region))
                 && !self.bare.contains(name)
@@ -319,7 +409,7 @@ impl Creature {
         };
         self.body.show(&stance, &lit, &is_there);
         if let Some(machine) = &self.machine {
-            let lamp = machine.lamp.filter(|_| !now.is_dead());
+            let lamp = machine.lamp.filter(|_| machine::is_lit(now));
             machine.glow(lamp.map(|(piece, at)| self.body.put(&stance, piece, at)));
         }
         let nozzle = self.nozzle;
@@ -334,6 +424,40 @@ impl Creature {
             let at = by + turn.turn(muzzle.front.muzzle);
             muzzle.flash.show(fires.then_some(self.shots), at, turn);
         }
+    }
+
+    /// How near the nearest of it was to the eye when it was shown last, in metres.
+    pub fn near(&self) -> Option<f32> {
+        self.near.get()
+    }
+
+    /// The same a bit further away, if one would see into it otherwise. The large ones bend over whoever is
+    /// before them, and the rules only know how far away their feet are.
+    fn clear_of(&self, mut stance: Stance, eye: Vec3) -> Stance {
+        let mut near = f32::INFINITY;
+        let away = stance.at() - eye;
+        let away = Vec3::new(away.x, 0.0, away.z);
+        if away.length() > BENDS {
+            self.near.set(None);
+            return stance;
+        }
+        // Whoever stands right in it looks at where it comes from.
+        let way = match away.length() < 0.05 {
+            true => stance.ahead() * -1.0,
+            false => away.normalized(),
+        };
+        let mut moved = 0.0;
+        for _ in 0..TRIES {
+            near = self.body.nearest(&stance, eye);
+            if near >= CLEAR || moved >= FURTHEST {
+                break;
+            }
+            let by = (CLEAR - near).max(0.02);
+            moved += by;
+            stance = stance.moved_by(way * by);
+        }
+        self.near.set(Some(near));
+        stance
     }
 
     /// How light it is there, for something that is seen from `eye`: `least` if it glows.

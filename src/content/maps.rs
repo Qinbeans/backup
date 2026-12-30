@@ -22,6 +22,7 @@ fn builder(name: &str) -> Option<Builder> {
         "dam" => Some(rooms::dam),
         "moor" => Some(rooms::moor),
         "carpathia" => Some(rooms::carpathia),
+        "quarry" => Some(rooms::quarry),
         _ => None,
     }
 }

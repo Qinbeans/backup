@@ -2,6 +2,7 @@
 //! is part of the game.
 
 mod bags;
+mod building;
 mod calibre;
 mod carried;
 mod catalogue;
@@ -17,10 +18,12 @@ mod place;
 mod quick;
 mod room;
 mod rounds;
+mod secured;
 mod steps;
 mod terms;
 mod trade;
 
+pub use building::{Fitted, Source};
 pub use catalogue::{Catalogue, Item, Kind, Mount, Rounds, Size};
 pub use crafting::{Gives, Recipe, Unmade};
 pub use mixing::{Layers, put_on};

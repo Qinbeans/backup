@@ -3,6 +3,6 @@
   "name": "K47 cover",
   "description": "Pressed steel, smooth and thin. A thump with the fist, and it is off.",
   "price": 45,
-  "tags": ["attachment"],
+  "tags": ["attachment", "russian"],
   "part_of": {"gun": "core:k47", "piece": "cover"}
 }

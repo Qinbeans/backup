@@ -41,6 +41,10 @@ pub struct Cli {
     /// the 60th
     #[arg(long, value_name = "PATH", value_parser = png)]
     shot: Option<PathBuf>,
+    /// With --shot: more pictures, of the frames with these numbers, such as 60,90. Each has its number before
+    /// the .png
+    #[arg(long, value_name = "N,N", value_delimiter = ',', requires = "shot")]
+    shots_at: Vec<u32>,
     /// Where to go: factory, forest, dam, moor, carpathia or another of packs/core/maps. Without this it is the factory
     /// if waves come, or else a room to try things in, and in the menus where one went last
     #[arg(long, value_name = "NAME", value_parser = map)]
@@ -66,7 +70,7 @@ pub struct Cli {
     /// With --start or --screen room: press things by itself, such as
     /// 20:fire,40:fire*30,90:reload. The first number is the step, the last how many steps it
     /// is held, and every frame is one step then. There are fire, mode, reload, check, aim,
-    /// look, count, chamber, left, right, change, walk, sprint, jump, crouch, prone, search, inventory, take, drop and follow, which looks at the nearest enemy
+    /// look, count, chamber, throw, choose (another grenade), under (the launcher there), left, right, change, walk, sprint, jump, crouch, prone, search, inventory, take, drop and follow, which looks at the nearest enemy
     /// or else at the way out. With fight one shoots at everybody in sight, and with proof nothing
     /// hurts for long and magazines stay full: 1:fight*90000,1:proof*90000 plays a whole raid
     #[arg(long, value_name = "STEP:ACT,...")]
@@ -157,6 +161,8 @@ enum Opening {
     Workshop,
     /// What can be made there
     Workbench,
+    /// Where guns are built, even if it is not there yet
+    Gunbench,
     /// The range there, if it has been built
     Range,
     Stash,
@@ -204,6 +210,7 @@ impl Opening {
             Self::Stash => path.extend(lounge(Mode::Tunnels).chain([Screen::Stash])),
             Self::Workshop | Self::Range => path.push(Screen::Workshop),
             Self::Workbench => path.extend([Screen::Workshop, Screen::Workbench]),
+            Self::Gunbench => path.extend([Screen::Workshop, Screen::Gunbench]),
             Self::Terminal => path.push(Screen::Terminal(Tab::Traders)),
             Self::Buy => path.extend([Screen::Terminal(Tab::Traders), Screen::Buy(1)]),
             Self::Sell => path.extend([Screen::Terminal(Tab::Traders), Screen::Sell(1)]),
@@ -410,7 +417,7 @@ impl Cli {
         online: Online,
     ) -> Result<Stage> {
         let map = store.get().map;
-        let frames = Frames::new(self.frames, self.shot.clone());
+        let frames = Frames::new(self.frames, self.shot.clone(), self.shots_at.clone());
         let is_online = online.is_there();
         let stage = Stage::new((app, screen), store, sheet, frames)?.with_online(online);
         // The menu is there from the start, for the raid to go back to.
@@ -542,7 +549,7 @@ mod tests {
     fn goes_only_where_there_is_something() {
         let map = |id| Cli::try_parse_from(["backup", "--map", id]);
         assert_eq!(map("factory").unwrap().map, Some(maps::Id::FIRST));
-        for id in ["quarry", "nowhere"] {
+        for id in ["atlantis", "nowhere"] {
             assert!(map(id).unwrap_err().to_string().contains("factory"), "{id}");
         }
     }

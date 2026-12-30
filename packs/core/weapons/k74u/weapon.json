@@ -4,7 +4,7 @@
   "name": "K74U",
   "description": "Cut down until only the flame was left. For cars, cellars and people who sit in tanks.",
   "price": 1180,
-  "tags": ["rifle", "gun"],
+  "tags": ["rifle", "gun", "russian"],
   "model": "k74u.rig.json",
   "calibre": "core:5_45x39",
   "magazines": ["core:k74_magazine", "core:k74_20_round_magazine", "core:k74_45_round_magazine"],

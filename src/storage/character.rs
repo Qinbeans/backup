@@ -24,10 +24,13 @@ struct SavedStats {
     strength: u8,
     dexterity: u8,
     agility: u8,
-    /// Those from before there was any begin with it like everybody.
+    /// Those from before there was any of this begin with it like everybody.
     #[serde(default = "first")]
     stamina: u8,
     intelligence: u8,
+    /// The same, and that is with nothing.
+    #[serde(default)]
+    charisma: u8,
 }
 
 fn first() -> u8 {
@@ -95,6 +98,7 @@ impl Saved {
                 agility: of(Stat::Agility),
                 stamina: of(Stat::Stamina),
                 intelligence: of(Stat::Intelligence),
+                charisma: of(Stat::Charisma),
             },
             record: SavedRecord {
                 raids,
@@ -117,6 +121,7 @@ impl Saved {
             agility,
             stamina,
             intelligence,
+            charisma,
         } = self.stats;
         let SavedRecord {
             raids,
@@ -137,7 +142,15 @@ impl Saved {
             seconds,
         };
         // In the order of `Stat::ALL`.
-        let stats = Stats::new([strength, dexterity, agility, stamina, intelligence])?;
+        let stats = [
+            strength,
+            dexterity,
+            agility,
+            stamina,
+            intelligence,
+            charisma,
+        ];
+        let stats = Stats::new(stats)?;
         Character::restore(stats, self.experience, record)
     }
 }
@@ -235,10 +248,11 @@ mod tests {
         sheet.save();
         assert_eq!(Sheet::at(path.clone()).unwrap().character, sheet.character);
 
-        // From before there was stamina.
+        // From before there was stamina or charisma.
         let old = fs::read_to_string(&path).unwrap();
         let old = old.replace("    \"stamina\": 3,\n", "");
-        assert!(!old.contains("stamina"));
+        let old = old.replace(",\n    \"charisma\": 0", "");
+        assert!(!old.contains("stamina") && !old.contains("charisma"));
         fs::write(&path, old).unwrap();
         assert_eq!(Sheet::at(path.clone()).unwrap().character, sheet.character);
         sheet.save();

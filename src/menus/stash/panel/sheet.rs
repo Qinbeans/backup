@@ -2,7 +2,7 @@
 //! the rest.
 
 use anyhow::Result;
-use backup_sim::stash::{Id, Item, Place};
+use backup_sim::stash::{Id, Item, Place, Stash};
 
 use super::small;
 use crate::content::placeholders::looks;
@@ -10,7 +10,7 @@ use crate::menus::fits::{self, Fits, goes_now};
 use crate::menus::needs::Needs;
 use crate::menus::stash::details::{Details, Number, Shape, Tone};
 use crate::menus::stash::drag::Subject;
-use crate::menus::stash::parts::{Change, changes, tone, with};
+use crate::menus::stash::parts::{Change, between, changes, tone, with};
 use crate::menus::stash::pictures::Shown;
 use crate::storage::stash::Locker;
 
@@ -184,11 +184,12 @@ impl Sheet {
         }))
     }
 
-    /// `room` is how wide the lines are.
+    /// `then` is how everything is once this is on the gun with all that it needs, if whoever asks sees
+    /// to that. `room` is how wide the lines are.
     pub fn of(
         locker: &Locker,
         subject: Subject,
-        against: Against,
+        (against, then): (Against, Option<&Stash>),
         in_raid: bool,
         room: f32,
     ) -> Result<Option<Self>> {
@@ -225,7 +226,11 @@ impl Sheet {
         let place = itself.and_then(|id| Some(locker.stash.get(id)?.place));
         let fits = Fits::of(locker, &item);
         let takers = fits.as_ref().map_or(&[][..], |fits| fits.takers());
-        let host = host(locker, &item, itself, against, takers);
+        let there = against.and_then(|(gun, at)| Some((gun, at?, then?)));
+        let host = match there {
+            Some((gun, at, _)) => Some((gun, at, true)),
+            None => host(locker, &item, itself, against, takers),
+        };
         let numbers = &details.numbers;
         if let Some(Place::Fitted { to, .. }) = place {
             let on = locker.stash.get(to);
@@ -237,13 +242,18 @@ impl Sheet {
             // In its window one knows which gun is meant, and others only take room.
             let is_known = against.is_some_and(|(on, _)| on == gun);
             let asked = if is_known { &[][..] } else { takers };
-            sheet.fits = answers(locker, &item, itself, asked, gun);
+            if then.is_none() {
+                sheet.fits = answers(locker, &item, itself, asked, gun);
+            }
             if is_ready && locker.catalogue.is_fitted(&item) {
                 let name = |id: Id| locker.stash.get(id).map(|p| looks(&p.item.kind).name);
                 let there = locker.stash.fitted(gun).find(|(place, ..)| *place == at);
                 let there = there.and_then(|(_, id, _)| name(id));
                 let gun_name = name(gun).unwrap_or_default();
-                let both = with(locker, gun, at, Some(&item))?;
+                let both = match then {
+                    Some(then) => between(locker, gun, then)?,
+                    None => with(locker, gun, at, Some(&item))?,
+                };
                 let mut rows = both
                     .as_ref()
                     .map_or_else(Vec::new, |(now, then)| changed(changes(now, then)));
@@ -291,7 +301,7 @@ impl Sheet {
             sheet.first.extend(rows);
         }
         if let Some(fits) = &fits {
-            if takers.is_empty() {
+            if takers.is_empty() && then.is_none() {
                 // Why none of the player's takes it.
                 let why = details.fits.iter().skip(1);
                 let why = why.map(|(words, tone)| Row::Words(words.clone(), *tone));

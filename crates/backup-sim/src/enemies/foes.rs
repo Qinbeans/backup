@@ -49,6 +49,8 @@ pub(crate) struct Whom {
     pub shows: f32,
     pub seen: f32,
     pub grunts: bool,
+    /// Whether they load, or treat a wound, and so do not shoot back.
+    pub is_busy: bool,
     pub is_dead: bool,
     /// Nobody is dead before they know that somebody shoots, if this is a player who is not hurt.
     pub is_spared: bool,
@@ -92,6 +94,7 @@ impl Whom {
             shows: player.shows(),
             seen: player.hands.seen(),
             grunts: player.grunts(),
+            is_busy: player.hands.is_loading() || player.treating.is_some(),
             is_dead: !member.is_there(),
             is_spared: player.health.is_whole(),
             // What the player does is in the events of the step.
@@ -112,6 +115,7 @@ impl From<&Enemy> for Whom {
             shows: 1.0,
             seen: 1.0,
             grunts: enemy.grunts(),
+            is_busy: false,
             is_dead: enemy.is_dead(),
             is_spared: false,
             // Everybody gets to know of it once, whoever of them acts first.
@@ -140,7 +144,7 @@ impl Enemy {
         self.foe
     }
 
-    fn as_foe(&self) -> Foe {
+    pub(crate) fn as_foe(&self) -> Foe {
         Foe::Enemy {
             who: self.number,
             before: self.before,
@@ -230,9 +234,18 @@ impl Enemy {
             Mood::WindingUp
                 | Mood::Spraying
                 | Mood::Bracing
+                | Mood::Quaking
+                | Mood::Rearing
+                | Mood::Stamping
                 | Mood::Charging
                 | Mood::Dazed
                 | Mood::Lobbing
+                | Mood::Calling
+                | Mood::Throwing
+                | Mood::Levelling
+                | Mood::FallingBack
+                | Mood::Mending
+                | Mood::Lowering
         )
     }
 
@@ -274,6 +287,7 @@ impl Enemy {
             !one.is_dead()
                 && (self.is_against(one) || self.is_hunter_of(one))
                 && self.foe != one.as_foe()
+                && self.is_bothered_by(one)
         });
         if self.is_idle() {
             let heard = others.clone().find_map(|one| {
@@ -345,6 +359,8 @@ impl Enemy {
                 self.become_(Mood::Startled);
             }
             Mood::WindingUp if is_sure => self.become_(Mood::Hunting),
+            // They have to be seen for all of it.
+            Mood::Calling => self.become_(Mood::Hunting),
             _ => {}
         }
     }
@@ -376,7 +392,7 @@ impl Foe {
     }
 
     /// As a number, to compare it by.
-    pub(super) fn number(self) -> u32 {
+    pub(crate) fn number(self) -> u32 {
         match self {
             Self::Player(0) => 0,
             // No enemy has had so many before them.

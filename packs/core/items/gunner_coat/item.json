@@ -1,0 +1,13 @@
+{
+  "id": "gunner_coat",
+  "name": "Gunner coat",
+  "description": "Quilted as thick as a mattress, with room for two plates. Smells of oil and cabbage.",
+  "price": 3600,
+  "tags": ["armour"],
+  "model": "gunner_coat.vox",
+  "armour": {"limb": "torso", "level": "IIIA", "lasts": 26},
+  "places": {
+    "front": ["core:level_ii_insert", "core:level_iiia_insert", "core:level_iii_plate", "core:level_iii_plus_plate", "core:level_iv_plate"],
+    "back": ["core:level_ii_insert", "core:level_iiia_insert", "core:level_iii_plate", "core:level_iii_plus_plate", "core:level_iv_plate"]
+  }
+}

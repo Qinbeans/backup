@@ -1,3 +1,4 @@
+use backup_sim::character::Stats;
 use backup_sim::stash::{Grid, Place, Slot};
 
 use super::super::context::Choice;
@@ -14,6 +15,8 @@ const WIDTH: f32 = 427.0;
 /// Somebody who wears a Mk4 as it is sold, and has these parts beside it.
 fn with(parts: &[&str]) -> (Locker, Id) {
     let mut locker = Locker::with_a_pistol().unwrap();
+    // Traders sell them everything.
+    locker.charisma = Stats::MOST;
     let all = locker.catalogue.clone();
     locker.stash = Stash::new(placeholders::STASH_SIZE);
     let mut add = |kind: &str| {
@@ -621,7 +624,7 @@ fn points_stay_at_their_parts_when_a_gun_is_turned() {
         }
         let mut parts = Parts::new(gun, WIDTH);
         parts.look(&locker, &BTreeSet::new(), false);
-        let closeness = super::closeness(WIDTH);
+        let closeness = super::closeness(super::Shape::beside_the_tiles(), WIDTH);
         let off = |parts: &Parts| -> Vec<f32> {
             let spot_at = |at: u8| parts.places.iter().find(|spot| spot.at == at).unwrap();
             let marks = parts
@@ -639,6 +642,29 @@ fn points_stay_at_their_parts_when_a_gun_is_turned() {
                 assert!(further < 0.1, "{}, {yaw}: {turned}", packed.item.kind);
             }
         }
+    }
+}
+
+/// A vest is not seen straight from the front, where it looks flat: what goes into its front and
+/// what goes into its back are beside each other.
+#[test]
+fn the_two_plates_of_a_vest_are_apart() {
+    for kind in ["slick_carrier", "assault_carrier", "plate_carrier"] {
+        let mut locker = Locker::unsaved().unwrap();
+        let Locker {
+            stash, catalogue, ..
+        } = &mut locker;
+        let vest = catalogue.new_item(&format!("placeholder:{kind}"));
+        let vest = stash.add_anywhere(&vest, Grid::Stash, catalogue).unwrap();
+        let mut parts = Parts::new(vest, WIDTH);
+        parts.look(&locker, &BTreeSet::new(), false);
+        let marks = parts.marks();
+        let at = |name: &str| {
+            let spot = parts.places.iter().find(|spot| spot.name == name).unwrap();
+            marks.iter().find(|(at, _)| *at == spot.at).unwrap().1
+        };
+        let (front, back) = (at("Front plate"), at("Back plate"));
+        assert!((front.0 - back.0).abs() > 8.0, "{kind}: {front:?} {back:?}");
     }
 }
 

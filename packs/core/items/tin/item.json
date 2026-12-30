@@ -1,0 +1,10 @@
+{
+  "id": "tin",
+  "name": "Tin",
+  "description": "It had biscuits in it once. Whatever happens to you, somebody brings it back.",
+  "price": 120,
+  "tags": [
+    "container"
+  ],
+  "model": "tin.vox"
+}

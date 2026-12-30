@@ -1,5 +1,6 @@
 //! The same seed and commands give the same raid, bit for bit.
 
+use backup_sim::explosives::{Burst, GRENADES, Grenade, Grenades, Splinters};
 use backup_sim::level::rooms::test_room;
 use backup_sim::level::{BLOCK_SIZE, Block, Level};
 use backup_sim::player::{
@@ -37,7 +38,34 @@ const BALL: Round = Round {
     muffled: false,
     slows: 1_300,
     traces: [0; 2],
+    bursts: None,
 };
+
+/// One with a fuse, and one that goes off where it hits something. Neither hurts much, so that the raid
+/// goes on.
+fn grenades() -> Grenades {
+    let one = |kind, wakes| Grenade {
+        kind,
+        burst: Burst {
+            damage: 3,
+            wide: 30,
+            splinters: Splinters {
+                count: 80,
+                damage: 1,
+                penetration: 10,
+                reach: 100,
+            },
+        },
+        fuse: 240,
+        wakes,
+        speed: 180,
+    };
+    let mut kinds = [None; GRENADES];
+    (kinds[0], kinds[1]) = (Some(one(0, 0)), Some(one(1, 60)));
+    let mut left = [0; GRENADES];
+    (left[0], left[1]) = (40, 40);
+    Grenades::new(kinds, left)
+}
 
 /// One that takes magazines, and one that takes shells.
 fn loadout() -> Loadout {
@@ -63,10 +91,12 @@ fn loadout() -> Loadout {
         check: 60,
         settings: 2,
         ranges: 1,
+        finds: 0,
         seen: 150,
         grip: 0,
         barrel: 0,
         is_whole: true,
+        swing: None,
         fold: Some(backup_sim::player::Fold {
             takes: 40,
             aim: 80,
@@ -122,6 +152,7 @@ fn loadout() -> Loadout {
         weapons: [Some(automatic), Some(pump)],
         magazines: Magazines::new([MAGAZINE; 8]),
         shells: std::array::from_fn(|kind| if kind == 0 { 60 } else { 0 }),
+        grenades: grenades(),
         ..Loadout::default()
     }
 }
@@ -133,6 +164,7 @@ fn commands(seed: u64) -> Vec<Command> {
     let mut sight = Rng::new(seed + 1000);
     let mut second = Rng::new(seed + 6000);
     let mut blows = Rng::new(seed + 4000);
+    let mut grenades = Rng::new(seed + 9000);
     let mut command = Command::default();
     let mut turning = 0;
     (0..STEPS)
@@ -152,6 +184,8 @@ fn commands(seed: u64) -> Vec<Command> {
                 command.magnifier = second.below(5) == 0;
                 command.fold = sight.below(12) == 0;
                 command.strike = blows.below(20) == 0 && !command.chamber;
+                command.throw = grenades.below(25) == 0;
+                command.choose = grenades.below(6) == 0;
                 command.turn = match blows.below(30) {
                     0 => 1,
                     1 => -1,
@@ -202,6 +236,7 @@ fn play(seed: u64, commands: &[Command]) -> (Vec<u64>, Vec<Event>) {
 fn same_seed_and_commands_give_the_same_raid() {
     // It takes so long that something mostly breaks it off.
     let (mut counted, mut folded, mut struck) = (false, false, false);
+    let mut blasts = 0;
     for seed in 0..5 {
         let commands = commands(seed);
         let (sums, events) = play(seed, &commands);
@@ -241,8 +276,10 @@ fn same_seed_and_commands_give_the_same_raid() {
         let folds = |e: &Event| matches!(e, Event::Handled { stage } if *stage == Stage::Fold);
         folded |= events.iter().any(folds);
         struck |= events.contains(&Event::Swung);
+        blasts += count(|e| matches!(e, Event::Exploded { .. }));
     }
     assert!(counted && folded && struck);
+    assert!(blasts > 10, "{blasts} went off");
 }
 
 /// With a trigger that is pushed forward again by each shot. The gun begins on semi.
@@ -296,10 +333,7 @@ fn is_the_same_in_every_build() {
     });
     assert_eq!(
         (sums.last(), hits),
-        (
-            Some(&14_977_190_094_598_608_978),
-            17_569_272_974_034_644_721
-        )
+        (Some(&3_529_615_901_722_276_942), 9_209_078_842_859_970_861)
     );
 }
 

@@ -76,4 +76,31 @@ pub(super) const THINGS: &[Thing] = &[
         loads: Some(Loads::Rounds("core:8_6_blk_copper")),
         ..PLAIN
     },
+    Thing {
+        id: "placeholder:9x39_heavy",
+        name: "9x39 heavy ball",
+        short: "Hvy",
+        grams: 730,
+        color: [226, 104, 14],
+        loads: Some(Loads::Rounds("core:9x39_heavy")),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:9x39_sniper",
+        name: "9x39 sniper",
+        short: "Snp",
+        grams: 690,
+        color: [46, 128, 44],
+        loads: Some(Loads::Rounds("core:9x39_sniper")),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:9x39_hardened",
+        name: "9x39 hardened",
+        short: "Hard",
+        grams: 690,
+        color: [60, 84, 150],
+        loads: Some(Loads::Rounds("core:9x39_hardened")),
+        ..PLAIN
+    },
 ];

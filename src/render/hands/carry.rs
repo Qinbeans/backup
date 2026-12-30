@@ -8,7 +8,7 @@ use backup_sim::utils::vec3::Vec3;
 
 use super::blend::{Blend, Takes};
 use super::clear::arc;
-use super::motion::{Belongs, Motion};
+use super::motion::{Belongs, CHAMBERS_APART, DRUM, Motion};
 use super::plan::{CANTED_BY, Plan, VOXEL};
 use crate::content::models::{FOLD, Placed, Shape};
 use crate::utils::rotation::Rotation;
@@ -74,6 +74,8 @@ const LONG: [f32; 2] = [0.25, 0.60];
 /// it, in metres.
 const CROWDED: Vec3 = Vec3::new(0.0, -0.02, -0.03);
 const CROWDED_LONG: Vec3 = Vec3::new(0.05, -0.17, -0.05);
+/// One that is held further from the eye than this is pulled in by as much more, in metres.
+const CROWDED_FAR: f32 = 0.37;
 /// And how far it leans over to the left then, in degrees.
 const CROWDED_OVER: f32 = 12.0;
 /// How far below the edge of the view it ends, in metres.
@@ -174,6 +176,8 @@ pub struct Moment {
     /// What hands do with it, and how much of that is done, from 0 to 1.
     pub doing: Option<(Stage, f32)>,
     pub motion: Motion,
+    /// The shots come out of what is under it.
+    pub under: bool,
 }
 
 /// The ways to hold a gun, apart from how near it is to the eye.
@@ -373,6 +377,8 @@ impl Carry {
             let drops = !of_gun && self.dropped.is_some();
             if (of_gun && motion.fires()) || (!of_gun && !was_seen) {
                 blend.cut();
+            } else if new && piece.name == DRUM {
+                blend.change_alike(*wanted, BACK, CHAMBERS_APART);
             } else if new && !(drops && before.magazine.is_none()) {
                 // In a reload it may be far away.
                 let far = !of_gun && (drops || before.reloads());
@@ -585,6 +591,7 @@ fn jolted(plan: &Plan, now: &Moment, gun: Placed) -> Placed {
     let tipped = 1.0 - eased((raised - LEVELS_AFTER) / (1.0 - LEVELS_AFTER));
     let stowed = stowed_turn(tipped);
     let runs = eased(runs) * (1.0 - crowded);
+    let nearer = (-plan.at_hip.z - CROWDED_FAR).max(0.0) * crowded * crowded;
     let long = eased((plan.length() - LONG[0]) / (LONG[1] - LONG[0]));
     let turn =
         std::array::from_fn(|i| RUNNING_TURN[i] + (RUNNING_LONG_TURN[i] - RUNNING_TURN[i]) * long);
@@ -606,7 +613,11 @@ fn jolted(plan: &Plan, now: &Moment, gun: Placed) -> Placed {
             + running * runs
             + away * lowered
             + CROWDED.lerp(CROWDED_LONG, long) * crowded
-            + Vec3::new(0.0, -pumped * 0.2, pushed + pumped + room::pulled(crowded)),
+            + Vec3::new(
+                0.0,
+                -pumped * 0.2,
+                pushed + pumped + room::pulled(crowded) + nearer,
+            ),
     }
 }
 

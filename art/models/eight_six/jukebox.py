@@ -9,6 +9,8 @@ POINTS = dict(
     port=(9, 56, 81), stock=STOCK, left=(-7, 142, 80), right=(7, 142, 80), under=(0, 136, 72), support=(0, 136, 72),
     front_on_handguard=(0, END - 9, TOP), canted=(0, 8, TOP), magnifier=(0, 12, TOP), canted_front=(0, END - 22, TOP))
 
+PALE, PALE_EDGE, PALE_DARK = ink("#8b8a80"), ink("#adab9f"), ink("#5f5e57")
+
 
 def body():
     s, main, edge, dark = Solid(), SILVER, SILVER_EDGE, SILVER_DARK
@@ -67,3 +69,14 @@ def reptile_grip():
     scales = ((Z - 0.5 + (Y - 0.5)) % 4 < 1) | ((Z - 0.5 - (Y - 0.5)) % 4 < 1)
     s.paint((abs(X) > 3) & outline((6, 54), (18, 54), (15, 25), (3, 25)) & scales, POLY_LIGHT)
     return s.paint(side(5, (-1, 22), (18, 22), (18, 19), (-1, 19)), POLY_DARK)
+
+
+def jukebox_magazine():
+    """Eighteen, in pale plastic: a rib along each side, a window that shows copper, and a foot in the colour of 8.6."""
+    s = Solid()
+    s.put(side(4.8, (48.6, 72), (79.4, 72), (79.4, 38), (80.4, 22), (82.2, 7), (54.2, 3), (51.2, 20), (48.6, 38)), PALE)
+    s.paint((abs(X) > 4) & outline((57, 46), (62, 46), (65, 9), (60, 9)), PALE_EDGE)
+    s.paint((abs(X) > 4) & outline((69, 44), (74, 44), (76, 11), (71, 11)), PALE_DARK)
+    s.paint((abs(X) > 4) & outline((70, 43), (73, 43), (75, 12), (72, 12)) & ((Z - Y * 0.12) % 5 < 2.4), COPPER)
+    s.put(side(5.6, (83.2, 7.6), (83.8, 4), (52.6, -0.4), (52.8, 3.2)), VIOLET)
+    return s.put(box(3.4, (50, 78), (69, 73)), 0).put(box(3, (50, 77), (67, 69)), BLACK)

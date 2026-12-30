@@ -1,6 +1,12 @@
 {
   "_": "See factory.json for what everything means. They come over the road from both ends, along the beaches and from below.",
   "id": "dam",
+  "boss": {
+    "who": "core:engineer",
+    "with": {"of": ["core:engineer_guard_saba", "core:engineer_guard_mk4", "core:engineer_guard_giselle", "core:engineer_guard_mk7"], "count": 4},
+    "comes": [5, 10],
+    "place": [61, 3.5, 36.5]
+  },
   "waves": [
     {
       "groups": [
@@ -8,7 +14,7 @@
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e"], "count": 1},
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 3}
       ],
-      "together": 3, "every_s": 10, "lasts_s": 300
+      "together": 3, "every_s": 10, "kills": 5, "most": 4
     },
     {
       "groups": [
@@ -16,7 +22,7 @@
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 2},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e"], "count": 1}
       ],
-      "together": 3, "every_s": 10, "lasts_s": 300
+      "together": 3, "every_s": 10, "kills": 4, "most": 4
     },
     {
       "groups": [
@@ -25,14 +31,14 @@
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 2},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e"], "count": 2}
       ],
-      "together": 5, "every_s": 10, "lasts_s": 300
+      "together": 5, "every_s": 10, "kills": 7, "most": 6
     },
     {
       "groups": [
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 8},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e"], "count": 1}
       ],
-      "together": 4, "every_s": 9, "lasts_s": 300
+      "together": 4, "every_s": 9, "kills": 7, "most": 5
     },
     {
       "groups": [
@@ -41,18 +47,18 @@
         {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_saw", "core:ugv_mast"], "count": 4},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e"], "count": 1}
       ],
-      "together": 4, "every_s": 9, "lasts_s": 300
+      "together": 4, "every_s": 9, "kills": 7, "most": 5
     },
     {
       "groups": [
-        {"of": ["core:breaker_b"], "count": 1},
+        {"of": ["core:elite_raider_mk4", "core:elite_raider_giselle", "core:elite_raider_saba", "core:elite_raider_hyna", "core:elite_raider_mk7"], "count": 1},
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 3},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e"], "count": 2},
         {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_ram"], "count": 3},
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 2},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e"], "count": 1}
       ],
-      "together": 6, "every_s": 8, "lasts_s": 300
+      "together": 6, "every_s": 8, "kills": 10, "most": 7
     },
     {
       "groups": [
@@ -60,7 +66,7 @@
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 7},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e"], "count": 3}
       ],
-      "together": 5, "every_s": 7, "lasts_s": 300
+      "together": 5, "every_s": 7, "kills": 9, "most": 6
     },
     {
       "groups": [
@@ -70,7 +76,7 @@
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 2},
         {"of": ["core:welder"], "count": 1}
       ],
-      "together": 5, "every_s": 6, "lasts_s": 300
+      "together": 5, "every_s": 6, "kills": 11, "most": 6
     },
     {
       "groups": [
@@ -80,19 +86,19 @@
         {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_ram"], "count": 3},
         {"of": ["core:welder"], "count": 1}
       ],
-      "together": 7, "every_s": 6, "lasts_s": 300
+      "together": 7, "every_s": 6, "kills": 13, "most": 8
     },
     {
       "groups": [
-        {"of": ["core:gunner_b"], "count": 1},
+        {"of": ["core:elite_raider_mk4", "core:elite_raider_giselle", "core:elite_raider_saba", "core:elite_raider_hyna", "core:elite_raider_mk7"], "count": 1},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close"], "count": 3},
         {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_saw", "core:ugv_ram"], "count": 5},
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 5},
         {"of": ["core:welder"], "count": 1},
-        {"of": ["core:breaker_b"], "count": 1},
+        {"of": ["core:elite_raider_mk4", "core:elite_raider_giselle", "core:elite_raider_saba", "core:elite_raider_hyna", "core:elite_raider_mk7"], "count": 1},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_f"], "count": 2}
       ],
-      "together": 8, "every_s": 6, "lasts_s": 300
+      "together": 8, "every_s": 6, "kills": 15, "most": 9
     }
   ],
   "way_out_s": 60,

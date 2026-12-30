@@ -1,4 +1,4 @@
-//! The clouds on a mountain, as whatever is behind them is drawn: things, and the sky.
+//! The clouds on a mountain, and dust in the air, as whatever is behind them is drawn: things, and the sky.
 
 use backup_sim::level::clouds::{ALONG, BOTTOM, HALF, HIDES, Layer, TOP};
 use backup_sim::utils::vec3::Vec3;
@@ -17,7 +17,7 @@ pub struct Clouds {
     color: i32,
 }
 
-/// The same shader with them in it. What the picture has from the rules is written before them.
+/// The same shader with them and `hazes.glsl` in it. What the picture has from the rules is written before them.
 pub fn with_clouds(shader: &str) -> String {
     let number = |name: &str, n: f32| format!("const float {name} = {n:?};\n");
     let along = |name: &str, [x, z]: [f32; 2]| format!("const vec2 {name} = vec2({x:?}, {z:?});\n");
@@ -29,6 +29,7 @@ pub fn with_clouds(shader: &str) -> String {
         &along("ALONG_ONE", ALONG[0]),
         &along("ALONG_TWO", ALONG[1]),
         include_str!("clouds.glsl"),
+        include_str!("hazes.glsl"),
     ];
     shader.replace(HERE, &all.concat())
 }

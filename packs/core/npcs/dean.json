@@ -1,0 +1,76 @@
+{
+  "_": "The boss of the moor, there from the beginning: see roamers in raids/moor.json. See bandit_a.json for what everything means, and sniper.json for hunts. as: stalker follows one player far off and out of sight, waits until they stand still in the open, load, treat a wound or shoot at somebody else, and fires leaves_after times. It only does that from where there is something to get behind within a few metres, and then it is gone for half a minute, at the speed of flees. A player runs at 5.4. Of several players it takes the one who is alone. Whoever is no player can hurt it, but never bring it down. It gets better once nobody has hit it for a while, and what it wears does not. The rounds in the magazine are armour piercing.",
+  "id": "dean",
+  "name": "Dean",
+  "experience": 2000,
+  "faction": "hunters",
+  "model": "dean/dean.rig.json",
+  "sounds": "dean/sounds",
+  "voxel": 0.03,
+  "wears": [
+    {"item": "core:combat_helmet", "part": "cap", "loot": 100},
+    {
+      "item": "core:slick_carrier", "part": "slick_carrier",
+      "fitted": {"front": "core:level_iv_plate", "back": "core:level_iv_plate"},
+      "loot": 100
+    },
+    {"item": "core:hiking_pack", "part": "hiking_pack", "loot": 100}
+  ],
+  "equipped": {
+    "item": "core:huntx",
+    "fitted": {
+      "sight": "core:spurr_mount",
+      "scope": "core:nightfarce_attacker",
+      "canted": "core:side_eye",
+      "barrel": "core:huntx_long_barrel",
+      "muzzle": "core:huntx_brake",
+      "silencer": "core:huntx_can",
+      "trigger": "core:tuba_stage_trigger",
+      "bolt": "core:greased_bolt"
+    },
+    "loot": 100
+  },
+  "inventory": [
+    {"item": "core:huntx_magazine", "pattern": ["core:7_62_armour_piercing"], "loot": 100},
+    {"item": "core:huntx_magazine", "pattern": ["core:7_62_armour_piercing"], "loot": 100},
+    {"item": "core:7_62_armour_piercing", "loot": 100, "count": [20, 20]},
+    {"item": "core:7_62_match", "loot": 100, "count": [20, 20]},
+    {"item": "core:medkit", "loot": 100},
+    {"item": "core:bandage", "loot": 100},
+    {"item": "core:work_gloves", "loot": 100},
+    {"item": "core:venison", "loot": 100}
+  ],
+  "health": {"head": 120, "torso": 620, "left_arm": 90, "right_arm": 90, "left_leg": 110, "right_leg": 110},
+  "limbs": {
+    "head": ["head"],
+    "torso": ["torso"],
+    "left_arm": ["arm_left", "forearm_left", "hand_left"],
+    "right_arm": ["arm_right", "forearm_right", "hand_right"],
+    "left_leg": ["leg_left", "shin_left"],
+    "right_leg": ["leg_right", "shin_right"]
+  },
+  "shown": ["coat", "scarf"],
+  "flinches": 45,
+  "staggers": 95,
+  "moves": {
+    "half_width": 0.3,
+    "height": 1.85,
+    "roams": 1.6,
+    "hunts": 6.0,
+    "turns_per_second": 480,
+    "strides": [0.55, 1.3]
+  },
+  "senses": {
+    "eyes": 1.65,
+    "sees": 380,
+    "hears": 45,
+    "startled_ms": 400
+  },
+  "attack": {
+    "reach": 400,
+    "wind_up_ms": 3400,
+    "recover_ms": 1100,
+    "hits": 98
+  },
+  "hunts": {"as": "stalker", "notices_ms": 1700, "hears_shots": 7, "leaves_after": 1, "flees": 8.5}
+}

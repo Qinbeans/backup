@@ -11,18 +11,29 @@ const GREY: [u8; 3] = [88, 92, 98];
 const VIOLET: [u8; 3] = [96, 70, 140];
 const COPPER: [u8; 3] = [170, 84, 60];
 
-/// What feeds each of them: the magazine of the Mk7, with what the barrels fire.
+/// What feeds each of them: its own magazine and that of the Mk7, with what the barrels fire. `magazines.rs` makes
+/// those of its own.
 const JUKEBOX_MAGAZINES: &[&str] = &[
+    "placeholder:jukebox_magazine_8_6_blk_subsonic",
+    "placeholder:jukebox_magazine_8_6_blk_copper",
     "placeholder:mk7_magazine_8_6_blk_subsonic",
     "placeholder:mk7_magazine_8_6_blk_copper",
 ];
 const XRC_MAGAZINES: &[&str] = &[
+    "placeholder:xrc_magazine_8_6_blk_subsonic",
+    "placeholder:xrc_magazine_8_6_blk_copper",
+    "placeholder:xrc_magazine_7_62",
+    "placeholder:xrc_magazine_7_62_match",
+    "placeholder:xrc_magazine_7_62_armour_piercing",
+    "placeholder:xrc_magazine_7_62_subsonic",
+    "placeholder:xrc_magazine_7_62_tracer",
     "placeholder:mk7_magazine_8_6_blk_subsonic",
     "placeholder:mk7_magazine_8_6_blk_copper",
     "placeholder:mk7_magazine_7_62",
     "placeholder:mk7_magazine_7_62_match",
     "placeholder:mk7_magazine_7_62_armour_piercing",
     "placeholder:mk7_magazine_7_62_subsonic",
+    "placeholder:mk7_magazine_7_62_tracer",
 ];
 
 pub(super) const THINGS: &[Thing] = &[

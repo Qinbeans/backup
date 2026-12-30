@@ -83,6 +83,12 @@ to 10.
   parts, the DTT G9 (cheap and rough), the DTT SMG9 (dear and smooth), the DTT Mk7 and the DTT HYNA, which needs the Second cut bolt.
   The numbers above are the DTT AR15's. Raiders carry one now and then. Which real guns take one is in
   [research/2026-12-28-double-tap-triggers.md](research/2026-12-28-double-tap-triggers.md).
+- **The Breaker's hammer is only swung** (asked for, since 0.8.0). He always leaves it, no trader sells it, and it is
+  worth 6800. It is carried like a gun, weighs 8.6 kg and takes 5 x 2 tiles. The fire key swings it, and so does V: back over
+  the right shoulder, down across the view, and a moment until it is up again, 1.6 seconds in all, of which it lands
+  after 0.8. It reaches 2 metres, does 110 to a torso and pushes hard enough that everybody but a boss staggers. Each
+  swing costs a third of one's breath, and without that it takes half as long again and does half as much. There is
+  nothing to load, aim or fit to it.
 - **V strikes with the gun in hand**, whichever it is, also an empty one or one with its stock folded. It is
   for whoever is too close to shoot: it reaches 1.3 metres from the eye and lands after half its time, 0.45
   seconds for a light gun and 0.6 for a heavy one. It does 25 to 31 by weight, a tenth more to a head, and
@@ -108,9 +114,11 @@ to 10.
 
 - **Dying takes everything carried**, except what is in the secured container. So do giving up, which asks first, and
   closing the window. For whoever has signed in so does a crash, as nobody can tell that from closing the game by
-  force: the raid is lost the next time that the game is opened. Secured containers and insurance are not built yet.
+  force: the raid is lost the next time that the game is opened. Insurance is not built yet.
 - **Secured containers** are worn items that are never lost, and neither is what is inside.
-  Everyone starts with the smallest; bigger ones are rare finds or expensive.
+  Everyone starts with the smallest; bigger ones are rare finds or expensive. MAGPIE sells the Tin and the
+  Lockbox, and the Strongbox is only found, in the lockers of the police station. Whoever closes the game by
+  force in a raid alone keeps what was in it when the raid began.
 
   | Container | Slots |
   | --- | --- |
@@ -120,7 +128,8 @@ to 10.
 
 - **They hold small things only:** medicine, rounds, loot, a sight. No guns, armour, loaded
   magazines or other containers, so they soften a death without making it free.
-- **They can be filled during a raid**, but that takes a few seconds with both hands busy.
+- **They can be filled during a raid.** That it takes a few seconds with both hands busy is not built yet.
+  Rounds in it are not loaded from, as they are not at hand.
   Teammates cannot open yours.
 - **Insurance** is bought per item before a raid, for a share of its price. If you die,
   insured items may come back to the stash after the next raid or two.
@@ -339,8 +348,11 @@ numbers are a proposal. Armour decides which one wants.
 | 7.62 NATO match | 88 | 27 | 770 | The most damage of all rifle rounds, on those without a plate |
 | 7.62 NATO armour piercing | 64 | 53 | 912 | The only one that gets through level IV, and only from a long barrel close by |
 | 7.62 NATO subsonic | 62 | 17 | 320 | Quiet. Falls 4 m in 300 m |
-| 9x39 ball | 58 | 23 | 290 | Quiet from every gun. Falls fast |
-| 9x39 armour piercing | 50 | 38 | 290 | Quiet, and through a level III plate |
+| 9x39 ball | 64 | 27 | 290 | Quiet from every gun, and through soft armour. Falls fast |
+| 9x39 heavy ball | 70 | 20 | 290 | Quiet. Bare skin, kicks a little more |
+| 9x39 sniper | 62 | 34 | 290 | Quiet, and through a level III plate |
+| 9x39 armour piercing | 54 | 42 | 290 | Quiet, and through all but level IV |
+| 9x39 hardened | 60 | 45 | 290 | The same, and hits harder. Only found, not sold |
 | 7.62x39 ball | 64 | 29 | 718 | Hits harder than 5.56 and drops sooner. Does not fit the guns of 7.62 NATO, nor the other way round |
 | 7.62x39 armour piercing | 56 | 43 | 718 | Through all but level IV |
 | 5.45x39 ball | 47 | 29 | 880 | Hardly kicks. A level III plate stops it |
@@ -399,6 +411,13 @@ The real standard has no level I and no III+: the first is ours, the second what
 | Soft vest | body | IIA | 8 | | Bandits, raiders |
 | Vest | body | II | 12 | | Bandits |
 | Heavy suit | body | III | 45 | | The heavy raider |
+| Breaker plate | body | III+ | 40 | | The Breaker, and nobody sells it |
+| Gunner coat | body, and by its plates | IIIA | 26 | | The Gunner, with plates of level IV and III+ |
+| Gunner helmet | head | III+ | 16 | | The Gunner |
+| Steel apron | body | IV | 34 | | Rick. It weighs 12 kg |
+| Fur hat | nothing | | | | Rick |
+| Leather apron | body, and by its plates | II | 22 | | The Engineer, with two of level IV |
+| Welding mask | head | III | 10 | | The Engineer |
 | Slick carrier | by its plates, none at first | | | 2 x 1 | |
 | Plate carrier | by its plates, two of level III at first | | | 2 x 2 | Raiders |
 | Assault carrier | body, and by its plates, none at first | IIIA | 16 | 3 x 2 | The elite raider, with two of level IV |
@@ -571,14 +590,15 @@ For these, and any later song:
 | Dam | A road full of cars, and what is below it: see The Dam below |
 | Moor | A kilometre of hills with snipers and hunters: see The Moor below |
 | Carpathia | A mountain with clouds around it: see Carpathia below |
+| Quarry | A pit with mines at its bottom: see The Quarry below |
 | Arena | The factory, a dead pump hall: see The factory below |
 | Weapons | Pistol, three shotguns, submachine gun (see Weapons), wrench |
 | Enemies | **Bandit**: three so far, two with a wrench and armour, one with a G9 and a backpack. **Raider**: three, with armour and SMG9s, one of them slow and heavily armoured. **Worker**, **UGV** (saw, ram, mast) and **Welder**: see The enemies below |
-| Bosses | **Breaker**: runs people down. **Gunner**: a machine gun with six barrels. See The enemies below |
+| Bosses | **Breaker**: runs people down. **Gunner**: an XRC with a drum and rounds that go through armour. **Raw Tank**: behind the bucket of a digger, with an MkGL, only in the Quarry. **Dean**: a sniper whom one hardly sees, only on the Moor. **The Engineer**: makes floors live, only in the Dam. See The enemies below |
 | Attachments | Red dots, holographic sights and a scope, whose dots are on the glass and not on the screen (see Optics) |
 | Items | Magazines, four kinds of round for 9 mm and for 12 gauge, bandage, splint, medkit, helmets, vests, backpack, secured containers |
-| Loot | Scrap, wiring, nuts and bolts, welding rods, and tools such as the wrench and the cordless drill: to sell, or to use at the workbench. Chemicals later |
-| Papers | One drawn map of each map, only to be read: see Papers below |
+| Loot | Scrap, wiring, nuts and bolts, welding rods, car batteries, antennas, and tools such as the wrench and the cordless drill: to sell, or to use at the workbench. Chemicals later |
+| Papers | One drawn map of each map, and a few pages of the Moor, only to be read: see Papers below |
 
 ### Papers
 
@@ -590,6 +610,8 @@ blueprint, a card, a page of a book. Each has its own material and its own hand.
   them for anything.
 - **Each is found now and then on its own map only:** on the floor, or in what suits it. It takes one tile, is lost and
   kept like everything else, and sells for next to nothing.
+- **The Moor has five pages as well**, written by people who were there. Each is found where it belongs, on that map only.
+  Held up in the stash, a page tells how many of them one has. They are of no use either.
 - **What lies there from the beginning stays** until somebody has touched it. From then on it is gone when all have been away
   for long enough, like what players put down.
 
@@ -654,15 +676,17 @@ Waves 1 to 3 have only bandits and raiders. From the fourth on there is one new 
 | 3, hard | 5 bandits, 2 raiders | 4, 12 s | 5 bandits, 3 raiders | 5, 10 s | 5 bandits, 4 raiders | 5, 10 s |
 | 4 | **8 workers**, 2 bandits | 4, 9 s | **4 UGVs**, 4 bandits | 3, 10 s | **8 workers**, 1 raider | 4, 9 s |
 | 5 | **4 UGVs**, 5 bandits | 3, 9 s | **9 workers**, 1 raider | 4, 9 s | **4 UGVs**, 2 bandits, 3 raiders | 4, 9 s |
-| 6, hard | **the breaker**, 8 workers, 3 UGVs, 3 raiders | 6, 8 s | **the gunner**, 7 UGVs, 4 bandits, 3 raiders | 6, 8 s | **the breaker**, 5 bandits, 3 UGVs, 3 raiders | 6, 8 s |
+| 6, hard | **the breaker**, 8 workers, 3 UGVs, 3 raiders | 6, 8 s | **the gunner**, 7 UGVs, 4 bandits, 3 raiders | 6, 8 s | 5 bandits, 3 UGVs, 3 raiders | 6, 8 s |
 | 7 | **1 welder**, 6 workers, 2 bandits | 4, 7 s | **1 welder**, 4 UGVs, 2 raiders | 3, 7 s | **1 welder**, 7 workers, 3 raiders | 5, 7 s |
 | 8 | 5 UGVs, 5 bandits, 3 raiders | 6, 6 s | 9 workers, 3 raiders | 5, 6 s | 6 UGVs, 4 bandits, 1 welder, 2 raiders | 5, 6 s |
 | 9, hard | 2 welders, 9 workers, 3 raiders, 3 UGVs | 7, 6 s | 2 welders, 6 UGVs, 5 bandits, 4 raiders | 7, 6 s | 2 welders, 7 workers, 4 raiders, 3 UGVs | 7, 6 s |
-| 10 | **the gunner**, 2 welders, 9 workers, 4 UGVs, 3 raiders | 8, 6 s | **the breaker**, 1 welder, 6 workers, 6 UGVs, 5 raiders | 8, 6 s | **the gunner** and the breaker, 1 welder, 5 workers, 5 UGVs, 5 raiders | 8, 6 s |
+| 10 | **the gunner**, 2 welders, 9 workers, 4 UGVs, 3 raiders | 8, 6 s | **the breaker**, 1 welder, 6 workers, 6 UGVs, 5 raiders | 8, 6 s | 1 welder, 5 workers, 5 UGVs, 5 raiders | 8, 6 s |
 | The flood | Bandits and raiders, by chance, without end | 1, 5 s, and never more than 8 | The same | 1, 5 s, and never more than 8 | The same | 1, 5 s, and never more than 8 |
 
-- **A wave lasts 5 minutes at most.** Fought well it takes one to three. Whoever is left then stays
-  for the next.
+- **A wave ends by kills** (asked for on 2026-12-30, on every map since 0.8.0): after about four in five of those in the table,
+  whoever killed them, and until then more keep coming. There is no time limit. Whoever is left stays for the next. A boss and their
+  guards count as well, but no wave waits for them, and they do not keep coming: they come with the fifth wave, and with the
+  tenth if they were killed.
 
 - **Between two waves a way out opens for a minute:** a green portal at a random place, with
   **EXIRE AUDE** above it: dare to leave. Whoever leaves keeps what they found.
@@ -670,7 +694,7 @@ Waves 1 to 3 have only bandits and raiders. From the fourth on there is one new 
   backpack and a soft vest. **Raiders** have armour and an SMG9: a long one with a silencer, a very
   short one with the best parts, or, on the slow one, heavy armour and a face shield. Now and
   then the first kind has a Saba or its magazine on them, the second an Mk4 or a Canis, and the slow one an
-  Mk16 or a HYNA. The gunner very rarely has a Mk7. About three in ten snipers on the Moor have a HUNTX. The Giselle is only on elite raiders, and the NovaCain is only sold.
+  Mk16 or a HYNA. The Gunner always has a Mk7. About three in ten snipers on the Moor have a HUNTX. The Giselle is only on elite raiders, and the NovaCain is only sold.
   Some bandits have a K47 or a K74U, and some raiders a K74 or a silenced K9. On Carpathia one bandit in seven has a worn K47.
   Some raiders have a Shaft or a Thunderstorm, and some hunters on the Moor a Threadcutter.
 - **Elite raiders** come more often the longer a raid takes: none in the first three waves, seldom in the fourth, and nearly always
@@ -698,18 +722,47 @@ All of them are people, but for the UGVs, which somebody built in the works. Eac
 | **Worker** | A grey-blue overall, unshaven and worn out, with heavy steps. Comes in numbers, with bare hands or a wrench | Weak alone. Do not be surrounded |
 | **UGV Saw** | A machine, knee-high, on two tracks: a bare frame with yellow and black stripes, a lamp, and a disc on an arm. One hears its motor and sees its light first. Quicker than one walks, from side to side, and mostly after the legs | The arm goes up and the disc howls before it strikes. It breaks of little, but it is hard to hit. Let it come near |
 | **UGV Ram** | The same as a closed box, with a steel head in front. Slow, but it runs one down from 3.5 to 9 metres away | Plate in front. It stands still and howls for a second before it runs: step aside, and into a wall it stands dazed for 2.4 seconds. The vents behind take three times as much |
-| **UGV Mast** | A flat one with its lamp and camera at the height of one's hips, and a fork that shocks a little | It lights one up for the others. Its camera is high up and breaks of one hit |
+| **UGV Mast** | A flat one with its lamp and camera at the height of one's hips, and a fork that shocks a little | When it sees one it stands still, its lamp blinks and a coil in it hums higher and higher. After 2.5 seconds it beeps, and every bandit within 25 metres goes to where one was. Get out of its sight before that, or hit its camera, which is high up and breaks of one hit. 20 seconds later it can do so again |
 | **Welder** | A mask and an apron of steel, a gas bottle on the back. Sprays fire up to 5.5 metres, for as long as one stands in it. Walls stop it | Slower than a walk: keep away. The steel stops most of a hit; the bottle takes four times as much |
-| **Breaker** | A boss with a sledgehammer. Stamps, bows his head and runs one down | A second's warning, and he hardly turns while he runs: step aside. Into a wall he stands dazed for 2.4 seconds. His back is bare, his chest a plate |
-| **Gunner** | A boss with six barrels. They are heard turning for 1.4 seconds, then come 18 shots | Behind a wall before they fire. Then he needs 2.6 seconds, and he turns slowly. Helmet and coat stop a part of a hit, the box on his back nearly all of it |
+| **Breaker** | A boss with a sledgehammer on his shoulder. He swings it in one hand, from behind his head down across him. Stamps, bows his head and runs one down, from up to 22 metres away | A second's warning, and he hardly turns while he runs: step aside. Into a wall he stands dazed for 2.4 seconds. His back is bare, his chest a plate |
+| **Gunner** | A boss with an XRC, a drum on it and 7.62 rounds that go through armour. He plants his feet and aims for 1.4 seconds, then come 30 shots, fifteen a second, from up to 30 metres | Behind a wall before they come. Then he needs 1.8 seconds, and he turns slowly. Helmet and coat stop a part of a hit, the box on his back nearly all of it |
+| **Raw Tank** | A boss, only in the Quarry. The bucket of a digger before him stops nearly all from the front, and from 15 to 60 metres off he lobs 40 mm rounds over it with an MkGL, 16 in all, also behind what one hides behind. Within 6.5 metres he slams the teeth of the bucket into the ground: a shock runs 9 metres along it, 32 degrees to each side, hurts a leg and throws the eye off the sights. Whoever is right before him gets a blow with the bucket, and whoever is beside or behind him within 3.6 metres his foot: a shock all around him, 4.8 metres far | The launcher goes up over the bucket for 1.1 seconds, with a clack, and the round flies for a while: do not stay where one was. The bucket goes up beside his head for as long, and he groans under it: get aside, away, behind something, up on anything, or jump. He lifts his foot for 0.8 seconds before he stamps, so step back or jump then, too. Nothing covers him while the bucket is up, and one sees his chest and his head over it until he has it out of the ground, 2.4 seconds later. His back is bare |
+| **Dean** | The boss of the Moor, a man of normal size. Follows one player out of sight, waits until they stand still, load, treat a wound or shoot, fires once, and is gone within a second and a half. Hardly ever misses, and nobody hears his rifle from afar | A low whistle that falls: he has seen you. A glint: get out of the open. The crack goes past from where he was. Do not run there, he is gone: cut him off, follow his prints, hit his legs. Good armour lives through the first shot, and not through many |
+| **The Engineer** | The boss of the Dam, in the turbine hall. A Saba with a drum: five slugs in a row, and the bolt is heard before them. When somebody stands on metal or wet floor he takes a copper rod from his belt and rams it into the ground: 1.6 seconds of rising hum and sparks, then all gratings, stairs, machines and puddles are live for 2.4 seconds | Get on dry tiles, or jump. After four times his drum is empty, and he needs 5 seconds for the next one. The coils on his back are his weak spot, and once they are broken there is no more current. Half a mask and the apron stop a part of a hit. He goes no further than 24 metres from his place |
+| **Engineer's workers** | Four, with welded plates and visors, and the guns of elites. They stand between him and you, and do not hide when hit | Thin them out from afar. Once he has less than a third left all of them run at you |
 
 - **Bosses are as large as the map allows.** The player is 1.8 metres. In the Forest a boss is 3.45, nearly
   twice that; at 3.6 he gets to little more than half of the places. The factory's doors are 2.5 metres high, so there he
   is 2.45: at 3.45 he would not reach a third of it. On the Dam he is 3.45 as well. He gets everywhere
   outside, but not into the galleries and the stairs: whoever hides in there is safe from him, and not from the others.
+- **Raw Tank is 2.45 metres**, as that is what fits below the beams of the mines, so whoever hides in there is not safe from him.
+- **Coming again:** `packs/core/raids/<map>.json` says with which waves the boss of a map comes. The first time is for certain, and
+  after that only if they were killed. Then the guards who were killed come again as well, and all of them have everything again.
+  The bodies stay where they lie. The screen says so both times.
+- **All that a boss and their guards wear, hold and carry is on their bodies,** always. Only armour that was shot away is gone.
+- **One boss belongs to one map** (asked for, since 0.8.0): the Breaker to the Factory, the Gunner to the Forest, Rick to Carpathia,
+  Raw Tank to the Quarry, the Engineer to the Dam, and Dean to the Moor. Each comes with the fifth and the tenth wave, and
+  Dean is there from the start. Elite raiders come where a boss of another map had been.
+- **All but Dean have guards,** four each. The Breaker's fight from close by, with a Saba, a Giselle, a HYNA and a Mk4, the Gunner's from further
+  off, with a Mk4, a Mk7, a HYNA and a Giselle, and Rick's have a Shaft, a K47 and a K74. They stay near him, get behind something, go round to the sides, and
+  run at whoever loads or treats a wound.
+- **A boss who is badly hurt falls back,** once his torso has less than 40 percent left. He runs out of sight, goes down on one
+  knee and treats himself for four or five seconds, which one hears, while his guards go for whoever is after him. That gives him
+  back a quarter to a half of his torso. As much damage as a few good hits do in that time spoils it, and a grenade drives him out.
+  Each does it once, the Breaker twice, and Dean never: he is gone after his shot anyway.
 - **They come only where they fit,** and from where there is a way to the player.
+- **Twice as strong since 0.8.0** (asked for): Breaker, Gunner and Rick take twice as much on every limb, and give twice the
+  experience. What their plates stop is a share of each hit and stays the same, so where those are they take twice as many shots, too.
+  Every heavy hit is announced for as long as before. What makes them hard is who comes with them and how far they get: the
+  Breaker runs at whoever is 5 to 22 metres away, every 5 seconds, the Gunner fires from 30 metres, and Rick's shells come every 4.2 seconds.
 - **No bar shows how much a boss has left.** One sees it, as with everybody: they heave, limp and shake.
-- **They have the best to take:** plates, armour piercing rounds, a medkit for certain and, seldom, a sight.
+- **They have the best to take,** each something of their own: the Breaker his hammer and the largest pack there is, the Gunner his XRC with a drum of 7.62
+  that goes through armour, Rick the launcher and its rounds,
+  and Raw Tank his MkGL with the rounds that he has left, and his guards' guns, a C11 among them, plates and helmets.
+
+- **What they fight with and what they wear is what one finds on them** (asked for): the gun in a boss's hands is one from the pack, with
+  everything that is on it, and so is the vest, the coat, the apron, the helmet, the mask or the hat, cut to the size of a player. Their plates
+  are in it and do not lie there loose.
 
 **Friendly fire** (decided): shots and flames hurt whoever is in the way.
 
@@ -729,6 +782,8 @@ hunters. To be swarmed gets monotonous, and to come upon somebody who is busy do
   after 25 seconds. Hunters stalk a raider as they stalk you, but not while they are on your trail.
 - **It is nobody's kill** either: no experience, and it does not count for a wave on the Moor. But the bodies can be searched.
 - **Workers, UGVs, welders and bosses** belong to nobody and are only after you. They hit back at whoever hits them.
+- **A UGV Mast calls bandits**, and only them: raiders and other machines come for you anyway, and two sides would fight
+  each other. Bandits who are busy with somebody stay there. The others learn a place, as from a noise, and look for you from there.
 - **The flood** after the last wave is all for you.
 
 **Solenya** (asked for on 2026-12-28) is a side of its own, invented, without a country or a flag. They hold ground instead of
@@ -812,6 +867,8 @@ had run.
   opened the light stays on, so that one knows it again, and others see it too.
 - **Enemies come from both ends of the road, along the beaches and from below**, at least 17 metres away and out of
   sight. The way out opens near the player, as everywhere.
+- **The Engineer** comes with the fifth wave to the turbine hall, with four workers, and once more with the tenth if he was killed. No wave waits for him: whoever
+  keeps out of the hall is left alone by him. The catwalks are the best places to shoot from, and the worst to stay on. Water stands on the floor in four places.
 - **Below there is no daylight.** It gets a few metres down the stairs, and then there are only the lamps.
 
 ### The Moor
@@ -847,6 +904,10 @@ looked at from another.
   further than 90 metres away and out of sight makes room for somebody nearer. While the ways out are open, nobody new comes.
 - **Three to five ways out open at once**, decided, for a minute as everywhere else, at least 220 metres from each other. To find one
   in that time is part of the challenge. At least one of them is near enough to walk to, if one sets out at once. Each stands under the open sky and has a light above it that is seen over the ridges.
+- **Dean** is the boss of the Moor: always there from the first second, at least 280 metres away, all alone and all over the land. If he was killed, another
+  one comes with the fifth and with the tenth wave, far off, and nobody is told. Snipers and hunters leave him alone. Bandits and raiders
+  fight him, but only players bring him down. Whoever leaves him alone for 45 seconds after a hit gives him time to treat his wounds; what he wears stays broken.
+  He wears the colours of the land and no orange. With several players he picks the one who is alone.
 - **Snipers** (7 of them) stand on the heights with a HUNTX and its large scope. They need a while to notice somebody: longer from far away, much longer if
   one crouches, lies or keeps still, and less if one runs. Beyond a certain distance they do not see at all who lies. Then their
   glass glints, for as long as they aim. The first shot from a place mostly misses, whoever
@@ -868,11 +929,11 @@ looked at from another.
 | 3 | 10 | 7 bandits, 5 raiders | 4, 8 | 12 s |
 | 4 | 12 | 10 workers, 4 raiders | 5, 9 | 11 s |
 | 5 | 14 | 7 UGVs, 5 raiders, 4 bandits | 5, 9 | 10 s |
-| 6 | 16 | The breaker, 7 bandits, 4 UGVs, 6 raiders | 6, 10 | 9 s |
+| 6 | 16 | 7 bandits, 4 UGVs, 6 raiders | 6, 10 | 9 s |
 | 7 | 18 | 1 welder, 10 workers, 7 raiders, 2 hunters | 7, 11 | 8 s |
 | 8 | 20 | 9 UGVs, 6 bandits, 1 welder, 6 raiders | 8, 12 | 7 s |
 | 9 | 22 | 2 welders, 7 raiders, 9 workers, 4 UGVs, 2 hunters | 9, 13 | 5 s |
-| 10 | 25 | The gunner and the breaker, 10 raiders, 7 UGVs, 7 workers, 1 welder | 10, 14 | 4 s |
+| 10 | 25 | 10 raiders, 7 UGVs, 7 workers, 1 welder | 10, 14 | 4 s |
 
 If all of them have come and there are still kills to make, they come once more.
 
@@ -915,26 +976,68 @@ Moor has in width, it has in height. The places are proposals.
 - **Only two snipers,** both along the ridge: whoever comes out of the clouds at the top looks around first. When the
   clouds reach them they see nothing. Three hunters look for you, a pair and one alone.
 - **Solenya** hold the camp, four of them, and two pairs more stand elsewhere on the mountain.
-- **Rick** is in the camp in 40 of 100 raids. In the others they are there alone.
+- **Rick** comes to the camp with the fifth wave, with four guards who wear level IV plates, and again with the tenth if he was killed.
 - **Waves by kills** as on the Moor, from 5 to 22, after a minute of quiet, and three to five ways out for a minute, at least 90
   metres from each other. Everything else is as there, in `packs/core/raids/carpathia.json`.
 - **Always the same:** the land and all that was built. The seed chooses at which of four places one begins, what grows, how the
   clouds drift, and which 16 of 24 chests and 5 of 9 cases are there.
 
 **Rick** (asked for on 2026-12-28) leads Solenya: a person of 3.3 metres in a sheepskin coat, with an apron of steel in front, a
-rack of shells on the back, and a mortar carried by hand. Three things to know, and all of them can be found out by looking:
+rack of shells on the back, and an MN40GL Mk2 in the hands. Three things to know, and all of them can be found out by looking:
 
 - **One hears Rick first:** a slow tune, hummed, far through the clouds. As long as it goes on, nobody there knows of you.
 - **The shells come down behind whatever you hide behind.** The tube goes up with a clank, there is a hollow thump, and 2.6
   seconds of whistling until one lands where you were last seen or heard, 9 to 75 metres away. Whoever keeps moving is
   somewhere else by then, and a roof or a rock above keeps them off. They hurt everybody near, Solenya too, so none is sent where its people are.
-- **Within 9 metres there are no shells,** only the tube itself, which hits hard and slowly. The apron stops nearly everything from the front. The rack
+- **Within 9 metres there are no shells.** Instead Rick rams (asked for): the shoulder goes down for 0.85 seconds, and then all of that weight
+  comes, for 8 metres at most. Whoever is hit sees double for a while, as after a blast. Rick turns slowly on the way, so step aside, and is dazed
+  for 2.6 seconds after running into a wall. Whoever is next to Rick also gets the launcher itself, which hits hard and slowly. The apron stops nearly everything from the front. The rack
   behind does not, and what hits it hurts twice as much.
 - **So a plan is:** wait for the clouds, come up through them, thin out the guards or get past them, and be behind Rick.
-- Rick stays within 18 metres of the camp, and the guards stay with Rick. Nobody comes for either when they are dead.
+- Rick stays within 18 metres of the camp, and the guards stay with Rick. Nobody comes for those who hold the camp when they are dead.
 
-**A jar of pickles** is found on Rick in one of three raids. It is only good for selling, for about as much as other rare finds. No
+**A jar of pickles** is always found on Rick. It is only good for selling, for about as much as other rare finds. No
 trader has one. Somebody has stuck four toothpicks into one of the pickles, as arms and legs.
+
+### The Quarry
+
+Asked for: **a pit with roads that lead down around it, and mines that sprawl out from its bottom,** dense, for
+medium and close range, under a sun like that of a day's work in Texas. 320 by 320 metres, and the pit is 180 metres wide and
+32 deep. The places are proposals.
+
+- **By day it is hot and clear:** pale rock, hard shadows, long orange evenings, and no fog to hide in. By night there are stars,
+  and lamps at the mouths and the sheds.
+- **It is not for snipers,** and there are none. Rock faces, screes, heaps, sheds and machines stand in the way: of any two
+  places in the pit about 3 in 100 see each other over more than 60 metres, and from its edge into it about 4.
+- **Two roads lead down,** one from the north-west and one from the south-east, each more than once around the pit and always across from
+  the other, with ledges between them. Where the rock came down one can climb from one to the next.
+- **The mines are cool and dark,** 1020 metres of galleries with six halls. They branch and meet again, so there is nearly always a second
+  way. The lamps are few; green ones hang on the two ways up.
+
+| Place | Where | What it is good for |
+| --- | --- | --- |
+| The bottom | 12 m high, in the middle | The crusher and its shed, diggers, heaps, a pond, and the four mouths of the mines around it |
+| The conveyor | From the crusher up to the south edge | A covered way up, narrow, with nowhere to step aside |
+| The halls | North, east, south and west of the bottom | Pillars, tubs and crates. Each has at least two ways in |
+| The lowest halls | Below the east, at 5 m | Water, pumps, and two cases as far down as it goes |
+| The side way | From the north-west of the mines | Comes out on a road in the west wall, 8 m above the bottom |
+| The way to the top | From the north hall | Steep, up to the headhouse with its wheel, in the north beyond the edge |
+| The yards | On the land around | Office, workshop, huts, a store, roofs for shade, and stone in rows that was cut and never sold |
+
+- **Waves by kills,** from 5 to 18, after half a minute of quiet, and two or three ways out for a minute, at least 90 metres from
+  each other. Bandits and raiders on the land and the roads, workers and saws from below, welders from the seventh wave on.
+  Wherever a UGV with a mast comes, bandits come too, so that it has somebody to call.
+  Everything is in `packs/core/raids/quarry.json`.
+- **Raw Tank** comes with the fifth wave, with four guards, and once more with the tenth if he was killed. He is the hardest
+  fight there is, and meant to be: whoever runs in is dead within seconds, and whoever fights from cover and takes their time
+  can win. Two players split up, and one of them has his back. He turns slowly, and while the bucket is in the ground he looks where he looked.
+- **His guards** are as good as elites: a heavy helmet, two level IV plates, rounds that go through armour, and one each of
+  Mk4, Saba, Mk7 and C11. The last one fires straight at whoever he sees, every 6 seconds and after a warning of 1.5, and gets
+  away from whoever is near. They stay near him, and once he has reached somebody they go round to the sides. When one loads or treats a
+  wound, two of them run at one and the others shoot: load behind cover, and before he is near.
+- **About as hard as the Dam:** the same kinds, and its elite and flood, but more ways to get around them.
+- **Always the same:** the pit, the mines and all that was built. The seed chooses what grows and lies about, and which chests
+  are there.
 
 ### Weapons
 
@@ -1064,6 +1167,57 @@ What it is made after is in [research/2026-12-28-night-vision.md](research/2026-
   gun can be taken, but is not drawn while it is theirs, like all lights of enemies. The dark does not hide anybody from them.
 - **Friends** are seen with the goggles that they wear, down or up.
 
+#### Explosives
+
+What they are made after is in [research/2026-12-30-explosives.md](research/2026-12-30-explosives.md). They are for what a gun cannot do: whoever sits
+behind something, many at once, and doors that nobody wants to be the first through.
+
+- **A blast is strongest in the middle** and less further out. Walls, cars, trunks and crates are cover against it and against splinters. Splinters are like
+  small shots, so armour stops them, but not the blast.
+  In small rooms a blast is stronger.
+- **One that lies near is heard,** and nothing on the screen tells of it: its lever pings off, it clinks where it lands and rattles as it rolls,
+  faster and louder the faster it is. Concrete rings, metal is bright, wood is dull, and on soil and grass it is soft and soon lies still. The heavy ones
+  sound deeper.
+- **It is seen as** a flash, a wave in the air that runs outwards and bends what is behind it, glowing flakes, and dust in the colour of the
+  ground that hangs low and is gone after two or three seconds.
+- **It hurts everybody,** also whoever threw it and friends. The ears ring for a moment.
+- **Whoever is near is dazed:** the view shakes hard, then sways, and the world is seen twice until the two pictures come together again. More explosive means
+  more of it, for longer and from further away: two seconds beside the Mk11, half a second for a round that is all splinters. Within the reach of the blast one
+  has all of it, further out less, and behind a wall little. It changes nothing about where shots go. "Blast effects" in the settings turns it down or off,
+  and the wave with it.
+- **Holding the key throws far,** a tap tosses it gently round a corner. It bounces and rolls. With the pin out, one can let the lever go first and wait, or put the pin
+  back.
+
+| Grenade | Goes off | Blast | Splinters | Good for |
+| --- | --- | --- | --- | --- |
+| G5 | after 3.7 s | 3.5 m | few, to 11 m | far: it is light, and one can throw it in the open |
+| Mk67 | after 4.5 s | 3.5 m | many and even, to 18 m | anything |
+| Mk2 | after 4.8 s | 3 m | few and heavy, to 24 m | armour, from behind a wall. It is heavy, too |
+| Mk11 | after 4.5 s | 5 m | none | rooms and tunnels |
+| GN | where it hits something, after 1 s in the air | 3.5 m | light, to 10 m | whoever would run away |
+| GO | the same | 3.5 m | heavy, to 21 m | the same, but the thrower needs cover |
+
+| Launcher | Holds | Weight | |
+| --- | --- | --- | --- |
+| MkGL | 6 in a drum | 5.9 kg | One round after the other goes in by hand |
+| MN40GL Mk2 | 1 | 2.7 kg | Small. As a part it hangs under a Mk4 or a Mk7 |
+| C11 | 3 in a magazine | 12 kg | Twice as fast and much flatter, and a load for whoever carries it |
+
+- **Rounds need some metres:** 14 for 40 mm and 16 for 35 mm. Nearer they only hit, and do not go off.
+- **They fall.** Sights of launchers are set for the distance with the wheel, and the wheel's marks say how far.
+- **The C11 has two sights to choose from:** a scope that is set by hand, and a ranging scope at three times the price and twice the weight. That one measures
+  how far off it points four times a second, also at somebody, sets itself, and shows the distance below the glass. Beyond 600 metres and at
+  the sky it shows `---` and stays as it was.
+- **40 mm** comes as HE, as dual purpose with a jet for armour, and as buckshot. **35 mm** as HE, armour piercing and with more splinters.
+- **No short cut past a boss:** he takes two to four rounds that hit his head, or up to ten that do not. At most a few splinters of each burst
+  count for the same limb, and his weak places are only weak to shots.
+- **Dear and heavy on purpose:** a round costs more than a magazine for a rifle, and four fill a tile. A launcher takes the place of a rifle on the back.
+- **Enemies run from a grenade** that they see near them, and get behind something. There they crouch, look out for the player and shoot
+  at whoever they see. They come out after two seconds, or once it has gone off. Some raiders and hunters throw one at whoever stays
+  behind something for long. They shout first and lift their arm, and there is time to get away.
+- **Enemies with a launcher** raise it for a while before each shot, and are heard. The shot goes where one was then.
+- **What was thrown or fired is gone,** at once. On the range there are all kinds without end, launchers too, and nobody is hurt there.
+
 ### Changing guns
 
 The first list of parts is in [GUN_PARTS.md](GUN_PARTS.md).
@@ -1114,6 +1268,8 @@ flowchart LR
   empty places have a +. Small parts have a dot while the pointer is on the gun, and what waits for another part
   has a faint + once the place of that one is pointed at. A click chooses a place, and "Take it off" below its list does
   that. What only traders have is behind one line, and says who sells it.
+- **The Mk7, the Jukebox and the XRC share their magazines**, decided, and each comes with its own: 20 rounds; 18 that are quicker to
+  change and to aim with; and 22 that weigh more.
 - **Magazines that come with other rounds** are in a trader's list for a gun too, if it takes them with its own: "Unload it,
   load 8.6 BLK". They do not count as fitting before that.
 - **Rails are one standard**, so a light or foregrip fits any gun that has a rail.
@@ -1226,13 +1382,18 @@ needs a level of crafting. The numbers are a proposal, to be balanced by playing
 | Wall racks | 6 | 12 scrap, 8 nuts and bolts, 4 welding rods, 1 cordless drill | 250 |
 | Locked cage | 8 | 15 scrap, 10 nuts and bolts, 4 wiring, 6 welding rods, 2 cordless drills | 310 |
 | Range | 3 | 4 scrap, 3 nuts and bolts, 1 wiring | the range opens |
+| Gunbench | 4 | 6 scrap, 4 nuts and bolts, 1 wrench | the gunbench opens |
+| Radio | 6 | 4 scrap, 3 wiring, 1 car battery, 1 antenna | the market opens |
 
-- **One after another.** Each part of the stash needs the one before. The range needs none, and nothing needs the range.
+- **One after another.** Each part of the stash needs the one before. The range, the gunbench and the radio need none, and nothing needs them.
 - **The level of crafting is Intelligence.** Whoever puts every point there has 4 after 100
   experience, 5 after 300, 6 after 600 and 8 after 1500. One that wants to be strong or quick too
   waits longer.
 - **Materials come from bodies.** Bandits have scrap, wiring, wrenches, and nuts and bolts. Only raiders
   have welding rods and drills, so the later upgrades need the later waves. No trader sells them.
+- **The radio takes two things of its own.** A car battery is in about one of thirty cars, one of nine vans and one of five
+  lorries, and one in five machines has one. An antenna is rare: one in five of the machines with a mast has it, one of thirteen
+  lorries and one of twenty vans.
 - **How many raids that is,** if every body is searched: in the factory about 4, 5, 7 and 9 for the four when one
   leaves after the second wave, and about 2, 3, 4 and 4 when one stays for the third. Dying on every
   third raid makes it half as many again. The range takes about as many as the first shelf, and both together
@@ -1243,6 +1404,30 @@ needs a level of crafting. The numbers are a proposal, to be balanced by playing
   has to be made before. Making uses things up, so it is chosen twice.
 - **It is saved at once**, what was used up and what was made together, so that a crash cannot
   take one without the other.
+
+## The gunbench
+
+Decided: a place in the Workshop where a gun is put together at leisure, closed until it is built at the workbench.
+
+- **The gun is seen as in its window** in the stash, with the same places, names and rules. A click on a part or
+  a + lists what can be there now, and a click on one of those tries it.
+- **Trying is free.** The numbers and the price change, and nothing else does until **Build** is chosen. Then all of it is
+  done or nothing: no money goes for half a gun.
+- **Only what can be had is listed**: what is on the gun, what one has loose, and what is sold now. What is on
+  other guns is never taken.
+- **What a part needs first is added**, what is in its way comes off, and the list says so beforehand. The numbers before and
+  after are told with all of that.
+- **What is loose is used first**, and only the rest is bought, from whoever asks the least. What comes off goes to the stash. If there
+  is no room for it, that is said and nothing is changed.
+- **Before it is built** there is a list of what is bought and for how much, what one had, and what goes to the stash. Every name
+  is there as a whole, on two lines if it has to be, and the wheel moves a list that is longer than its room.
+- **Presets** are guns that are kept under a name, up to 24, and can be renamed and deleted. One click puts one on the bench: on the
+  gun that is there if it is of that kind, or else on another of them, or on a new one. If something of it is not sold, too dear or not
+  in the game any more, the bench says what, and builds nothing. They are kept with the stash on this computer.
+- **It works without a mouse too.** Up and down go along the guns, the presets and what can be done with them, down to Build, and Enter
+  does it. Left and right go along the places of the gun, and then up and down along what can be there. Escape goes one step back.
+- **Rounds are no business of the bench.** A preset only knows which magazine it is. One that is on the gun already stays with whatever is in
+  it, of loose ones the fullest is taken, and one that is bought is sold with rounds in it, which are paid for and stay in it. One that comes off keeps its rounds.
 
 ## The range
 
@@ -1289,7 +1474,8 @@ The one exception is **Range**, decided later: it is grey until it is built, and
 | Play | The desk, closer | The Tunnels, The Arena, Back |
 | Maps | The map on the wall, beside the lockers | Where to go: see below |
 | Lounge | The locker room by the lift | Where you get ready for the mode you chose. See below |
-| Workshop | The workbench | Stash, Workbench, Range, Back. The range is grey until it is built, and says where that is done |
+| Workshop | The workbench | Stash, Workbench, Gunbench, Range, Back. The gunbench and the range are grey until they are built, and say where that is done |
+| Gunbench | The workbench | A gun with its parts, what it would cost, and guns that were kept under a name (see The gunbench) |
 | Range | A tunnel behind the booth | Escape: Back to the lane, Rounds, Set up the targets, Compare guns, Settings, Leave (see The range) |
 | Workbench | The workbench | The upgrades of the stash, and what the chosen one takes and gives (see The workbench) |
 | Terminal | The computer's screen, up close | Three tabs: Traders, Market and Character. See below |
@@ -1320,7 +1506,7 @@ and then opens the lounge.
 | Dam | Outdoors, dark and narrow below |
 | Moor | Outdoors, a kilometre long. One is hunted |
 | Carpathia | A mountain, with thick clouds that rise and sink |
-| Quarry | Locked: only a name so far, a proposal |
+| Quarry | A pit under a hot sun with two roads down into it, and mines at its bottom |
 
 The **lounge** is like Tarkov's screens before a raid. What is
 in it is a proposal:
@@ -1401,11 +1587,29 @@ are at the top: **Traders**, **Market** and **Character**. The rest is a proposa
   | --- | --- | --- | --- | --- |
   | NIGHT NURSE | medicine | medicine | 100% | 50% |
   | FOREMAN | guns, magazines, rounds, parts | the same | 100% | 40% |
+  | BABUSHKA | Russian guns, their magazines, rounds, parts | the same | 100% | 50% |
   | MAGPIE | helmets, vests, backpacks | everything | 110% | 30% |
   | ACTUARY | insurance, which is WIP | nothing | | |
 
-- **Market** is players selling to each other. It is WIP until phase 6. Until
-  then the tab says NO CARRIER, which is the WIP screen in the terminal's own words.
+- **BABUSHKA** (decided) sells what is Russian, and FOREMAN does not: he only takes it. She deals with nobody who has less
+  than 5 charisma, neither selling nor buying, and pays more for such things than he does. What is hers is tagged `russian`.
+- **Charisma opens traders and what they sell** (decided). The number is in the trader's own file, as `sells` by the
+  charisma that each thing takes. What is closed is on the list all the same, dim, with a lock and what it takes where the
+  price would be, so that there is something to look forward to. The gunbench only shows what can be bought or used. Whoever
+  has a gun can always buy its usual magazine and rounds, wherever the gun is from. Things that are found are not limited,
+  and the market does not ask: it takes a radio instead. The table is a first try, to be balanced by playing:
+
+  | Charisma | FOREMAN | MAGPIE | BABUSHKA |
+  | --- | --- | --- | --- |
+  | 0, from the start | G9, SMG9, Bernard, Saba, their parts and usual magazines, ball, hollow points, buckshot, slugs | Hard hat, helmet, soft armour, slick carrier, inserts up to IIIA, small bags, Tin | closed |
+  | 5 | Mk4, Mk16, NovaCain, their parts, 5.56, dot sights, silencers, lasers, somewhat larger magazines, grenades | Plate carrier with level III, hiking pack, rucksack, Lockbox | K47, K74, K74U, K9, their parts and covers, 7.62x39, 5.45x39 and 9x39 ball, tracers, Kobold dot, silencers, the grenades G5, GN and GO |
+  | 7 | Giselle, HYNA, ADD, Jukebox, XRC, .300, 8.6 BLK, 7.62 NATO, green tip, scopes, magnifiers | Combat and heavy helmets, assault carrier, level III+, night vision | Shaft, Threadcutter, Thunderstorm, their parts, 9x39 heavy and sniper, scopes, the largest magazines but drums |
+  | 9 | Mk7, Canis, HUNTX, 6.8 Spicy, all that is armour piercing, the thermal scope, drums, launchers with their rounds | Heavy suit, level IV, expedition pack | The K47 drum, all that is armour piercing |
+
+- **Market** is players selling to each other. Without a connection the tab says NO CARRIER.
+- **It takes a radio** (decided), which is made at the workbench with 6 points in Intelligence. Until then the tab says NO RADIO YET and
+  what one takes, and nothing can be bought or offered. Whoever has something on sale already still sees it under MY OFFERS, is paid
+  for it, and can have it back. Once it is made it stands on the desk beside the monitor, with its battery and antenna.
 - **Whether it fits into your stash** is not seen beside the list yet. Still to come.
 
 On screen in a raid: almost nothing. Stamina and injury icons fade in when they change;
@@ -1413,7 +1617,7 @@ a hold-to-check for the magazine; the lift's countdown on the lift itself.
 
 ### Character
 
-Decided: a tab in the terminal, "think RPG", with a radar diagram of five stats.
+Decided: a tab in the terminal, "think RPG", with a radar diagram of six stats.
 
 | Stat | Each point |
 | --- | --- |
@@ -1422,8 +1626,9 @@ Decided: a tab in the terminal, "think RPG", with a radar diagram of five stats.
 | **Agility** | Walks and runs 3% faster |
 | **Stamina** | Sprints a second longer. The first three give 9 seconds. All breath comes back in about 10, however much it is |
 | **Intelligence** | Allows a higher level of crafting: see The workbench |
+| **Charisma** | Opens traders, and more of what each of them sells: see below |
 
-- **Every stat starts at 3 and ends at 10.** Each level gives one point to spend, and nothing takes
+- **Every stat starts at 3 and ends at 10,** but for charisma: nobody knows you yet, so that starts at 0 (asked for). Each level gives one point to spend, and nothing takes
   it back, so Enter, or the button below the figure, asks once more. A click on a stat only chooses it.
   Beside each is a box for every point that it can have, and below what it does now and with one more. The first level needs 100 experience, and each one after it
   100 more than the last.

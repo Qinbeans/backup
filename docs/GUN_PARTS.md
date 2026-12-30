@@ -512,12 +512,12 @@ Made, in 9x39. The first two are one gun with two backs, and the silencer that i
 
 - **The bolt closes after the last round,** as that of an AK, so an empty gun does not show it.
 - **What is in the gun is seen in it:** a longer or a shorter magazine looks like one, and the hand goes to its end.
-- **Changed on purpose:** the front grip takes the place of the grenade launcher, as the game has none.
+- **Changed on purpose:** the front grip takes the place of the grenade launcher that the real one has there. It is none of those in the game.
 
 ## Jukebox and XRC (rifles, roughly a Q Boombox and a Robinson XCR-M)
 
 Made. The research is in [research/2026-12-28-jukebox-and-xrc.md](research/2026-12-28-jukebox-and-xrc.md). Both fire 8.6 BLK, one shot at a time,
-from the magazine of the Mk7, and barrels with violet rings are for that. The first part in each place is what the gun comes with.
+each from a magazine of its own or from that of the Mk7, and barrels with violet rings are for that. The first part in each place is what the gun comes with.
 
 | Place | Part | On | Effect | Weight | Based on |
 | --- | --- | --- | --- | --- | --- |
@@ -536,16 +536,44 @@ from the magazine of the Mk7, and barrels with violet rings are for that. The fi
 | | XRC stock | XRC | Folds to the left | 480 g | Robinson FAST |
 | | Midwife stock | XRC | as on the HYNA. Does not fold | 380 g | with the maker's rail adapter |
 | Grip | Reptile grip | Jukebox, XRC | time to aim -3%, hip spread -3% | 90 g | Reptilia CQG |
-| Magazine | Mk7 magazine | both, and the Mk7 | 20 rounds | 190 g | SR-25 pattern |
+| Magazine | Jukebox magazine | all three | 18 rounds, 12% quicker to change, time to aim -5% | 140 g empty (estimate) | SR-25 pattern, of plastic |
+| | XRC magazine | all three | 22 rounds, in a heavier one | 250 g empty (estimate) | SR-25 pattern, of steel |
+| | Mk7 magazine | all three | 20 rounds | 190 g | SR-25 pattern |
 | | Mk7 10-round, 25-round and drum magazine | the same | 10, 25 and 50 rounds | 110, 185, 680 g | Magpul's, and a drum |
 | Trigger | XRC trigger | XRC | | 90 g | XCR, two stages |
 | | Straight answer | XRC | aimed spread -8% | 90 g | XCR, the straight one |
 
 - **From the AR-15s:** sights, scopes, grips, torch, laser and foregrips go on both. The XRC comes with a Gate grip. Triggers, DTTs, stocks and
   barrels of others do not, as with the real ones.
+- **All six magazines go into the Jukebox, the XRC and the Mk7,** with 6.8 Spicy, 7.62 NATO or 8.6 BLK in them, and the barrel decides what is
+  fired. The Jukebox and the XRC come with their own. Real ones hold 20: 18 and 22 are made up, so that each is something else.
 - **The Jukebox's trigger, charging handle and handguard** cannot be changed: all are its own, and nobody makes others.
 - **Changed on purpose:** the XRC is 4 cm shorter behind than the real one, so that no stock reaches the eye. Neither real one comes with sights.
 - **Not in the game:** the gas settings of both, a Jukebox with 8 in, and the XRC in 6.5 Creedmoor.
+
+## MkGL, C11 and MN40GL Mk2 (launchers)
+
+Made. What they are after, with weights and sources, is in [research/2026-12-30-explosives.md](research/2026-12-30-explosives.md). The first
+part in each place is what the launcher comes with.
+
+| Place | Part | On | Effect | Weight |
+| --- | --- | --- | --- | --- |
+| Sight | MkGL sight | MkGL | tilts for the distance, to 400 m | 300 g |
+| | Red dot, Eyeotek holo, Maelstrom sparq, venim and hughie, Scalawag leap | MkGL | as on rifles. None of them tilts | |
+| | MN40GL sight | MN40GL Mk2 | two leaves that fold up, marks to 350 m | 90 g |
+| | C11 scope | C11 | 3x, set by hand for the distance, to 600 m. It sits to the left of the tube | 600 g (estimate) |
+| | C11 ranging scope | C11 | 3x, measures how far off something is, to 600 m, and sets itself. Time to aim +35%, and +10% with the other one | 1300 g (estimate) |
+| Handguard | MkGL grip | MkGL | the plain barrel with a grip under it | 250 g (estimate) |
+| | MkGL rails | MkGL | rails above, below and on both sides, for foregrips, the torch and lasers | 750 g (estimate) |
+| Rear | MkGL wire stock | MkGL | kick -44%, time to aim +15%, against none | 500 g (estimate) |
+| | MkGL buffer tube | MkGL | hardly anything. It takes the stocks of the Mk4, NovaCain and Giselle, and the Mission Thirst stock | 330 g (estimate) |
+| Handguard | MN40GL rail | Mk4, Mk7 | the launcher without its stock, with a trigger of its own. Time to aim +28%, time to draw +25%, kick -10% | 1340 g |
+
+- **The buffer tube is for the same stocks as that of the AR-15s,** by the same rule. Without a stock on it, it can be fired, and that is no pleasure.
+- **The drum of the C11** is a magazine with three rounds. The other two are loaded one round at a time.
+- **Changed on purpose:** the launcher under the Mk4 and the Mk7. The real one is made for the rifle of its own maker and for a stock of its own, and
+  that rifle is not in the game. Those two have a handguard that is wide and strong enough for it.
+- **Not in the game:** the bipod and the rear leg of the C11 stay folded, and there are no smoke rounds. Enemies would have to look through it as badly as players do.
 
 ## Second sights and leaning grips
 

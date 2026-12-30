@@ -4,11 +4,16 @@
   "says": "In the lorry",
   "full": 85,
   "things": [
+    {"item": "core:40mm_buckshot", "loot": 5, "count": [1, 4]},
+    {"item": "core:g5", "loot": 6},
+    {"item": "core:mk2", "loot": 4},
     {"item": "core:scrap", "loot": 80},
     {"item": "core:wiring", "loot": 60},
     {"item": "core:nuts_and_bolts", "loot": 55},
     {"item": "core:welding_rods", "loot": 12},
     {"item": "core:cordless_drill", "loot": 8},
+    {"item": "core:car_battery", "loot": 22},
+    {"item": "core:antenna", "loot": 9},
     {"item": "core:medkit", "loot": 45},
     {"item": "core:medkit", "loot": 20},
     {"item": "core:bandage", "loot": 60},
@@ -29,6 +34,7 @@
     {"item": "core:bernard_trigger", "loot": 7},
     {"item": "core:red_dot", "loot": 10},
     {"item": "core:hush_can", "loot": 4},
-    {"item": "core:dam_blueprint", "loot": 4, "on": "core:dam"}
+    {"item": "core:dam_blueprint", "loot": 4, "on": "core:dam"},
+    {"item": "core:quarry_haul_plan", "loot": 6, "on": "core:quarry"}
   ]
 }

@@ -20,7 +20,7 @@ flowchart LR
 | --- | --- |
 | `weapon` | Size of magazine, calibre, fire rate, recoil, reload stages, points for sights |
 | `ammo`, `magazine` | Damage, penetration, speed, pellets, how many go on a tile, what fits what |
-| `item` | Medicine, armour, backpacks, secured containers, loot: size in tiles, the grid inside if it holds things, weight, price, effect |
+| `item` | Medicine, armour, backpacks, secured containers (tag `container`), loot: size in tiles, the grid inside if it holds things, weight, price, effect |
 | `item` with the tag `attachment` | A part for a gun: which places it fits, places it adds, what it cannot be used with, what it changes, its model. Looks, such as paint, are a kind that changes no numbers. One that can be switched on says so in `shines`: `as` a `torch` or a `laser`, its colour, and how much further off enemies see it. One that is `infrared` is only seen with night vision |
 | `npc` | What it wears, holds and carries, each with its chance to be looted; health by limb, senses, movement, attacks with their wind-up, and `experience`, what killing one teaches |
 | `raid` | Its waves: who comes, how many, how fast and for how long; how long the way out is open; and the flood at the end |
@@ -81,6 +81,11 @@ packs/core/
 }
 ```
 
+**Something that is only swung** says `swing` instead of all that is about shots (`calibre` to `handling`):
+`"swing": {"takes_ms": 1600, "reach": 2.0, "damage": 110, "pushes": 160, "breath": 1700, "draw_ms": 1200, "stow_ms": 900}`.
+It lands halfway. Its rig needs the points `grip`, where the left fist nearly is, and `muzzle`, its end at the head, and goes ahead from
+the one to the other. Its `sounds` are `draw`, `swing`, `body`, `armour` and `wall`. The Breaker's hammer is one.
+
 `selector` lists the positions of the lever in order, at most four and none twice: `safe`, `semi`,
 `pump`, `bolt`, `auto`, `2-round`, `3-round` and `4-round`. A gun begins in the first that fires, and B goes
 to the next, such as `["safe", "semi", "3-round"]`. One pull fires a whole burst, even if the trigger
@@ -136,17 +141,21 @@ An npc's body and how it moves:
 | Field | What it says |
 | --- | --- |
 | `voxel` | How large a voxel is, in metres. The same model can be a larger or a smaller person with it |
+| `gun_size` | How large the gun in its hand is drawn, times what it is with everybody else. Without this it is 1 |
 | `health` | How much each limb takes: `head`, `torso`, `left_arm`, `right_arm`, `left_leg` and `right_leg`. All six have to be there. Left is the body's own left. A file from before 0.5 with `arms` or `legs` is refused |
 | `limbs` | Which parts of the model count as each of those six. Each part is a box that can be hit, as it is in the model at rest: 14 at most. Feet that are parts of their own, `foot_left` and `foot_right`, go with the shins and are no boxes |
 | `machine` | `true` for one: sparks, scrap and smoke instead of blood, and no breath. Its model has the part `hull`, three pictures of each track, `track_left_0` to `track_left_2` and the same on the right, of which the first belongs to a limb, and the points `lamp` and `smoke` |
 | `shown` | Parts that are only seen, such as a cap or a gun |
 | `guards` | Parts that are plates and never wear out: `level` is as with armour, and `stops` how much of a hit they take, in percent, from rounds up to that level |
 | `weak` | Parts that are hurt more, and how many times as much |
+| `cover` | The part, one of its limbs, that it holds before the others. Nothing hits it while it braces or recovers, and only its lower half or so while it sticks in the ground |
+| `air` | For one with a `current`: the `part` that this comes out of, how much damage that `holds`, and the part `torn`, one of `shown`, that is seen once it is broken. Then there is no more current, its blows take 1.4 times as long, and it turns as much slower |
 | `faction` | `bandits`, `raiders`, `hunters` or `solenya`: they stand together, and fight the other factions. Without it one is only after the player |
 | `flinches`, `staggers` | How much one hit has to do before it interrupts them, a little or for longer |
 | `moves.half_width`, `moves.height` | The body, in metres. They only come from and go where it fits |
 | `moves.strides` | How far one round of the walk clip and of the run clip takes them, in metres. The clip follows the way, so feet do not slide |
 | `moves.weaves` | How far they turn from side to side while they hunt, in degrees |
+| `calls` | Telling others where a player is: those of the faction `of`, or of its own if it has one (then without `of`), up to `within` metres away. It has to see the player for `takes_ms` first, standing still, and then not for `every_ms`. They only learn the place. Whoever `tracks` knows it anyway. Not together with `hunts`, `flees` or `charges`. Left out, it calls nobody |
 
 And in its `attack`:
 
@@ -154,18 +163,65 @@ And in its `attack`:
 | --- | --- |
 | `limbs` | Where it hits, `head`, `torso`, `arms` or `legs`, and how often each compared with the others. Which arm or leg depends on the side that it comes from |
 | `hits`, `shots`, `between_ms` | For one that shoots: how many of 100 hit, how many come at once, and the time between them |
+| `reload_ms` | For one that shoots and does not hunt: how long it stands there each time its magazine is empty, with the clip `reload`. The bolt is heard before each time it fires. Without this it takes no time |
 | `sprays` | Fire. It goes `reach` metres, `degrees` to each side, for `lasts_ms`, and does the `damage` every `every_ms` to whoever stands in it. It follows at `turns_per_second`. Walls stop it |
-| `charges` | Running somebody down: `from` and `to` how far away, at what `speed`, for `lasts_ms` at most, after `wind_up_ms`. It turns only `turns_per_second` degrees meanwhile, does its own `damage`, and is `dazed_ms` against a wall. `every_ms` it can again. `stride` is as in `moves` |
+| `charges` | Running somebody down: `from` and `to` how far away, at what `speed`, for `lasts_ms` at most, after `wind_up_ms`. It turns only `turns_per_second` degrees meanwhile, does its own `damage`, and is `dazed_ms` against a wall. `every_ms` it can again. Whoever it hits sees double for a moment. With `lobs` it does so when somebody is too close for a shell, and needs the clips `lower`, `charge` and `dazed`. `stride` is as in `moves` |
+| `quakes` | A shock along the ground, for one that slams its `cover` into the ground: it begins `within` so many metres, after `wind_up_ms`, and runs up to `reach` metres at `speed`, `degrees` to each side. It hurts the legs of everybody on the ground there with its own `damage`, goes up slopes, and neither through walls nor up on things. It stands there for `lasts_ms`, and `every_ms` it can again. Not together with `charges` or `hunts` |
+| `stamps` | The same, for one that `quakes`, to all sides around it, for whoever is beside or behind it, `within` so many metres |
+| `current` | Current through the floor, for one with `air`, which are its coils then: after `wind_up_ms` everything of metal, every grating and every wet floor within `reach` metres is live for `lasts_ms`, and hurts the legs of everybody who stands on it every `beats_ms` with its own `damage`. Other floors are safe, and so is being in the air. `every_ms` it can again, as soon as somebody stands on such a floor, seen or not. Uses the clips and sounds `brace` and `quake`. Not together with `quakes`, `charges` or `hunts` |
 | `lobs` | Shells in a high arc, for one whose `hunts.as` is `leader`: `from` and `to` how far away, after `wind_up_ms`, in the air for `flies_ms`, `every_ms` at most. They hurt whoever is less than `wide` metres from where one lands, up to `damage`, and land up to `aside` metres from where they were meant to |
 
 - **Clips:** every rig has `stand`, `walk`, `run`, `startled`, `hurt` and `die`. One that hits has `wind_up` and
   `swing`, one that shoots `aim` and `shoot`, one that sprays all three of `wind_up`, `spray` and `swing`, one that charges also
-  `brace`, `charge` and `dazed`, and one that lobs also `brace` and `lob`.
+  `brace`, `charge` and `dazed`, one that lobs also `brace` and `lob`, one that quakes `brace` and `quake`, one that stamps `rear` and `stamp`, and one that `mends` the clip `mend` (`art/models/mending/mend.py`)
+  and the sound `mend`.
+
+**`mends`**, for one who falls back and treats itself once it is badly hurt. It runs to the nearest place where no player sees
+it, kneels down, and its guards go for whoever is after it:
+
+| Field | Meaning |
+| --- | --- |
+| `below` | It does so once its torso has less than this left, in percent of all it has |
+| `times` | How often in a raid. One that was spoilt counts too |
+| `takes_ms`, `gets` | How long it kneels, and how much its torso gets back at the end of it, in percent of all it has |
+| `spoils` | As much damage in that time spoils it, and it fights on. So does a grenade beside it |
+| `speed`, `within` | How fast it runs there, in metres a second, and how far away that is at most |
+
+**`throws`**, for one who has grenades in its `inventory`. It throws them only at somebody whom it has seen and who then stays
+behind something:
+
+| Field | Meaning |
+| --- | --- |
+| `grenade` | The full id. It has as many as there are in its inventory, and what it threw is not on its body |
+| `from`, `to` | How near and how far away somebody is, in metres |
+| `after_ms` | How long they have been out of its sight |
+| `wind_up_ms` | How long it is seen and heard before it throws |
+| `every_ms`, `percent` | How often it thinks about it, and how likely it is each time |
+
+**`launches`**, for one with a launcher in its hand (`equipped`), or under the gun there (`fitted`), and rounds for it in its `inventory`:
+
+| Field | Meaning |
+| --- | --- |
+| `round` | The full id of the rounds. It fires as many as its inventory says at most, and what is left is on its body |
+| `flat` | Whether it fires straight at whom it sees, as with the C11. If not, it fires in an arc, also at where it saw them last |
+| `from`, `to` | How near and how far away somebody is, in metres. `from` is not less than the round's `wakes_m` |
+| `wind_up_ms` | From 800. It raises the launcher for so long, and is heard. The shot goes where they were then |
+| `every_ms` | How long it waits after each shot |
+| `backs_off` | Whether it gets away from whoever is nearer than `from`. Without it, it does what `attack` says |
+
+It never fires while one of its own is where the shot would land, or in the way of one that is `flat`. With a `cover` it stays behind that as it does. With a launcher in its hand, its `attack` is a blow, with a `damage` of its own and no `hits`:
+
+```json
+"equipped": {"item": "core:mkgl", "loot": 100},
+"inventory": [{"item": "core:40mm_he", "loot": 60, "count": [3, 4]}],
+"launches": {"round": "core:40mm_he", "from": 16, "to": 60, "wind_up_ms": 1500, "every_ms": 5000, "backs_off": true}
+```
 - **Who shoots without a gun** in `equipped` has it in the model. The flash, or the flame, is at the rig's point
   `nozzle`, and the shot is `fire` in its own sounds. With a wind-up of more than a second it plays `spin_up`.
+- **Sparks come** out of what is left of its coils at the rig's point `leak`.
 - **Eyes glow red** if the rig has the points `eye_left` and `eye_right`, until whoever it is dies. Fog does not hide them.
 - **Models** come from `art/models/<name>/make.py`. `art/models/posing.py` poses them and puts feet and
-  hands on the floor, and `art/models/giant.py` is the body that both bosses share.
+  hands on the floor, and `art/models/giant.py` is the body that all bosses share.
 
 Whatever a level says can be searched, apart from bodies, is a container. What is in one is said by its kind, in
 `containers/<id>.json`:
@@ -231,13 +287,43 @@ A raid on a large map can have more, which `raids/moor.json` does:
 - `roamers` are there from the beginning, between the waves as well, and count for none of them. `together` is how many
   of them keep to each other. After `again_s` somebody else comes for one who is dead, far from the player; with 0 nobody does.
   Without `roamers` there are only the waves.
-- A group with `guards` holds the guarded place of a level (`Level::guarded`), all of them together, and nobody comes again for
-  them: `{"guards": {"who": "core:rick", "chance": 40}, "of": [...], "count": 4}`. `who` is there with them in so many of 100 raids.
+- A group with `"holds": true` holds the guarded place of a level (`Level::guarded`), all of them together, and nobody comes again
+  for them. Whom they guard there is said by `boss`, see below.
 - `quiet_s` is how long the first wave is waited for. For nothing but the hunt give the waves few enemies.
 - `ways_out` is how many open at once, from the first number to the second, another each time. There is one without it, and at
   most 5. They are at least `ways_apart_m` from each other if there is room for that, and up to 400. Where there are several,
   the nearest is so near that whoever sets out at once and walks gets there within `way_out_s`. Where there are several, they
   open only under the open sky.
+
+The boss of a map, with those who guard them, is said by `boss`:
+
+```json
+{
+  "boss": {
+    "who": "core:raw_tank",
+    "with": {"of": ["core:raw_tank_guard_mk4", "core:raw_tank_guard_c11"], "count": 4},
+    "comes": [5, 10]
+  }
+}
+```
+
+- `comes` are the numbers of the waves with which they come, 4 seconds after its beginning. The first time they always do, and
+  after that only if they were killed. Their body stays, and the next one has everything again. Players are told both times.
+- `0` in `comes` is from the beginning: then they are far from the players, know of none, and nobody is told. If they come again
+  with a later wave, that is far off too. So somebody who walks about, and `hunts`, is `"comes": [0, 10]`.
+- `place` is where they stay: `"guarded"` for the place that the level has for that (`Level::guarded`), or three numbers in
+  metres, as in `"place": [160, 12, 160]`. They appear within 12 metres of it, out of sight of all players and 15 metres from
+  them, or else come from elsewhere and go there. For that their own `hunts.as` has to be `leader`, or they have `moves.keeps`: so many
+  metres from there they go for somebody, and then back. Those with them stand before one like that, do not get out of the way when hit, shoot past him,
+  and all run at whoever has left him with less than a third. Without `place` they come for
+  the players.
+- No wave waits for a boss who has a `place`, or is there from the beginning. For the others it does, as for everybody in it.
+- `with` can be left out. It is up to 8, as evenly from `of` as it goes, and all of these `hunts` as `guard`: they appear around
+  the boss, stay as near as their `keeps`, are told where whoever the boss goes for is, and go round to the sides once the boss
+  is within 18 metres of them. Every other one with `tracks` runs at whoever loads or treats a wound. Once the boss is dead those with
+  `tracks` come for the players. Those who were killed come again with the boss, and the
+  others go on with the next one.
+- Everything that a boss and those with them wear, hold and carry has `"loot": 100`. A test looks at that for each map.
 
 Somebody better than the others, who comes more often the longer a raid takes, is said by `elite`:
 
@@ -284,8 +370,14 @@ Whoever roams needs `hunts` in its file, and anybody else may have it too:
 - `as` is `sniper`, who watches from the `lookouts` of a level, `hunter`, who walks around and follows footprints and sounds,
   or `elite`, who comes from the side like a hunter, but gets behind something when hit from afar and after `leaves_after` shots, and loads there.
   With `tracks` in its `senses` an elite learns every 20 seconds about where the player is. Nobody comes in the place of a dead one.
-  A `guard` stays around its place, or around the `leader` it came with, and shoots from cover. Neither goes further from there than `keeps` metres.
+  A `guard` stays around its place, or around the `leader` it came with, and shoots from cover, or `launches` and has no
+  gun. Neither goes further from there than `keeps` metres.
   A `leader` needs `attack.lobs` and no gun.
+  A `stalker` follows one player, the one who is alone if there are several: far off, out of sight, and fast where nobody sees it. It aims once they stand
+  still in the open, load, treat a wound or shoot, and only from where it is out of sight after a few steps and has a way on from there. After
+  `leaves_after` shots it is gone at the speed of `flees`, in metres a second, and does not shoot for half a minute. It keeps away from whoever comes near, and
+  fights if there is nothing to get behind. Others can hurt it, but always leave it a third. It gets better once nobody has hit it for 45 seconds;
+  what it wears does not. Its sounds also need `crack`, which is heard near whoever a round of it passes.
 - `notices_ms` is how long it takes to be sure that somebody is there who walks upright 100 metres away. Less from nearby and for who runs,
   more for who crouches, lies or keeps still.
 - `hears_shots` is how many times as far off as others it hears a shot, and after `leaves_after` shots it goes somewhere
@@ -359,6 +451,8 @@ the top, as a share of it, and `roads` are the maps that dotted lines go to:
   later one counts.
 - `mist`, also in `air`, lies low, as over water: `{"up_to": 23.9, "fades": 1.6, "hides": 0.6}` is up to that
   height, fades over so many metres there, and hides so much of what is far away. It has the colour of the fog.
+- `dry`, also in `air`, is true where it hardly ever rains: ground, rock, plaster and leaves are then drawn with the
+  `dry_` textures, in the colours of dust and dead grass.
 - `inside` is what `light` and `fog` are where no daylight gets to, at the brightest hour of the day; at night they are darker too:
   `{"light": [0.15, 0.18, 0.18], "fog": {"color": [9, 11, 12], "from": 2.5, "to": 24}}`. Daylight gets about 9 metres into a
   building or down a flight of stairs, less with each. Without `inside`, it is as bright in there as outdoors.
@@ -370,6 +464,7 @@ the top, as a share of it, and `roads` are the maps that dotted lines go to:
 - `lookouts` of a level are heights to watch from, and `goes_on` says that there is land on all sides of it. A large
   level is kept in cubes of 16 cells, where one of a single block takes no room. `rooms/moor` is an example.
 - Textures are drawn by `tools/textures/generate.py`, and those for outdoors by `outdoors.py` beside it.
+  `dry.py` draws some of those again for dry land.
 
 A shotgun has no `magazines` but a tube, and `spread.pellets`, how far each pellet can be off:
 
@@ -393,6 +488,9 @@ it is fired or pumped, and any other throws brass.
 One folder in `ammo` for each kind. A gun with magazines takes every kind of its `calibre`, a
 shotgun those that its `tube` names, and there is room for five kinds. A magazine names the
 `calibres` of the rounds that go into it. It takes any mix of them, 60 at most.
+
+Every round needs a line for the loose ones in `src/content/placeholders/`, and one for each kind of magazine that it goes into, which
+the guns name in their `fed_by`: without it nobody can load it. A test tells what is missing.
 
 A round is a tracer with `"tracer": {"lights": 5, "burns_out": 800, "color": [255, 92, 48]}`: from where to where one sees it
 fly, in metres, and in which colour. To give a calibre its tracers, add the round, one line for the loose ones and one for each
@@ -436,6 +534,34 @@ the `speed`, in metres a second, at which that leaves its barrel. A barrel part 
 `speed` in its `changes`. Every round leaves a gun as much faster or slower than its own `speed`
 as the usual one does, and its `penetration` goes up and down with it. Slower than sound, 340
 metres a second, it is much quieter.
+
+### What goes off
+
+A round, or an item, goes off with `bursts`:
+
+```json
+"bursts": {"damage": 120, "reach": 4.0, "splinters": {"count": 320, "damage": 28, "penetration": 12, "reach": 13}},
+"wakes_m": 14
+```
+
+- `damage` is that of the blast in the middle. It gets less up to `reach` metres away. Whoever is a third
+  behind something takes a third less, and whoever is all behind it takes none. In a small room it is stronger. Armour does not help against it.
+- `splinters` fly in all directions, up to `reach` metres. They are like small shots: something in the way stops them, and armour with a
+  good level too. Left out, there are none.
+- `wakes_m`, of a round only, is how far it flies until it goes off at all. Nearer, it only hits with its own `damage`.
+
+**A grenade** is an item with the tag `grenade`, and with `bursts` in `grenade`, beside `fuse_ms`, how long it takes when the lever is off, and `speed`, how
+fast it leaves the hand in metres a second. With `wakes_ms` it goes off where it hits something, once it has been in the air for so long, and `fuse_ms` is for the case that it never does.
+
+### Launchers
+
+A gun with `bursts` in its rounds. What else is different:
+
+- **A drum** is a `tube` whose `pump` takes 0 ms: nothing is worked by hand between the shots. `holds` is what is in there beside the round
+  before the barrel, so 5 for six rounds, and 0 for a single one.
+- **`launcher`** on a part names the weapon that hangs there, with everything it comes with but its stock. It goes in the place `handguard`,
+  and the gun has a second trigger then.
+- **`ranges_to_m`** on a sight that is no scope: it is set for the distance with the wheel, up to so many metres.
 
 ### Silencers that stay
 
@@ -490,13 +616,14 @@ it comes with:
 - **`changes`** is what handling a gun with it takes, as a part of what the gun says: `magazine_ms` for taking it out and for
   putting it in, `raise_ms` for raising the gun to the eye. Both are 1 without it, and from 0.5 to 2.5.
 - **`part_of`** tells what it fits: whatever takes the first magazine of that gun. All that a gun lists have to be of one such
-  family. Of two guns that share their magazines, but come with another one each, both list the same ones, each with its own
+  family, and no two of a family can hold as many: the rules and the recordings tell them apart by that alone. Of two guns that share their magazines, but come with another one each, both list the same ones, each with its own
   first, and all of them are `part_of` the same gun.
 - **Its model** is `ID.vox` with `ID.points.json` beside its magazine.json. The point `magazine` goes on the gun's point of that
   name. Without a model it is the piece `magazine` of the gun that it is `part_of`. The upper end of all has to be alike, as the round
   on top, the clips and the hand are those of the first. `art/models/magazines/make.py` makes them from that one: a line
   there says how many layers more or fewer, and how large the drum is. Those of the K guns and of the Shaft come from
-  their own scripts, `art/models/k_rifles/make.py` and `art/models/quiet/make.py`, as they are bent too much for it.
+  their own scripts, `art/models/k_rifles/make.py` and `art/models/quiet/make.py`, as they are bent too much for it, and those of
+  the Jukebox and the XRC from `art/models/eight_six/make.py`.
 - **Its tiles** are `tile/tile.vox`, from `art/models/magazines/tiles.py`: the whole magazine from the side as it is in the gun, or
   a drum from the front. A line in `ALL` names its family, on how many tiles it is, and how many rows are free at the foot. A line
   in `FAMILIES` gives a family its colour, how wide it is, how it leans or bends, and what is on it, as on the real one. Only the number
@@ -508,7 +635,8 @@ it comes with:
 To add one: a line in both scripts beside each other, its folder, its id in the `magazines` of its guns, a line in
 `src/content/placeholders/magazines.rs` with the id of the usual one, its weight without rounds and its tiles, and a trader. That line
 makes a thing for each round that the usual one is there with, called as that one but with the other name:
-`g9_drum_magazine_hollow_point`. Who has an enemy carry it can use those names too.
+`g9_drum_magazine_hollow_point`. The one that another gun of the family comes with has a line with `of_a_gun`, and its things name their
+round in full: `jukebox_magazine_8_6_blk_subsonic`. That gun names them in its `fed_by`, before the usual ones. Who has an enemy carry it can use those names too.
 
 How they compare: a short one has some two thirds of the rounds, takes one tile and is quicker (`magazine_ms` 0.85, `raise_ms` 0.95).
 A long one is a tile longer and slower (1.2 and 1.1). A drum takes four tiles or six, and is slow (from 1.7, and from 1.35).
@@ -527,8 +655,12 @@ A file in `traders` for each trader, with as many as a pack likes:
   "call_sign": "NIGHT NURSE",
   "deals_in": "medicine",
   "place": 0,
+  "charisma": 0,
   "says": ["Still bleeding? Good.", "It means you are alive."],
-  "sells": ["core:bandage", "core:medkit"],
+  "sells": {
+    "0": ["core:bandage"],
+    "5": ["core:medkit"]
+  },
   "buys": ["medicine"],
   "asks": 100,
   "pays": 50
@@ -537,7 +669,11 @@ A file in `traders` for each trader, with as many as a pack likes:
 
 `buys` are `tags`: of what has one of them, or `"*"` for everything. `asks` and `pays` are percent of
 what a thing is worth, from 100 up and below 100, so that nothing is gained by buying and selling
-back. `place` is where on the list. A call sign has at most 12 letters, `deals_in` 15, and each line
+back. `place` is where on the list. `charisma` is what somebody needs before they deal with them at all, from 0,
+which everybody has at the start, to 10. `sells` is what is for sale by the charisma that it takes, which cannot be
+less than the trader's own. What is closed stays on their list and says what it takes, and the gunbench does not show it.
+The usual magazine and rounds of a gun that somebody has already are never closed. Give the parts and the rounds that
+a gun comes with no higher number than the gun: a test looks at that. A call sign has at most 12 letters, `deals_in` 15, and each line
 of `says` 30. A trader that the game has no picture of gets a plain one.
 
 The types to choose from on a trader's list follow from the same `tags`: `gun`, `ammo`, `magazine`,
@@ -565,6 +701,8 @@ An attachment with a `dot` is a sight that one looks through:
 - `"thermal": true` makes it show how warm things are, instead of light.
 - `ranges_to_m`, such as `400`, lets a scope be set for distances from 50 m up to that one, in steps of 50 m.
   Without it, it stays at 50 m.
+- `finds_range_to_m`, such as `600`, makes a scope measure how far off something is and set itself for that, four times a second. Further off, or
+  at the sky, it shows `---` and stays as it was. It goes without `ranges_to_m`.
 - A scope goes on a mount, not on the gun: the gun has the places `sight` and `scope`, and the mount brings the
   point `scope`.
 
@@ -654,7 +792,7 @@ A file in `recipes` for each thing that can be made at the workbench:
 - **`after`** is the recipe that has to be made before. Without it there is none.
 - **`gives`** is one thing. `{"stash_rows": 20}` is how many rows of tiles the stash has then, in all: more
   than the 13 of the start and more than the recipe before, and at most 40. `"range"` opens the range in the
-  Workshop, and no recipe comes after that one. Another kind of thing to make, such as an item, would be another name here.
+  Workshop, `"gunbench"` the gunbench and `"radio"` the market in the Terminal, and no recipe comes after those. Another kind of thing to make, such as an item, would be another name here.
 - **`place`** is where on the list. A `name` has at most 15 letters, and `says` 80.
 - **An id is kept in the save** once it is made, so it should not change.
 
@@ -684,12 +822,14 @@ A thing that is held up and read when it is inspected. The item and its model ar
 
 - **`says` can be changed freely**: nothing has to be made anew, and it is no part of what has to be equal to play together.
 - `picture` is drawn pixel for pixel, at most 292 by 184. `size` is how large it is.
+- `page_of` is only for a page: the map that it belongs to, such as `core:moor`. In the stash it says below a page how many
+  of those of its map one has. A page is found on that map only, and its id begins with the map's.
 - `hand` is a font beside the file: `print`, `pencil`, `ink`, `chalk`, `grease` or `pen`. `print`, `chalk` and `grease` have
   only capitals.
 - `at` is the upper left corner of a line, which is 11 pixels high. `cargo test papers` tells what does not fit, or is over
   something else.
-- The pictures come from `art/papers/make.py`, out of the ground plan of each level. Do not add anything that would help a
-  player.
+- The pictures come from `art/papers/make.py`, out of the ground plan of each level, and those of the pages from `pages.py`
+  beside it. Do not add anything that would help a player.
 
 ### Gloves
 
@@ -846,7 +986,8 @@ Angles are in degrees. `held` and `eye` are metres seen from the eye: right, up,
   `clank`, `flesh`, `die`, and `heave` and `grunt` for when it is badly hurt; without those two it has the
   ones in `sounds/injuries`, which are the player's. It can have a `step` of its own as well, and
   `gear`, which is heard with every step: what hangs on it. A welder has `light`, `roar`, `burn` and `weak` for
-  its fire and its bottle, one that charges `brace` and `crash`, and one with a gun in its model `spin_up` and
+  its fire and its bottle, one that charges `brace` and `crash`, one that quakes `brace`,
+  `quake`, `shaken` for whoever it hits, `rear` and `stamp`, `leak` for when its coils break and `leaking` from then on, and one with a gun in its model `spin_up` and
   `fire`. The core pack's are made by `art/sounds/source/make.py`.
 - **Changes show without a restart** in development, between raids.
 

@@ -3,7 +3,7 @@
   "name": "K74U booster",
   "description": "Without it so short a gun would hardly load itself. It eats some flame too.",
   "price": 110,
-  "tags": ["attachment"],
+  "tags": ["attachment", "russian"],
   "model": "k74u_booster.vox",
   "calibres": ["core:5_45x39"],
   "changes": {"flash": 0.7, "recoil": 0.94}

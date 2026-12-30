@@ -2,8 +2,9 @@
 //! enemies, and at the end whoever comes next.
 
 use super::past::Seen;
-use super::{Raid, shooting, striking};
+use super::{Raid, launching, shooting, striking, throwing};
 use crate::enemies::{Around, Foe, Friends, Night, Whom};
+use crate::explosives::{self, Danger};
 use crate::party::{MOST_PLAYERS, Party};
 use crate::player::InTheWay;
 use crate::protocol::{Command, Commands, Event, Events, Snapshot, Told};
@@ -56,7 +57,9 @@ impl Raid {
         // What has been fired flies on, whatever becomes of whoever fired it.
         let past = self.past.as_ref().map(|past| (past, *step - 1));
         shooting::fly(&self.level, past, flying, enemies, players, &mut events);
+        self.let_live_fly(&mut events);
         self.let_enemies_act(&mut events);
+        self.drop_grenades();
         self.go_on(&mut events);
         if let Some(past) = &mut self.past {
             past.keep(self.state.step, &self.state.enemies);
@@ -71,6 +74,7 @@ impl Raid {
             players,
             enemies,
             flying,
+            live,
             ..
         } = &mut *self.state;
         let others = players.beside(who);
@@ -98,9 +102,17 @@ impl Raid {
                 events,
             );
         }
+        if let Some(hand) = acts.throws {
+            let one = throwing::thrown(&self.level, self.seed, who, player, &command, hand);
+            explosives::put(live, one);
+        }
         if let Some((shot, pointed)) = acts.shot {
             let (fired, volley) = shooting::fire(self.seed, who, shot, eye, &pointed);
             events.tell(who, fired);
+            if let Some(one) = launching::launched(&self.level, who, &shot.round, &volley) {
+                explosives::put(live, one);
+                return;
+            }
             let place = shooting::launch(flying, who, volley);
             if let (Some(past), Some(place)) = (&mut self.past, place) {
                 past.fired(place, who);
@@ -113,8 +125,10 @@ impl Raid {
             step,
             players: party,
             enemies,
+            live,
             ..
         } = &mut *self.state;
+        let dangers: Vec<Danger> = live.iter().flatten().filter_map(Danger::of).collect();
         let mut players = seen(party);
         let night = Night::at(self.begins.later(*step), &self.level, &self.lamps);
         for i in 0..enemies.len() {
@@ -125,6 +139,7 @@ impl Raid {
             let mut ways = self.paths.iter_mut();
             let ways = ways.find(|(body, _)| *body == enemy.kind().body);
             let (mut blow, mut struck, mut burnt) = (None, Vec::new(), Vec::new());
+            let mut calls = Vec::new();
             if let Some((_, paths)) = ways {
                 let mut around = Around {
                     level: &self.level,
@@ -135,13 +150,25 @@ impl Raid {
                         party,
                         struck,
                         burnt,
+                        calls,
+                        thrown: Vec::new(),
                     },
                     players: &players,
+                    dangers: &dangers,
                     seed: self.seed,
                     step: *step,
                 };
                 blow = enemy.step(&mut around, events);
                 (struck, burnt) = (around.friends.struck, around.friends.burnt);
+                calls = around.friends.calls;
+                for one in around.friends.thrown {
+                    explosives::put(live, one);
+                }
+            }
+            for call in &calls {
+                for other in enemies.iter_mut().flatten() {
+                    other.answer(call, events);
+                }
             }
             let is_harmless = struck.is_empty() && burnt.is_empty() && blow.is_none();
             for one in struck {

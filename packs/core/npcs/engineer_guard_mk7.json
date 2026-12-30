@@ -1,0 +1,40 @@
+{
+  "extends": "core:engineer_guard",
+  "_": "One of those who come with the Engineer. The longest reach, with hybrid rounds.",
+  "id": "engineer_guard_mk7",
+  "equipped": {
+    "item": "core:mk7",
+    "fitted": {
+      "sight": "core:spurr_mount",
+      "scope": "core:maelstrom_rasor",
+      "canted": "core:side_eye",
+      "barrel": "core:mk7_long_barrel",
+      "handguard": "core:mk7_long_handguard",
+      "muzzle": "core:mk7_hider",
+      "silencer": "core:slacks_can",
+      "stock": "core:midwife_stock",
+      "grip": "core:kung_foo_grip",
+      "trigger": "core:dtt_mk7",
+      "charging_handle": "core:mk7_backward_handle",
+      "under": "core:slanted_foregrip",
+      "right": "core:lazer_box"
+    },
+    "loot": 100
+  },
+  "inventory": [
+    {"item": "core:mk7_magazine_hybrid", "pattern": ["core:6_8_spicy_hybrid"], "loot": 100},
+    {"item": "core:mk7_magazine_hybrid", "pattern": ["core:6_8_spicy_hybrid"], "loot": 100},
+    {"item": "core:6_8_spicy_hybrid", "loot": 100, "count": [15, 15]},
+    {"item": "core:medkit", "loot": 100},
+    {"item": "core:bandage", "loot": 100}
+  ],
+  "attack": {
+    "reach": 60,
+    "wind_up_ms": 1500,
+    "recover_ms": 1200,
+    "damage": 26,
+    "hits": 72,
+    "shots": 3,
+    "between_ms": 130
+  }
+}

@@ -1,5 +1,5 @@
 use anyhow::{Context, Result, ensure};
-use backup_sim::raid::MOST_PORTALS;
+use backup_sim::raid::{MOST_GUARDS, MOST_PORTALS};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -28,6 +28,8 @@ pub struct Raid {
     /// Somebody better than the others, who comes more often the longer a raid takes.
     pub elite: Option<Elite>,
     pub flood: Flood,
+    /// The boss of the map.
+    pub boss: Option<Boss>,
     /// Before the first wave nobody comes for so long, in seconds.
     #[serde(default)]
     pub quiet_s: u32,
@@ -55,17 +57,8 @@ pub struct Party {
     pub together: usize,
     /// Then they hold the guarded place of the map together, however many they are, and nobody comes
     /// for them when they are dead.
-    pub guards: Option<Guarded>,
-}
-
-/// Somebody whom others guard.
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Guarded {
-    /// The full id of the npc.
-    pub who: String,
-    /// In so many of a hundred raids. In the others their guards are there alone.
-    pub chance: u32,
+    #[serde(default)]
+    pub holds: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -89,6 +82,45 @@ pub struct Group {
     /// The full ids of npcs.
     pub of: Vec<String>,
     pub count: usize,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Boss {
+    /// The full id of the npc.
+    pub who: String,
+    /// Those who come with them, stay near them, and go round to the sides of whomever they go for.
+    pub with: Option<With>,
+    /// The numbers of the waves with which they come. After the first time that is only so if they were killed,
+    /// and those of `with` who were killed come again too. 0 is from the beginning: then they are far off, and
+    /// know of nobody.
+    pub comes: Vec<u8>,
+    /// They stay around it. Without it they come for the players.
+    pub place: Option<BossPlace>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct With {
+    /// The full ids of npcs who hunt as guards.
+    pub of: Vec<String>,
+    pub count: usize,
+}
+
+/// A place of the map.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(untagged)]
+pub enum BossPlace {
+    Named(Named),
+    /// In metres.
+    At([f32; 3]),
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Named {
+    /// The one that the map has for whoever is guarded.
+    Guarded,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -122,11 +154,6 @@ impl Raid {
                 parties().all(|party| party.count > 0 && party.together > 0),
                 "roamers: count or together is 0"
             );
-            ensure!(
-                (parties().flat_map(|party| &party.guards))
-                    .all(|one| (1..=100).contains(&one.chance)),
-                "roamers.guards: chance has to be from 1 to 100 percent"
-            );
             let again = raid.roamers.iter().map(|roamers| roamers.again_s);
             ensure!(
                 again.chain([raid.quiet_s]).all(|seconds| seconds <= 1000),
@@ -145,6 +172,21 @@ impl Raid {
             );
             if let Some(elite) = &raid.elite {
                 elite.check(&raid.waves).context("elite")?;
+            }
+            if let Some(boss) = &raid.boss {
+                let has_wave = |wave: &u8| usize::from(*wave) <= raid.waves.len();
+                ensure!(
+                    !boss.comes.is_empty()
+                        && boss.comes.is_sorted_by(|one, next| one < next)
+                        && boss.comes.iter().all(has_wave),
+                    "boss: comes has to be the numbers of waves, or 0, in their order"
+                );
+                let fits =
+                    |with: &With| !with.of.is_empty() && (1..=MOST_GUARDS).contains(&with.count);
+                ensure!(
+                    boss.with.iter().all(fits),
+                    "boss: with has to be from 1 to {MOST_GUARDS} of somebody"
+                );
             }
             let times = waves.flat_map(|wave| [Some(wave.every_s), wave.lasts_s]);
             let times = times.flatten();

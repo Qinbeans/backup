@@ -16,16 +16,25 @@ impl Player {
                 let magazines = magazines.iter().copied();
                 self.hands.restock(magazines, *shells, *inside, *chambers);
             }
-            Change::Carry { place, carried } => {
+            Change::Carry {
+                place,
+                carried,
+                under,
+            } => {
                 let carried = carried.map(|(weapon, loaded)| (self.stats.handle(weapon), loaded));
-                self.hands.carry(*place, carried);
+                let under = under.map(|under| self.stats.handle(under));
+                self.hands.carry(*place, carried, under);
             }
             Change::Wear { armour, plates } => {
                 (self.health.armour, self.health.plates) = (*armour, *plates);
             }
+            Change::Grenades(left) => self.grenades.restock(*left),
             Change::Burden(grams) => self.grams = *grams,
             Change::Treat(medicine) => {
-                if self.treating.is_some() || !self.health.is_helped(medicine) {
+                if self.treating.is_some()
+                    || self.grenades.is_busy()
+                    || !self.health.is_helped(medicine)
+                {
                     return false;
                 }
                 let (medicine, done) = (*medicine, 0);

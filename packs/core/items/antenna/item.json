@@ -1,0 +1,7 @@
+{
+  "id": "antenna",
+  "name": "Antenna",
+  "description": "Off somebody's roof. One bar is bent, and it still hears further than you.",
+  "price": 220,
+  "model": "antenna.vox"
+}

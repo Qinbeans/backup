@@ -67,6 +67,12 @@ pub const CHAMBER_SEEN: &str = "chamber_seen";
 pub const SIGHT_SET: &str = "sight_set";
 pub const SCOPE_RANGED: &str = "scope_ranged";
 pub const FIRE_MODE_CHANGED: &str = "fire_mode_changed";
+/// Something went off: `what`, and where.
+pub const BLAST: &str = "blast";
+/// What the player does with a grenade: `what`.
+pub const GRENADE_HANDLED: &str = "grenade_handled";
+/// The trigger is that of the launcher under the gun from now on, or no longer: `is_under`.
+pub const LAUNCHER_CHOSEN: &str = "launcher_chosen";
 /// What an enemy does: `did`.
 pub const ENEMY_ACTED: &str = "enemy_acted";
 pub const ENEMY_WOUNDED: &str = "enemy_wounded";
@@ -79,6 +85,8 @@ pub const PORTAL_OPENED: &str = "portal_opened";
 pub const PORTAL_CLOSED: &str = "portal_closed";
 /// The next enemies: `number`.
 pub const WAVE_CAME: &str = "wave_came";
+/// The boss: `who`, and whether it is `again`.
+pub const BOSS_CAME: &str = "boss_came";
 /// After all waves, enemies without end.
 pub const FLOOD_CAME: &str = "flood_came";
 /// The player began to use something to get better, and it helped.
@@ -108,6 +116,8 @@ pub const THING_BOUGHT: &str = "thing_bought";
 pub const THING_SOLD: &str = "thing_sold";
 /// Something was made at the workbench: the `recipe`, and the `rows` that the stash has now.
 pub const RECIPE_MADE: &str = "recipe_made";
+/// A gun was changed at the gunbench, and the `money` that is left.
+pub const GUN_BUILT: &str = "gun_built";
 pub const WEAPON_CARRIED: &str = "weapon_carried";
 /// Firing or reloading did nothing, and `why`.
 pub const GUN_REFUSED: &str = "gun_refused";

@@ -3,6 +3,6 @@
   "name": "K74 handguard",
   "description": "Pale wood, a little slimmer. It fits only guns of its length.",
   "price": 70,
-  "tags": ["attachment"],
+  "tags": ["attachment", "russian"],
   "part_of": {"gun": "core:k74", "piece": "handguard"}
 }

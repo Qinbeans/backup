@@ -2,7 +2,7 @@
 //! and how they follow a trail and lose it.
 
 use backup_sim::STEP_RATE;
-use backup_sim::enemies::{Attack, HitBox, HitBoxes, Kind, Mood, Role, Stalks};
+use backup_sim::enemies::{Attack, HitBox, HitBoxes, Kind, Mood, Role, Stalks, Wits};
 use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
 use backup_sim::level::{Block, Level};
@@ -57,6 +57,11 @@ fn kind(role: Role) -> Kind {
         tracks: false,
         startled: 40,
         flees: None,
+        calls: None,
+        air: 0,
+        keeps: 0,
+        wits: Wits::default(),
+        mends: None,
         stalks: Some(Stalks {
             role,
             notices: 120,
@@ -79,9 +84,13 @@ fn kind(role: Role) -> Kind {
             noise: 0,
             is_muffled: false,
             holds: 0,
+            reload: 0,
             pattern: [None; backup_sim::enemies::PATTERN],
             spray: None,
             charge: None,
+            quake: None,
+            stamp: None,
+            current: None,
         },
     }
 }
@@ -301,6 +310,7 @@ fn torch() -> Weapon {
         muffled: false,
         slows: 0,
         traces: [0; 2],
+        bursts: None,
     };
     Weapon {
         aim_steps: 10,
@@ -333,6 +343,7 @@ fn torch() -> Weapon {
         check: 60,
         settings: 1,
         ranges: 1,
+        finds: 0,
         seen: 150,
         grip: 0,
         barrel: 0,
@@ -341,6 +352,7 @@ fn torch() -> Weapon {
         again: None,
         canted: None,
         magnifier: None,
+        swing: None,
         grams: 900,
     }
 }
@@ -445,7 +457,7 @@ fn a_hunt_is_the_same_everywhere() {
     );
     assert_eq!(
         now.checksum(),
-        0xe505_34ee_1203_dd69,
+        0x658d_ae34_752e_3fd9,
         "{:#018x}",
         now.checksum()
     );

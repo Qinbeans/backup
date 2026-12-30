@@ -48,7 +48,7 @@ unless you put things on other keys:
 | Right mouse button | hold to aim |
 | R | tap to reload, hold to check how much is loaded |
 | B | turn the fire selector to its next position: safe, semi, pump, auto or a burst, whatever the gun has |
-| V | melee: strike whoever is right in front of you with the gun in your hands. It works with an empty one, too, and costs breath |
+| V | melee: strike whoever is right in front of you with the gun in your hands. It works with an empty one, too, and costs breath. The Breaker's hammer is swung with the fire key as well |
 | X | set the sight: the next zoom of a scope, or how bright its dot is or whether it has its ring |
 | Wheel | while aiming: up for a closer zoom or a brighter dot, down for the opposite |
 | G | while aiming: go to the canted sight, if there is one on the gun, or back to the main one |
@@ -62,6 +62,9 @@ unless you put things on other keys:
 | F | search a body, and stop searching |
 | F, on a thing | in the stash and what you carry: show its details at the side, and hide them again. They change with what you point at, and a click on them shows it large. On a gun: open its window, and close it again |
 | 1, 2 | take out the weapons you wear |
+| 3 | a grenade: hold the key, and let go to throw it. Held only shortly, it is tossed a few metres. With the pin out, the left mouse button lets the lever go, so that it lies there for less time, and the right one puts the pin back |
+| 4 | the next kind of grenade that you carry |
+| 5 | the launcher under your rifle, and back to the rifle |
 | Tab | open what you carry, and close it |
 | Shift and click | on a thing: moves it to the other side, also in the stash |
 | Wheel, W and S, Page Up and Page Down | in a stash that is larger than the screen: scroll. The bar beside it can be dragged, and so can a thing over its edge |
@@ -112,16 +115,25 @@ number on armour is how many points it has left: a hit that would do 60 damage t
 sell, and Tab goes to what they take. You begin with a G9, two magazines, a small vest and 500 CR. If you die or give up, what you had with you is gone. What you buy goes into the stash, and what
 you sell comes out of its tiles, never from what you wear or have in the backpack. A gun, or a thing with
 something on it, is chosen a second time before it is sold. The types beside the list show only one kind
-of thing, such as AMMO or SIGHTS: change it with A and D, or click it. A full mark is beside what goes on
+of thing, such as AMMO or SIGHTS: change it with A and D, or click it. What is dim and has a lock with a 7 takes 7 points in
+Charisma, and is closed until then. A full mark is beside what goes on
 something you wear, and **G** lists only what goes on your gun.
 
-**Character**, also on the computer, has your stats and what you look like. Choose FACE, HAIR, SHIRT or PANTS, and a
+**Character**, also on the computer, has your stats and what you look like. Every level gives a point for one of them. Choose FACE, HAIR, SHIRT or PANTS, and a
 click on one shows it on your figure. A second click, Enter or **WEAR** puts it on. Looks are free and never lost.
 
 The stash can be made larger: choose **Workshop** in the main menu, then **Workbench**. Each upgrade
 uses up materials that are found on bodies, such as scrap, nuts and bolts and welding rods, comes after
 the one before, and needs more points in Intelligence. The page shows what is still missing. What
 is in the stash, the backpack and the pockets counts. Choose an upgrade twice to make it.
+
+**The gunbench**, also in the **Workshop**, is closed until you have built it at the workbench. There you put a gun together: click a part or a +, and then
+what you want there. You see the numbers and the price at once, and nothing is bought or changed until you click **Build**. It uses the parts that lie loose
+in your stash first and buys the rest. **Save this gun** keeps it under a name, to build it again with one click.
+
+**The market** in the **Terminal**, where players sell to each other, opens once you have built a radio at the workbench. It takes 6 points
+in Intelligence, and a car battery and an antenna, which are found in vans and lorries and on machines. Until then you can only
+take back what you have on sale.
 
 **The range**, also in the **Workshop**, is closed until you have built it at the workbench. There you try out the guns
 you own, alone and also without a connection. It works on a copy: nothing there is used up, lost, learned or saved, and rounds are free. Boards stand from 10
@@ -134,7 +146,7 @@ The corner says what each hit did, and how many shots and how long it took until
 | Tab | open your guns and parts, and close them. A gun is put in your hands there, and right click changes its parts. Nothing is for sale |
 | Escape | menu: **Rounds** is which kind is in your gun, **Compare guns** is how each did, and **Leave** goes back to the Workshop |
 
-`cargo run -- --help` lists the options, such as `--screen stash`, `--screen workbench` or `--screen range` to start at a screen (`--screen title` leaves out the splash), `--map forest` to say where, `--start X,Z,YAW,PITCH`
+`cargo run -- --help` lists the options, such as `--screen stash`, `--screen workbench`, `--screen gunbench` or `--screen range` to start at a screen (`--screen title` leaves out the splash), `--map forest` to say where, `--start X,Z,YAW,PITCH`
 to stand somewhere at once, `--aim` to look at the sights, `--act 20:fire,40:left*60` to let it play by itself for a picture, where every
 frame is one step and the last number is how many steps a key is held, `--stash new` to start
 with what a new player has, without touching what is saved, `--windowed`, and `--wobble 0 --swim 0` if the picture makes you ill. Settings are kept in

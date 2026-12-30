@@ -4,10 +4,13 @@
 
 mod dna;
 mod eight_six;
+mod explosives;
 mod k_rifles;
+mod launchers;
 mod long_rifles;
 mod magazines;
 mod night;
+mod nine_by_39;
 mod papers;
 mod places;
 mod quiet;
@@ -15,6 +18,7 @@ mod rifles;
 mod rounds;
 mod scopes;
 mod shotguns;
+mod swung;
 mod tracers;
 mod versions;
 
@@ -29,6 +33,11 @@ use super::kit::Gun;
 use super::models::Shape;
 use super::pack;
 use crate::logging::events;
+
+pub use explosives::{
+    count as count_grenades, grenade, grenade_rules, grenades, grenades_of, is_heavy,
+};
+pub use launchers::{bursting, bursts_of};
 
 /// The place for a magazine on every gun that takes any. It is not in the files of the guns, as
 /// it follows from what feeds them.
@@ -241,6 +250,26 @@ const THINGS: &[Thing] = &[
         grams: 1_700,
         color: [140, 72, 32],
         model: Some("items/cordless_drill"),
+        size: Size::new(2, 2),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:car_battery",
+        name: "Car battery",
+        short: "Batt",
+        grams: 5_000,
+        color: [104, 88, 40],
+        model: Some("items/car_battery"),
+        size: Size::new(2, 2),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:antenna",
+        name: "Antenna",
+        short: "Ant",
+        grams: 700,
+        color: [112, 104, 92],
+        model: Some("items/antenna"),
         size: Size::new(2, 2),
         ..PLAIN
     },
@@ -1076,6 +1105,42 @@ const THINGS: &[Thing] = &[
         ..PLAIN
     },
     Thing {
+        id: "placeholder:tin",
+        name: "Tin",
+        short: "Tin",
+        grams: 200,
+        color: [150, 52, 44],
+        model: Some("items/tin"),
+        size: Size::new(1, 2),
+        worn: Some(Worn::Container),
+        holds: Some(Size::new(1, 2)),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:lockbox",
+        name: "Lockbox",
+        short: "Lock",
+        grams: 1_400,
+        color: [70, 92, 120],
+        model: Some("items/lockbox"),
+        size: Size::new(2, 2),
+        worn: Some(Worn::Container),
+        holds: Some(Size::new(2, 2)),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:strongbox",
+        name: "Strongbox",
+        short: "Strg",
+        grams: 3_200,
+        color: [92, 98, 92],
+        model: Some("items/strongbox"),
+        size: Size::new(3, 2),
+        worn: Some(Worn::Container),
+        holds: Some(Size::new(3, 2)),
+        ..PLAIN
+    },
+    Thing {
         id: "placeholder:combat_helmet",
         name: "Combat helmet",
         short: "Helm",
@@ -1161,6 +1226,83 @@ const THINGS: &[Thing] = &[
         model: Some("items/heavy_suit"),
         size: Size::new(3, 3),
         worn: Some(Worn::Vest),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:breaker_plate",
+        name: "Breaker plate",
+        short: "BrPl",
+        grams: 9_500,
+        color: [108, 110, 108],
+        model: Some("items/breaker_plate"),
+        size: Size::new(3, 3),
+        worn: Some(Worn::Vest),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:gunner_coat",
+        name: "Gunner coat",
+        short: "Coat",
+        grams: 7_500,
+        color: [82, 88, 64],
+        model: Some("items/gunner_coat"),
+        size: Size::new(3, 3),
+        worn: Some(Worn::Vest),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:gunner_helmet",
+        name: "Gunner helmet",
+        short: "Pot",
+        grams: 3_900,
+        color: [92, 98, 84],
+        model: Some("items/gunner_helmet"),
+        size: Size::new(2, 2),
+        worn: Some(Worn::Helmet),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:steel_apron",
+        name: "Steel apron",
+        short: "Aprn",
+        grams: 12_000,
+        color: [88, 96, 100],
+        model: Some("items/steel_apron"),
+        size: Size::new(3, 3),
+        worn: Some(Worn::Vest),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:fur_hat",
+        name: "Fur hat",
+        short: "Fur",
+        grams: 450,
+        color: [62, 50, 40],
+        model: Some("items/fur_hat"),
+        size: Size::new(2, 2),
+        worn: Some(Worn::Helmet),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:leather_apron",
+        name: "Leather apron",
+        short: "Lthr",
+        grams: 5_200,
+        color: [112, 76, 48],
+        model: Some("items/leather_apron"),
+        size: Size::new(3, 3),
+        worn: Some(Worn::Vest),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:welding_mask",
+        name: "Welding mask",
+        short: "Mask",
+        grams: 1_600,
+        color: [92, 96, 98],
+        model: Some("items/welding_mask"),
+        size: Size::new(2, 2),
+        worn: Some(Worn::Helmet),
         ..PLAIN
     },
     Thing {
@@ -1420,7 +1562,11 @@ fn base() -> impl Iterator<Item = &'static Thing> {
         rifles::THINGS,
         dna::THINGS,
         eight_six::THINGS,
+        explosives::THINGS,
+        launchers::THINGS,
+        swung::THINGS,
         long_rifles::THINGS,
+        nine_by_39::THINGS,
         night::THINGS,
         k_rifles::THINGS,
         rounds::THINGS,
@@ -1436,9 +1582,9 @@ fn base() -> impl Iterator<Item = &'static Thing> {
 
 /// What feeds a gun: first what it names, and then the same rounds in larger and smaller magazines.
 fn feeds(gun: &Thing) -> Vec<&'static str> {
-    let named = gun.fed_by.iter().copied();
-    let others = named.clone().flat_map(magazines::sizes_of);
-    named.chain(others).collect()
+    let others = gun.fed_by.iter().copied().flat_map(magazines::sizes_of);
+    let others = others.filter(|other| !gun.fed_by.contains(other));
+    gun.fed_by.iter().copied().chain(others).collect()
 }
 
 /// What a gun without anything on it weighs, or something that goes on one, by its folder in the
@@ -1621,7 +1767,7 @@ pub fn catalogue() -> Result<Catalogue> {
         let shape = weapon.as_ref().and(thing.model).map(Shape::load);
         let shape = shape.transpose()?;
         let calibre = match &weapon {
-            Some(weapon) => Some(weapon.calibre.clone()),
+            Some(weapon) => weapon.swing.is_none().then(|| weapon.calibre.clone()),
             None => {
                 let muzzle = part(thing)?.and_then(|part| part.muzzle);
                 muzzle.map(|muzzle| muzzle.calibre()).transpose()?
@@ -1693,11 +1839,12 @@ pub fn usual_shell(gun: &str) -> Option<&'static str> {
 }
 
 /// What everybody starts with, and gets again when there is nothing left: a pistol, loaded, a
-/// second magazine, and a vest to carry it in.
-const FREE_KIT: [&str; 3] = [
+/// second magazine, a vest to carry it in, and a tin for what is not to be lost.
+const FREE_KIT: [&str; 4] = [
     "placeholder:small_vest",
     "placeholder:g9",
     "placeholder:g9_magazine",
+    "placeholder:tin",
 ];
 
 /// Whether everybody gets one of these for nothing.
@@ -1716,8 +1863,11 @@ pub fn first_stash(catalogue: &Catalogue) -> Result<Stash> {
 pub fn hand_out(stash: &mut Stash, catalogue: &Catalogue) -> Result<()> {
     for kind in FREE_KIT {
         // One is enough, and one that is worn may be better.
-        let is_vest = thing(kind).is_some_and(|thing| thing.worn == Some(Worn::Vest));
-        if is_vest && stash.worn(Slot::Vest).is_some() {
+        let is_worn = [Slot::Vest, Slot::Container].into_iter().any(|slot| {
+            let goes = thing(kind).is_some_and(|thing| thing.worn == Some(slot.takes()));
+            goes && stash.worn(slot).is_some()
+        });
+        if is_worn {
             continue;
         }
         let with = comes_with(kind)?;
@@ -1759,7 +1909,13 @@ pub fn comes_with(kind: &str) -> Result<BTreeMap<String, &'static str>> {
 
 /// Whether it is a gun.
 pub fn is_gun(kind: &str) -> bool {
-    thing(kind).is_some_and(|thing| thing.worn == Some(Worn::Weapon))
+    thing(kind).is_some_and(|thing| thing.worn == Some(Worn::Weapon)) && !swung::is(kind)
+}
+
+/// What it does if it is carried like a gun but only swung.
+pub fn swing(kind: &str) -> Option<pack::Swing> {
+    let folder = thing(kind).filter(|_| swung::is(kind))?.model?;
+    pack::Weapon::load(folder).ok()?.swing
 }
 
 /// Whether it is what a gun comes with, as a piece of its own model.
@@ -1832,10 +1988,10 @@ pub fn everything(catalogue: &Catalogue) -> Result<Stash> {
     Ok(stash)
 }
 
-/// The kinds that can be worn as a weapon.
+/// The kinds of guns. What is only swung is worn like them and is none: see [`swing`].
 pub fn weapons() -> impl Iterator<Item = &'static str> {
-    let weapons = things().filter(|t| t.worn == Some(Worn::Weapon));
-    weapons.map(|thing| thing.id)
+    let guns = things().filter(|thing| is_gun(thing.id));
+    guns.map(|thing| thing.id)
 }
 
 /// What it does for somebody who is hurt, if that is what it is for.
@@ -1920,6 +2076,7 @@ pub fn looks(kind: &str) -> Looks {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::paths;
     use crate::content::models::Shape;
     use crate::content::pack::{Ammo, Item, Magazine};
 
@@ -2008,9 +2165,11 @@ mod tests {
                 Some(Loads::Magazine(id, round)) => {
                     let round = Ammo::load(round).unwrap().name;
                     let magazine = Magazine::load(id).unwrap();
-                    // One that takes several calibres says it if it is not the first.
+                    // One that takes several calibres says it if it is not the first, and that of another gun always.
                     let calibre = pack::calibre_name(&magazine.calibres[0]);
-                    let kind = round.strip_prefix(calibre).unwrap_or(&round);
+                    let usual = round.strip_prefix(calibre);
+                    let kind = usual.filter(|_| !magazines::is_of_a_gun(id));
+                    let kind = kind.unwrap_or(&round);
                     format!("{}, {}", magazine.name, kind.trim())
                 }
                 Some(Loads::Rounds(id)) => Ammo::load(id).unwrap().name,
@@ -2020,10 +2179,34 @@ mod tests {
         }
     }
 
+    /// Or it could be bought and found, but never fired.
+    #[test]
+    fn every_round_goes_into_every_magazine_of_its_calibre() {
+        let folder = |name: &str| paths::core_pack().unwrap().join(name).read_dir().unwrap();
+        let ids = |name: &str| -> Vec<String> {
+            let names = folder(name).map(|entry| entry.unwrap().file_name());
+            names
+                .map(|name| format!("core:{}", name.into_string().unwrap()))
+                .collect()
+        };
+        let there: Vec<_> = things().filter_map(|thing| thing.loads).collect();
+        for magazine in ids("magazines") {
+            let takes = Magazine::load(&magazine).unwrap().calibres;
+            for round in ids("ammo") {
+                let is_there = there.iter().any(|loads| {
+                    matches!(loads, Loads::Magazine(of, with) if *of == magazine && *with == round)
+                });
+                let goes = takes.contains(&Ammo::load(&round).unwrap().calibre);
+                assert_eq!(is_there, goes, "{round} in {magazine}");
+            }
+        }
+    }
+
     #[test]
     fn everything_weighs_something() {
         for thing in things() {
-            assert!((10..20_000).contains(&thing.grams), "{}", thing.id);
+            // A sheet of paper is the lightest.
+            assert!((5..20_000).contains(&thing.grams), "{}", thing.id);
         }
     }
 
@@ -2102,6 +2285,9 @@ mod tests {
                 "placeholder:bernard" => 13,
                 "placeholder:add" => 16,
                 "placeholder:g9" => 5,
+                "placeholder:mkgl" => 7,
+                "placeholder:c11" => 2,
+                "placeholder:mn40gl" => 1,
                 _ => 0,
             };
             assert_eq!(mounts.len(), places, "{kind}");

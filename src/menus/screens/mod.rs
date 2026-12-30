@@ -6,6 +6,7 @@ mod died;
 mod earned;
 mod escaped;
 mod give_up;
+mod gunbench;
 pub mod keys;
 mod loading;
 pub mod lounge;
@@ -66,6 +67,8 @@ pub enum Screen {
     Workshop,
     /// What can be made.
     Workbench,
+    /// Where guns are built.
+    Gunbench,
     Stash,
     /// The booth's computer.
     Terminal(Tab),
@@ -248,6 +251,7 @@ impl Screen {
             Self::Loading(map, chance) => loading::page(map, chance),
             Self::Workshop => workshop::page(),
             Self::Workbench => workbench::page(),
+            Self::Gunbench => gunbench::page(),
             Self::Stash => stash::page(),
             Self::Terminal(tab) => terminal::page(tab),
             Self::Buy(_) | Self::Sell(_) | Self::Market(_) => terminal::deals(),
@@ -284,6 +288,7 @@ impl Screen {
             Self::Loading(..) => "loading",
             Self::Workshop => "workshop",
             Self::Workbench => "workbench",
+            Self::Gunbench => "gunbench",
             Self::Stash => "stash",
             Self::Terminal(Tab::Traders) => "terminal_traders",
             Self::Terminal(Tab::Market) => "terminal_market",
@@ -304,6 +309,7 @@ impl Screen {
             Self::Keys => "keys",
             Self::Binds(Group::Moving) => "keys_moving",
             Self::Binds(Group::Guns) => "keys_guns",
+            Self::Binds(Group::Explosives) => "keys_explosives",
             Self::Binds(Group::Other) => "keys_other",
             Self::RangeLoading => "range_loading",
             Self::RangePaused => "range_paused",

@@ -3,7 +3,7 @@
   "id": "5_45x39",
   "name": "5.45x39 ball",
   "description": "Thin, long and fast. Hardly kicks at all, and a good plate stops it.",
-  "tags": ["ammo"],
+  "tags": ["ammo", "russian"],
   "price": 100,
   "calibre": "core:5_45x39",
   "pellets": 1,

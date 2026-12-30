@@ -2,7 +2,7 @@
 //! nobody sees far within clouds.
 
 use backup_sim::STEP_RATE;
-use backup_sim::enemies::{Attack, HitBox, HitBoxes, Kind, Mood};
+use backup_sim::enemies::{Attack, HitBox, HitBoxes, Kind, Mood, Wits};
 use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
 use backup_sim::level::{Block, Clouds, Level};
@@ -49,6 +49,11 @@ fn enemy(hits: Option<u8>) -> Kind {
         startled: 30,
         flees: None,
         stalks: None,
+        calls: None,
+        air: 0,
+        keeps: 0,
+        wits: Wits::default(),
+        mends: None,
         attack: Attack {
             reach: if hits.is_some() { 20.0 } else { 1.4 },
             wind_up: 20,
@@ -62,9 +67,13 @@ fn enemy(hits: Option<u8>) -> Kind {
             is_muffled: false,
             limbs: Attack::LIMBS,
             holds: 0,
+            reload: 0,
             pattern: [None; backup_sim::enemies::PATTERN],
             spray: None,
             charge: None,
+            quake: None,
+            stamp: None,
+            current: None,
         },
     }
 }

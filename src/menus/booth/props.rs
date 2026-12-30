@@ -1,6 +1,6 @@
 //! What stands in the booth.
 
-use anyhow::{Result, bail};
+use anyhow::{Context, Result};
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Mesh3D};
 
@@ -22,6 +22,7 @@ const ORANGE: Shade = [214, 130, 40];
 const WOOD: Shade = [124, 90, 56];
 const PAPER: Shade = [220, 214, 188];
 const GLOW: Shade = [255, 255, 255];
+const LIT: Shade = [255, 196, 84];
 
 const DESK: &[Part] = &[
     ([-60, 28, 0], [60, 31, 26], STEEL),
@@ -106,20 +107,61 @@ const WORKBENCH: &[Part] = &[
     ([-4, 52, 1], [-2, 70, 2], PALE),
     ([10, 54, 1], [26, 68, 2], PAPER),
 ];
+/// On the desk beside the monitor, once it is made: with its battery, and the antenna on top.
+const RADIO: &[Part] = &[
+    ([22, 31, 0], [46, 45, 6], STEEL),
+    ([23, 32, 6], [45, 44, 7], DARK),
+    // The dial, the knobs, and the grille of its speaker.
+    ([34, 38, 7], [44, 43, 8], LIT),
+    ([38, 38, 8], [39, 43, 9], RED),
+    ([35, 33, 7], [38, 36, 9], PALE),
+    ([40, 33, 7], [43, 36, 9], PALE),
+    ([24, 33, 7], [32, 34, 8], PALE),
+    ([24, 35, 7], [32, 36, 8], PALE),
+    ([24, 37, 7], [32, 38, 8], PALE),
+    ([24, 39, 7], [32, 40, 8], PALE),
+    ([24, 41, 7], [32, 42, 8], PALE),
+    // The antenna is on a pole, with its bars upright.
+    ([33, 45, 2], [35, 56, 4], STEEL),
+    ([18, 56, 3], [50, 58, 5], PAPER),
+    ([18, 47, 3], [20, 67, 5], PAPER),
+    ([24, 48, 3], [26, 66, 5], ORANGE),
+    ([29, 48, 3], [31, 66, 5], ORANGE),
+    ([26, 48, 3], [29, 50, 5], ORANGE),
+    ([26, 64, 3], [29, 66, 5], ORANGE),
+    ([37, 50, 3], [39, 64, 5], PAPER),
+    ([43, 51, 3], [45, 63, 5], PAPER),
+    ([48, 52, 3], [50, 62, 5], PAPER),
+    // The battery, and its two wires.
+    ([49, 31, 0], [59, 38, 6], DARK),
+    ([50, 38, 2], [52, 40, 4], RED),
+    ([56, 38, 2], [58, 40, 4], PALE),
+    ([46, 34, 2], [49, 35, 3], RED),
+    ([46, 32, 2], [49, 33, 3], PAPER),
+];
 
 /// Name, model, where its middle stands, and how far it is turned.
-const PROPS: [(&str, &[Part], Vec3, f32); 7] = [
+const PROPS: [(&str, &[Part], Vec3, f32); 8] = [
     ("desk", DESK, Vec3::new(5.0, 3.0, 8.0), 0.0),
     ("fuse box", FUSE_BOX, Vec3::new(2.5, 3.95, 10.3), 90.0),
     ("lockers", LOCKERS, Vec3::new(5.6, 3.0, 12.0), 180.0),
     ("workbench", WORKBENCH, Vec3::new(7.5, 3.0, 10.3), -90.0),
+    ("radio", RADIO, Vec3::new(5.0, 3.0, 8.0), 0.0),
     ("monitor", MONITOR, Vec3::new(4.9, 3.78, 8.36), 0.0),
     ("glass", GLASS, Vec3::new(4.9, 3.78, 8.36), 0.0),
     ("glass words", GLASS_WORDS, Vec3::new(4.9, 3.78, 8.363), 0.0),
 ];
 
-/// Put everything in its place, and return the glass of the monitor and what is on it.
-pub fn add(camera: &Camera3D, lights: &Lights, stage: &Stage) -> Result<[Mesh3D; 2]> {
+/// What changes of all that stands there.
+pub struct Changing {
+    /// The glass of the monitor, and what is on it.
+    pub glass: Mesh3D,
+    pub words: Mesh3D,
+    pub radio: Mesh3D,
+}
+
+/// Put everything in its place.
+pub fn add(camera: &Camera3D, lights: &Lights, stage: &Stage) -> Result<Changing> {
     let manager = &stage.manager;
     textures::load(manager, TEXTURE)?;
     let mut nodes = Vec::new();
@@ -135,11 +177,16 @@ pub fn add(camera: &Camera3D, lights: &Lights, stage: &Stage) -> Result<[Mesh3D;
         camera.add(&node);
         nodes.push(node);
     }
-    // They are the last two.
-    match (nodes.pop(), nodes.pop()) {
-        (Some(words), Some(glass)) => Ok([glass, words]),
-        _ => bail!("the booth is empty"),
-    }
+    let take = |name: &str| {
+        let at = PROPS.iter().position(|(other, ..)| *other == name);
+        let node = at.and_then(|at| nodes.get(at).cloned());
+        node.with_context(|| format!("there is no {name} in the booth"))
+    };
+    Ok(Changing {
+        glass: take("glass")?,
+        words: take("glass words")?,
+        radio: take("radio")?,
+    })
 }
 
 #[cfg(test)]

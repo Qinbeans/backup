@@ -175,6 +175,21 @@ impl Volley {
         (from < to).then_some([from, to])
     }
 
+    /// From where it leaves, and where it goes.
+    pub(super) fn begins(&self) -> (Vec3, Vec3) {
+        (self.from, ahead(self.yaw, self.pitch))
+    }
+
+    /// Metres for which the sight was set.
+    pub(super) fn zero(&self) -> f32 {
+        self.zero.into()
+    }
+
+    /// Draws what becomes of it.
+    pub(super) fn chances(&self) -> Rng {
+        self.rng
+    }
+
     fn is_done(&self) -> bool {
         self.landed.count_ones() >= u32::from(self.pellets)
     }
@@ -359,7 +374,7 @@ pub(super) fn fly(
                     };
                     let side = Side::hit(direction, facing);
                     let was_dead = enemy.health.is_dead();
-                    let wound = part.hurt(&mut enemy.health, side, damage, penetration);
+                    let wound = enemy.is_hurt(&part, side, damage, Some(penetration), events);
                     wounds[who].push(wound);
                     if !was_dead {
                         hit_by[who] = by;

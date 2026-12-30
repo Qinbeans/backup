@@ -4,6 +4,7 @@
   "says": "In the locker",
   "full": 75,
   "things": [
+    {"item": "core:mk11", "loot": 2},
     {"item": "core:9mm", "loot": 50, "count": [20, 50]},
     {"item": "core:9mm_hollow_point", "loot": 28, "count": [10, 30]},
     {"item": "core:00_buck", "loot": 30, "count": [5, 15]},
@@ -24,6 +25,10 @@
     {"item": "core:5_45x39", "loot": 20, "count": [10, 30]},
     {"item": "core:bandage", "loot": 35},
     {"item": "core:medkit", "loot": 12},
-    {"item": "core:moor_range_card", "loot": 5, "on": "core:moor"}
+    {"item": "core:lockbox", "loot": 3},
+    {"item": "core:strongbox", "loot": 1},
+    {"item": "core:moor_range_card", "loot": 5, "on": "core:moor"},
+    {"item": "core:moor_station_page", "loot": 5, "on": "core:moor"},
+    {"item": "core:quarry_haul_plan", "loot": 4, "on": "core:quarry"}
   ]
 }

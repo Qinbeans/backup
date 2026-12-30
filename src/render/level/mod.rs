@@ -23,7 +23,7 @@ use beam::{Camera3D, Manager};
 
 use baked::Baked;
 pub use light::{Lights, SODIUM, to_color};
-pub use marks::Marks;
+pub use marks::{Marks, soil};
 use material::Material;
 use meshes::{Meshes, tiles};
 use outdoors::land::{self, Near};
@@ -51,6 +51,7 @@ pub struct Building {
     chunk: usize,
     mesh: usize,
     first_car: usize,
+    is_dry: bool,
     lamps: Vec<Vec3>,
     /// The squares of a large level as they are seen from afar, which come first, and those where
     /// one begins as they are.
@@ -83,6 +84,7 @@ impl Building {
             chunk: 0,
             mesh: 0,
             first_car,
+            is_dry: lights.is_dry,
             lamps: light::dying(level),
             squares,
             near,
@@ -156,7 +158,7 @@ impl Building {
             // The corners are already where they belong in the world. Moving the node
             // instead would round differently in each chunk, and open cracks between.
             let node = node(&name, arrays.upload()?, manager)?;
-            if let Some(texture) = material.texture() {
+            if let Some(texture) = material.texture(self.is_dry) {
                 textures::load(manager, texture)?;
                 node.set_texture(manager, texture)?;
             }

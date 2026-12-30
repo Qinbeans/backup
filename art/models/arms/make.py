@@ -173,6 +173,24 @@ heel = (-15, -7, 7)
 rack.palm(((-2, -6, 7), heel, 5.6), ((-2, 1, 7), heel, 6), ((-2, 8, 7), heel, 6), ((-3, 14, 7), heel, 5.4), (heel, (-27, -13, 6), 7.4))
 
 
+# The left hand with a finger through a ring, straight on from its arm.
+pull = Hand((-10, -56, 1))
+pull.add((0, -22, 8), (1, -6, 9), (1.5, 3, 4), (0.5, 2, -5), r=4.1)
+for x, y, z in ((-8, 0, 8), (-15.5, -1.5, 7), (-22.5, -4, 5)):
+    pull.add((x, y - 21, z), (x, y - 7, z), (x, y - 3, z - 9), (x, y - 11, z - 13), r=3.9)
+pull.add((4, -34, 1), (9, -22, -2), (6, -9, -5), r=4.6)
+heel = (-9, -42, 3)
+pull.palm(((0, -23, 6), heel, 5.8), ((-8, -22, 6), heel, 6.2), ((-15, -23, 5), heel, 6.2), ((-21.5, -25, 4), heel, 5.6), ((4, -33, 1), heel, 6), (heel, pull.wrist, 7.4))
+
+# The right hand around a haft as thick as a wrist, which goes up through it. The thumb is on the side of what is at its end.
+fist = Hand((4, -31, -16))
+for z, short in ((11.5, 0), (4, 0), (-3.5, 0.5), (-11, 1.5)):
+    fist.add((10.5, -7, z + 1), (12, 5, z), (5, 12.2, z - 0.5), (-6, 11.6, z - 1), (-12 + short, 3, z - 1.5), (-9.5 + short, -5, z - 1.5), r=3.9)
+fist.add((-4, -14, 11), (-11.5, -4, 18.5), (-9.5, 8, 20), (-1, 12.5, 19.5), r=4.3)
+heel = (3, -20, -9)
+fist.palm(((8, -13.5, 11), heel, 6.6), ((8, -14, 3), heel, 6.8), ((7, -14.5, -5), heel, 6.8), ((6, -15, -12), heel, 6.2), ((-3, -15, 9), heel, 6.6), (heel, fist.wrist, 7.4))
+
+
 def sleeve():
     """From the wrist, at 0, back to the elbow."""
     long = 118
@@ -298,6 +316,9 @@ HANDS = {
     "loose": (hanging(False), lambda at: (at[..., 0] > 2) & (at[..., 2] < -8)),
     "support": (hanging(True), lambda at: (at[..., 1] > 2) & (at[..., 2] < -8)),
 }
+# Made after everything else, whose patches stay as they were that way.
+LATER = {"pull": (pull, lambda at: (at[..., 2] < 1) & (at[..., 1] > -34))}
+LAST = {"fist": (fist, lambda at: at[..., 0] ** 2 + at[..., 1] ** 2 < 12 ** 2)}
 
 if __name__ == "__main__":
     pack = Path(sys.argv[1]) / "arms"
@@ -308,3 +329,7 @@ if __name__ == "__main__":
         save(pack.parent / "items" / look, look, *pair(LOOKS[look]))
     save(pack / "sleeve", "sleeve", *sleeve(), wrist=(0, 0, 0))
     save(pack / "upper_sleeve", "upper_sleeve", *upper_sleeve(), elbow=(0, 0, 0))
+    for later in (LATER, LAST):
+        for look, colours in LOOKS.items():
+            for name, (hand, inner) in later.items():
+                save(pack / look / name, name, *hand.cells(inner, colours), hold=(0, 0, 0), wrist=hand.wrist)

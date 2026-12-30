@@ -2,25 +2,31 @@
   "_": "A boss. as leader: whom others guard. lobs: how shells fly at somebody from as near and as far away as from and to, over whatever they hide behind. They come down where somebody was seen or heard last, up to aside from there. weak: the shells in the rack behind. See gunner_b.json for the rest.",
   "id": "rick",
   "name": "Rick",
-  "experience": 450,
+  "experience": 900,
   "faction": "solenya",
   "model": "rick/rick.rig.json",
   "sounds": "rick/sounds",
   "voxel": 0.038,
+  "gun_size": 1.9,
+  "equipped": {"item": "core:mn40gl", "fitted": {"sight": "core:mn40gl_sight"}, "loot": 100},
   "inventory": [
-    {"item": "core:level_iv_plate", "loot": 100},
-    {"item": "core:rucksack", "loot": 60},
+    {"item": "core:steel_apron", "part": "apron", "loot": 100},
+    {"item": "core:fur_hat", "part": "fur_hat", "loot": 100},
+    {"item": "core:rucksack", "loot": 100},
     {"item": "core:medkit", "loot": 100},
-    {"item": "core:medkit", "loot": 60},
-    {"item": "core:7_62x39_armour_piercing", "loot": 100, "count": [20, 40]},
-    {"item": "core:9x39_armour_piercing", "loot": 100, "count": [15, 30]},
-    {"item": "core:shaft", "loot": 20},
-    {"item": "core:shaft_30_round_magazine", "loot": 80},
-    {"item": "core:k9_can", "loot": 35},
-    {"item": "core:eyeotek_holo", "loot": 25},
-    {"item": "core:pickles", "loot": 35}
+    {"item": "core:medkit", "loot": 100},
+    {"item": "core:40mm_he", "loot": 100},
+    {"item": "core:40mm_he", "loot": 100},
+    {"item": "core:40mm_he", "loot": 100},
+    {"item": "core:40mm_dual", "loot": 100},
+    {"item": "core:40mm_dual", "loot": 100},
+    {"item": "core:40mm_dual", "loot": 100},
+    {"item": "core:9x39_armour_piercing", "loot": 100, "count": [30, 30]},
+    {"item": "core:7_62x39_armour_piercing", "loot": 100, "count": [30, 30]},
+    {"item": "core:k9_can", "loot": 100},
+    {"item": "core:pickles", "loot": 100}
   ],
-  "health": {"head": 240, "torso": 900, "left_arm": 230, "right_arm": 230, "left_leg": 265, "right_leg": 265},
+  "health": {"head": 480, "torso": 1800, "left_arm": 460, "right_arm": 460, "left_leg": 530, "right_leg": 530},
   "limbs": {
     "head": ["head", "fur_hat"],
     "torso": ["torso", "apron", "rack"],
@@ -29,13 +35,14 @@
     "left_leg": ["leg_left", "shin_left"],
     "right_leg": ["leg_right", "shin_right"]
   },
-  "shown": ["coat", "scarf", "beard", "tube"],
+  "shown": ["coat", "scarf", "beard", "tube", "grasp"],
   "guards": {
     "apron": {"level": "III+", "stops": 80}
   },
   "weak": {"rack": 2},
   "flinches": 80,
   "staggers": 250,
+  "mends": {"below": 40, "times": 1, "takes_ms": 5000, "gets": 25, "spoils": 300, "speed": 3.4, "within": 24},
   "moves": {"half_width": 0.45, "height": 3.4, "roams": 0.9, "hunts": 1.7, "turns_per_second": 80, "strides": [0.95, 1.102]},
   "senses": {"eyes": 3.0, "sees": 90, "hears": 20, "startled_ms": 900},
   "attack": {
@@ -45,7 +52,8 @@
     "damage": 46,
     "limbs": {"torso": 3, "arms": 2, "head": 1},
     "penetration": 22,
-    "lobs": {"from": 9, "to": 75, "wind_up_ms": 1600, "flies_ms": 2600, "every_ms": 5500, "wide": 5, "damage": 46, "aside": 2.2}
+    "charges": {"from": 0.5, "to": 8, "speed": 6.8, "stride": 1.596, "wind_up_ms": 850, "lasts_ms": 1500, "turns_per_second": 45, "damage": 38, "dazed_ms": 2600, "every_ms": 5000},
+    "lobs": {"from": 9, "to": 75, "wind_up_ms": 1600, "flies_ms": 2600, "every_ms": 2600, "wide": 5, "damage": 60, "aside": 1.5}
   },
   "hunts": {"as": "leader", "notices_ms": 2600, "hears_shots": 2.5, "keeps": 18}
 }

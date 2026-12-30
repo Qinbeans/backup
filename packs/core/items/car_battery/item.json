@@ -1,0 +1,7 @@
+{
+  "id": "car_battery",
+  "name": "Car battery",
+  "description": "Out of a car that goes nowhere. Heavier than it looks.",
+  "price": 90,
+  "model": "car_battery.vox"
+}

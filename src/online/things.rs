@@ -5,7 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use anyhow::{Context, Result, anyhow, ensure};
 use backup_sim::character::{Character, Record, Stat, Stats};
 use backup_sim::stash::{Catalogue, Grid, Id, Item, Layers, Place, Slot, Stash};
-use serde::{Deserialize, Serialize};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::content::placeholders::{self, Loads};
 use crate::content::recipes;
@@ -99,6 +100,11 @@ pub enum At {
         y: u8,
         turned: bool,
     },
+    Container {
+        x: u8,
+        y: u8,
+        turned: bool,
+    },
     /// By its number in `Slot::ALL`.
     Worn {
         slot: u8,
@@ -119,6 +125,7 @@ impl At {
                 Grid::Stash => Self::Stash { x, y, turned },
                 Grid::Backpack => Self::Backpack { x, y, turned },
                 Grid::Vest => Self::Vest { x, y, turned },
+                Grid::Container => Self::Container { x, y, turned },
                 Grid::Inside(_) => Self::Bag { x, y, turned },
             },
             Place::Worn(slot) => Self::Worn {
@@ -139,9 +146,15 @@ impl At {
             Self::Stash { x, y, turned } => tiles(Grid::Stash, x, y, turned),
             Self::Backpack { x, y, turned } => tiles(Grid::Backpack, x, y, turned),
             Self::Vest { x, y, turned } => tiles(Grid::Vest, x, y, turned),
+            Self::Container { x, y, turned } => tiles(Grid::Container, x, y, turned),
             Self::Bag { x, y, turned } => tiles(Grid::Inside(bag?), x, y, turned),
             Self::Worn { slot } => Slot::ALL.get(usize::from(slot)).copied().map(Place::Worn),
         }
+    }
+
+    /// Whether it is never lost, whatever happens to its owner in a raid.
+    pub fn is_kept(self) -> bool {
+        self.place().is_some_and(Place::is_kept)
     }
 
     /// Whether it goes into a raid with its owner.
@@ -155,7 +168,7 @@ pub fn things(locker: &Locker, there: impl Fn(Place) -> bool) -> Vec<Thing> {
     of_stash(&locker.stash, &locker.catalogue, there)
 }
 
-fn of_stash(stash: &Stash, catalogue: &Catalogue, there: impl Fn(Place) -> bool) -> Vec<Thing> {
+pub fn of_stash(stash: &Stash, catalogue: &Catalogue, there: impl Fn(Place) -> bool) -> Vec<Thing> {
     let is_apart = |place| {
         !matches!(
             place,
@@ -443,13 +456,32 @@ fn fit(
     placeholders::fit_all(stash, to, on, catalogue)
 }
 
+/// Whoever was written down before there was a stat has as much of it as everybody at the start. New
+/// ones come last.
+fn read_stats<'de, D: Deserializer<'de>>(from: D) -> Result<[u8; Stat::ALL.len()], D::Error> {
+    let read = Vec::<u8>::deserialize(from)?;
+    let mut stats = Stats::default().all();
+    if !(BEFORE_CHARISMA..=stats.len()).contains(&read.len()) {
+        return Err(D::Error::invalid_length(
+            read.len(),
+            &"a number for every stat",
+        ));
+    }
+    stats[..read.len()].copy_from_slice(&read);
+    Ok(stats)
+}
+
+/// So many stats there were at first.
+const BEFORE_CHARISMA: usize = 5;
+
 /// Who somebody is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Person {
     pub experience: u32,
     /// In the order of `Stat::ALL`.
-    pub stats: [u8; 5],
+    #[serde(deserialize_with = "read_stats")]
+    pub stats: [u8; Stat::ALL.len()],
     pub raids: u32,
     pub escapes: u32,
     pub deaths: u32,
@@ -696,12 +728,22 @@ mod tests {
         let person = Person::of(&character);
         assert_eq!(person.character(), Some(character));
         let mut strong = person;
-        strong.stats = [9; 5];
+        strong.stats = [9; 6];
         assert_eq!(strong.character(), None);
         let endless = Person {
             seconds: f64::NAN,
             ..person
         };
         assert_eq!(endless.character(), None);
+
+        // From before there was charisma: nobody loses a point.
+        let new = serde_json::to_string(&person).unwrap();
+        let old = new.replace("[3,3,4,3,3,0]", "[3,3,4,3,3]");
+        assert_ne!(old, new);
+        assert_eq!(serde_json::from_str::<Person>(&old).unwrap(), person);
+        for wrong in ["[3,3,4,3]", "[3,3,4,3,3,0,0]"] {
+            let wrong = new.replace("[3,3,4,3,3,0]", wrong);
+            assert!(serde_json::from_str::<Person>(&wrong).is_err());
+        }
     }
 }

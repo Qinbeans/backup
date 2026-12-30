@@ -65,6 +65,7 @@ fn place(screen: Screen) -> Place {
         Screen::Workshop
         | Screen::RangeLoading
         | Screen::Workbench
+        | Screen::Gunbench
         | Screen::Wip(_)
         | Screen::Apart(_) => (5.2, 4.6, 10.4, 68.0, -12.0),
     };
@@ -87,6 +88,8 @@ pub struct Booth {
     screen_glow: Mesh3D,
     /// What is on the monitor when it is seen from afar.
     screen_words: Mesh3D,
+    /// On the desk, once somebody has made it.
+    radio: Mesh3D,
     /// The picture of the region on the wall.
     map: Mesh3D,
     place: Rc<Cell<Place>>,
@@ -106,12 +109,14 @@ impl Booth {
             &stage.shader,
             &stage.manager,
         )?;
-        let [screen_glow, screen_words] = props::add(&camera, &lights, stage)?;
+        let props = props::add(&camera, &lights, stage)?;
+        props.radio.set_active(false);
         let map = map::add(&camera, stage)?;
         Ok(Self {
             camera,
-            screen_glow,
-            screen_words,
+            screen_glow: props.glass,
+            screen_words: props.words,
+            radio: props.radio,
             map,
             place: Rc::new(Cell::new(place(Screen::Title))),
         })
@@ -124,6 +129,11 @@ impl Booth {
     /// Be there at once.
     pub fn look_from(&self, screen: Screen) {
         self.place.set(place(screen));
+    }
+
+    /// Whether the radio is on the desk.
+    pub fn stand_radio(&self, is_made: bool) {
+        self.radio.set_active(is_made);
     }
 
     pub fn update(&self, screen: Screen, time: f32, delta: f32) {

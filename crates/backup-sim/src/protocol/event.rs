@@ -1,3 +1,4 @@
+use crate::explosives::Explosive;
 use crate::health::Wound;
 use crate::level::{Hit, Surface};
 use crate::player::{Fullness, Magazine, Mode, Stage};
@@ -139,6 +140,11 @@ pub enum Event {
     WaveComes {
         number: u8,
     },
+    /// A boss has come, or has come again.
+    BossComes {
+        who: u8,
+        again: bool,
+    },
     /// The way out has opened.
     PortalOpened,
     /// It is about to close.
@@ -149,6 +155,51 @@ pub enum Event {
     FloodComes,
     /// The player has taken it. The others can still do so until it closes.
     Escaped,
+    /// The pin of a grenade is out, and it went back in.
+    Pinned {
+        kind: u8,
+    },
+    Unpinned {
+        kind: u8,
+    },
+    /// Its lever is gone while it is still in the hand.
+    Cooks {
+        kind: u8,
+    },
+    /// It has left the hand, as far as they can throw it or gently.
+    Thrown {
+        kind: u8,
+        is_far: bool,
+    },
+    /// The launcher under the gun is what is fired now, or the gun itself again.
+    Beneath {
+        is_under: bool,
+    },
+    /// This kind is thrown next, and so many of it are left.
+    GrenadeChosen {
+        kind: u8,
+        left: u8,
+    },
+    /// Something that will go off has hit the ground or a wall here, so fast.
+    Bounced {
+        what: Explosive,
+        at: Vec3,
+        speed: f32,
+        surface: Surface,
+    },
+    /// It has rolled on once around, so fast.
+    Rolled {
+        what: Explosive,
+        at: Vec3,
+        speed: f32,
+        surface: Surface,
+    },
+    /// And here it went off. What that did to whom comes after it.
+    Exploded {
+        by: By,
+        what: Explosive,
+        at: Vec3,
+    },
     /// An enemy has fired a tracer, a round of this kind, and this is where it flies. Those of players
     /// are among what [`flies`](super::Snapshot::flying).
     Traced {
@@ -185,6 +236,28 @@ pub enum Did {
     Charged,
     Crashed,
     Died,
+    /// It is about to call others to a player whom it sees, and it has.
+    Signalled,
+    Called,
+    /// It slams something into the ground, and the shock begins.
+    Quaked,
+    /// It lifts a foot, and stamps.
+    Reared,
+    Stamped,
+    /// The coils on its back broke.
+    Leaked,
+    /// It pulls the pin of a grenade, the warning, and throws it.
+    Pinned,
+    Threw,
+    /// It raises a launcher at somebody, the warning, and fires it.
+    Levelled,
+    Launched,
+    /// It has seen one lie near it, and runs.
+    Scared,
+    /// It has got out of sight, and treats a wound.
+    Knelt,
+    /// It ran into somebody, who is dazed by it.
+    Rammed,
 }
 
 /// How somebody is hurt.
@@ -193,10 +266,14 @@ pub enum Harm {
     Blow,
     Shot,
     Fire,
-    /// By a shell that burst near them.
+    /// By something that burst near them.
     Blast,
+    /// By a splinter of that.
+    Splinter,
     /// By its own steps, on two broken legs.
     Walking,
+    /// By a shock that ran along the ground.
+    Quake,
 }
 
 /// Why a weapon does not fire or is not reloaded.
@@ -222,6 +299,10 @@ pub enum Why {
     /// There is no other magazine that is not empty.
     NoSpare,
     NoShells,
+    /// There is no grenade.
+    NoGrenades,
+    /// There is no launcher under it.
+    NoLauncher,
     /// There is nothing about its sight that can be changed.
     NothingToSet,
     /// Its stock does not fold, or there is none.
@@ -245,21 +326,23 @@ pub enum Pace {
     Runs,
 }
 
-wire!(enum Event { Footstep { surface, pace }, Jumped, Landed { surface, speed }, Bumped { speed }, Fired { weapon, kick, last, noise, muffled }, Struck { hit }, Ejected, Swung, Knocked { hit }, DryFired, Handled { stage }, Checked { magazine }, Counted { magazine }, ChamberSeen { round, spent }, ModeChanged { mode }, Refused { why }, Enemy { who, at, did }, Lobbed { who, from, to, flies }, Burst { who, at }, Wounded { who, at, wound, weak, how }, Crossfire { who, by, at, wound }, SightSet { setting }, Ranged { metres }, Hurt { by, from, how, wound }, Hobbled { wound }, Fell { wound }, Treated, WaveComes { number }, PortalOpened, PortalCloses, PortalClosed, FloodComes, Escaped, Traced { round, from, to } });
+wire!(enum Event { Footstep { surface, pace }, Jumped, Landed { surface, speed }, Bumped { speed }, Fired { weapon, kick, last, noise, muffled }, Struck { hit }, Ejected, Swung, Knocked { hit }, DryFired, Handled { stage }, Checked { magazine }, Counted { magazine }, ChamberSeen { round, spent }, ModeChanged { mode }, Refused { why }, Enemy { who, at, did }, Lobbed { who, from, to, flies }, Burst { who, at }, Wounded { who, at, wound, weak, how }, Crossfire { who, by, at, wound }, SightSet { setting }, Ranged { metres }, Hurt { by, from, how, wound }, Hobbled { wound }, Fell { wound }, Treated, WaveComes { number }, BossComes { who, again }, PortalOpened, PortalCloses, PortalClosed, FloodComes, Escaped, Pinned { kind }, Unpinned { kind }, Cooks { kind }, Thrown { kind, is_far }, GrenadeChosen { kind, left }, Beneath { is_under }, Bounced { what, at, speed, surface }, Rolled { what, at, speed, surface }, Exploded { by, what, at }, Traced { round, from, to } });
 wire!(
     enum By {
         Enemy(who),
         Player(who),
     }
 );
-wire!(enum Did { Noticed, Stepped { surface }, WoundUp, Swung, Fired, Sprayed, Braced, Charged, Crashed, Died });
+wire!(enum Did { Noticed, Stepped { surface }, WoundUp, Swung, Fired, Sprayed, Braced, Charged, Crashed, Died, Signalled, Called, Quaked, Reared, Stamped, Leaked, Pinned, Threw, Levelled, Launched, Scared, Knelt, Rammed });
 wire!(
     enum Harm {
         Blow,
         Shot,
         Fire,
         Blast,
+        Splinter,
         Walking,
+        Quake,
     }
 );
 wire!(
@@ -275,6 +358,8 @@ wire!(
         Full,
         NoSpare,
         NoShells,
+        NoGrenades,
+        NoLauncher,
         NothingToSet,
         NothingToFold,
         Lying,

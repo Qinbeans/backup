@@ -1,0 +1,18 @@
+{
+  "_": "After the SPP, which was made to take the place of the SP-5: a steel tip that looks out of the jacket.",
+  "id": "9x39_sniper",
+  "name": "9x39 sniper",
+  "description": "Loaded with care, with a tip of steel. Quiet, exact, and rude to plates.",
+  "tags": ["ammo", "russian"],
+  "price": 330,
+  "calibre": "core:9x39",
+  "pellets": 1,
+  "damage": 62,
+  "penetration": 34,
+  "speed": 290,
+  "slows": 1.7,
+  "pattern": 1.0,
+  "recoil": 1.0,
+  "loud": 1.0,
+  "stack": 30
+}

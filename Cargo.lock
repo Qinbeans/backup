@@ -82,7 +82,7 @@ dependencies = [
 
 [[package]]
 name = "backup"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "backup-recording",
@@ -103,14 +103,14 @@ dependencies = [
 
 [[package]]
 name = "backup-recording"
-version = "0.7.2"
+version = "0.8.0"
 dependencies = [
  "backup-sim",
 ]
 
 [[package]]
 name = "backup-sim"
-version = "0.7.2"
+version = "0.8.0"
 
 [[package]]
 name = "base64"

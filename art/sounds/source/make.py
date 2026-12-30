@@ -13,21 +13,26 @@ import k_rifles
 import long_rifles
 import quiet
 import rifles
+import engineer
+import raw_tank
+from blasts import SOUNDS as BLASTS
 from bosses import SOUNDS as BOSSES
 from bosses import STEPS as BOSS_STEPS
 from dna import SOUNDS as DNA
 from echo import PLACES, echo
 from eight_six import SOUNDS as EIGHT_SIX
 from guns import SOUNDS, case
+from hammer import SOUNDS as SWUNG
 from injuries import MASKED
 from injuries import SOUNDS as INJURIES
 from k_rifles import SOUNDS as K_RIFLES
+from launchers import SOUNDS as LAUNCHERS
 from long_rifles import SOUNDS as LONG
 from machines import MACHINES
 from muffled import muffled
 from npcs import STEPS as NPC_STEPS
 from npcs import DEER, WELDER, portal_hum, portal_open, portal_through, round_click, rustle, swarm
-from people import BANDIT, HUNTER, RAIDER, WORKER
+from people import BANDIT, DEAN, HUNTER, RAIDER, WORKER
 from people import STEPS as PEOPLE_STEPS
 from pressed import pressed
 from quiet import SOUNDS as QUIET
@@ -60,7 +65,7 @@ def names(name, count):
 
 def main(out):
     seed = lambda *what: crc32("/".join(map(str, what)).encode())
-    for gun, sounds in (SOUNDS | RIFLES | DNA | LONG | K_RIFLES | QUIET | EIGHT_SIX).items():
+    for gun, sounds in (SOUNDS | RIFLES | DNA | LONG | K_RIFLES | QUIET | EIGHT_SIX | LAUNCHERS).items():
         for name, (make, count) in sounds.items():
             for k, n in enumerate(names(name, count)):
                 save(out / "weapons" / gun / "sounds", n, make(gun, seed(gun, name, k)), LOUD[name])
@@ -71,15 +76,15 @@ def main(out):
     for kind, loud in (("brass", 0.30), ("shell", 0.28)):
         for k in range(3):
             save(out / "sounds/cases", f"{kind}_{k + 1}", case(kind, seed(kind, k)), loud)
-    for npc, sounds in (("bandit", BANDIT), ("raider", RAIDER), ("hunter", HUNTER), ("worker", WORKER), ("welder", WELDER), ("deer", DEER), *BOSSES.items(), *MACHINES.items()):
+    for npc, sounds in (("bandit", BANDIT), ("raider", RAIDER), ("hunter", HUNTER), ("dean", DEAN), ("worker", WORKER), ("welder", WELDER), ("deer", DEER), ("raw_tank", raw_tank.SOUNDS), ("engineer", engineer.SOUNDS), *BOSSES.items(), *MACHINES.items()):
         for name, (make, count, loud) in sounds.items():
             for k, n in enumerate(names(name, count)):
                 told = (seed(npc, name, k), k)[: len(signature(make).parameters)]
                 save(out / f"npcs/{npc}/sounds", n, make(*told), loud)
-    for npc, (make, count, loud) in (NPC_STEPS | PEOPLE_STEPS | BOSS_STEPS).items():
+    for npc, (make, count, loud) in (NPC_STEPS | PEOPLE_STEPS | BOSS_STEPS | {"raw_tank": (raw_tank.step, 5, 0.90), "engineer": (engineer.step, 5, 0.85)}).items():
         for k, n in enumerate(names("step", count)):
             save(out / f"npcs/{npc}/sounds", n, make(seed(npc, "step", k), k), loud)
-    for folder, sounds, masked in (("sounds/injuries", INJURIES, False), ("npcs/welder/sounds", MASKED, True), *((f"npcs/{one}/sounds", MASKED, False) for one in ("bandit", "raider", "hunter"))):
+    for folder, sounds, masked in (("sounds/injuries", INJURIES, False), ("npcs/welder/sounds", MASKED, True), *((f"npcs/{one}/sounds", MASKED, False) for one in ("bandit", "raider", "hunter", "dean"))):
         for name, (make, count, loud) in sounds.items():
             for k, n in enumerate(names(name, count)):
                 save(out / folder, n, make(seed("injuries", masked, name, k), masked), loud)
@@ -90,9 +95,14 @@ def main(out):
     for k in range(3):
         save(out / "sounds/search", f"rustle_{k + 1}", rustle(seed("rustle", k)), 0.35)
         save(out / "sounds/search", f"round_{k + 1}", round_click(seed("round", k)), 0.30)
-    for name, (make, count, loud) in STRIKE.items():
-        for k, n in enumerate(names(name, count)):
-            save(out / "sounds/strike", n, make(seed("strike", name, k)), loud)
+    for thing, sounds in SWUNG.items():
+        for name, (make, count, loud) in sounds.items():
+            for k, n in enumerate(names(name, count)):
+                save(out / "weapons" / thing / "sounds", n, make(seed(thing, name, k)), loud)
+    for folder, sounds in (("strike", STRIKE), ("blasts", BLASTS)):
+        for name, (make, count, loud) in sounds.items():
+            for k, n in enumerate(names(name, count)):
+                save(out / "sounds" / folder, n, make(seed(folder, name, k)), loud)
     save(out / "sounds/shop", "deal", deal(seed("shop", "deal")), 0.45)
     save(out / "sounds/shop", "refusal", refusal(seed("shop", "refusal")), 0.35)
     for k in range(4):

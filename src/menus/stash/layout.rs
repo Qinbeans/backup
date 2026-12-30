@@ -9,7 +9,7 @@ pub use crate::menus::boxes::Area;
 
 pub const TILE: f32 = 13.0;
 
-pub const GRIDS: [Grid; 3] = [Grid::Stash, Grid::Backpack, Grid::Vest];
+pub const GRIDS: [Grid; 4] = [Grid::Stash, Grid::Backpack, Grid::Vest, Grid::Container];
 
 /// So many rows of the stash are on the screen at once.
 pub const ROWS: u8 = STASH_SIZE.high;
@@ -113,6 +113,7 @@ pub fn grid(grid: Grid) -> (f32, f32) {
         Grid::Stash | Grid::Inside(_) => (14.0, 48.0),
         Grid::Backpack => (252.0, 48.0),
         Grid::Vest => (205.0, 206.0),
+        Grid::Container => (252.0, 194.0),
     }
 }
 
@@ -139,6 +140,7 @@ pub fn slot(slot: Slot) -> (Area, &'static str) {
 /// What there is room for on the screen.
 pub const LARGEST_PACK: Size = Size::new(5, 10);
 pub const LARGEST_POCKETS: Size = Size::new(3, 2);
+pub const LARGEST_BOX: Size = Size::new(3, 2);
 
 /// Where the small name of an area is.
 pub fn name_over(area: Area) -> (f32, f32) {

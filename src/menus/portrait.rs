@@ -8,7 +8,7 @@ use super::boxes::Area;
 use super::turning::Turning;
 use crate::content::outfit::Outfit;
 use crate::logging::events;
-use crate::render::body::{Body, Dress, POSES};
+use crate::render::body::{Body, Dress, POSES, swinging};
 use crate::render::shaders::CloseShader;
 use crate::render::voxel::{self, MeshArrays};
 use crate::stage::Stage;
@@ -94,9 +94,12 @@ impl Portrait {
         let Some(body) = &self.body else { return };
         let seconds = (time % BREATH * POSES).floor() / POSES;
         let mut moved = body.moved(outfit.clip(), seconds);
+        let held = swinging::ready(0.0);
+        // Only what is not a gun is held like that.
+        let grasped = body.swing(&mut moved, &held, 1.0);
         outfit.turn_goggles(&body.shape, &mut moved, false);
         let feet = Vec3::new(0.0, -FEET, 0.0);
-        let stance = body.stance(&moved, feet, Rotation::NONE);
+        let stance = body.stance(&moved, feet, Rotation::NONE).with_haft(grasped);
         body.show(&stance, &|_, _| Color::rgb(255, 255, 255), &|_| true);
         turning.aim(&self.camera, &self.shader, area, width);
         self.camera.set_active(true);

@@ -1,13 +1,13 @@
 use std::collections::BTreeMap;
 
-use backup_sim::character::Character;
+use backup_sim::character::{Character, Stat};
 use backup_sim::stash::{Grid, Id, Place, Slot, Stash};
 use backup_sim::utils::rng::Rng;
 
 use super::*;
 use crate::content::placeholders::{self, Loads};
 use crate::content::traders;
-use crate::online::things::{At, stash, things};
+use crate::online::things::{At, Thing, stash, things};
 use crate::storage::stash::Locker;
 
 const BANDAGE: &str = "placeholder:bandage";
@@ -59,6 +59,85 @@ fn what_is_done_here_can_be_done_again_there() {
     assert_eq!(there.money, here.money);
 }
 
+/// Of a trader's list only what the player has the charisma for.
+#[test]
+fn charisma_opens_what_traders_sell() {
+    let gun = "placeholder:mk7";
+    let foreman = traders::all().iter().find(|t| t.id == "foreman").unwrap();
+    let takes = foreman.charisma_for(gun);
+    let mut locker = Locker::unsaved().unwrap();
+    locker.money = 100_000;
+    locker.stash.grow(40);
+    let price = asked_for(gun, foreman, &locker);
+    let before = things(&locker, |_| true);
+    assert_eq!(price_of(gun, foreman, &locker), Err(Why::Charisma(takes)));
+    assert_eq!(
+        cheapest(gun, &locker),
+        None,
+        "the gunbench does not show it"
+    );
+    assert_eq!(
+        buy(&mut locker, foreman.id, gun, price),
+        Err(Why::Charisma(takes))
+    );
+    assert_eq!((locker.money, things(&locker, |_| true)), (100_000, before));
+
+    // Whatever is said about it, it is the character's that counts.
+    let mut character = Character::default();
+    character.earn(100_000);
+    let mut here = locker.clone();
+    here.charisma = takes;
+    buy(&mut here, foreman.id, gun, price).unwrap();
+    let after = things(&here, |_| true);
+    let deal = Deal::Buy {
+        trader: foreman.id.into(),
+        kind: gun.into(),
+        price,
+    };
+    let mut there = locker.clone();
+    there.charisma = takes;
+    let refused = deal.settle(&after, &mut there, &mut character);
+    assert_eq!(refused, Err(Why::Charisma(takes)));
+    while character.stats().charms() < takes {
+        assert!(character.spend(Stat::Charisma));
+    }
+    deal.settle(&after, &mut locker, &mut character).unwrap();
+    assert_eq!(locker.money, here.money);
+}
+
+fn asked_for(kind: &str, trader: &traders::Trader, locker: &Locker) -> u32 {
+    let with = placeholders::comes_with(kind).unwrap();
+    let value = locker.catalogue.value_new(kind, with.into_values());
+    backup_sim::stash::asked(value, trader.asks)
+}
+
+/// Nobody is left with a gun that they cannot feed, wherever they have it from.
+#[test]
+fn whoever_has_a_gun_gets_its_usual_magazine_and_rounds() {
+    for gun in placeholders::weapons() {
+        let mut locker = Locker::unsaved().unwrap();
+        locker.stash.grow(40);
+        let all = locker.catalogue.clone();
+        let new = all.new_item(gun);
+        locker.stash.add_anywhere(&new, Grid::Stash, &all).unwrap();
+        let feeds = placeholders::usual_magazine(gun).or(placeholders::usual_shell(gun));
+        let feeds = feeds.unwrap();
+        assert!(cheapest(feeds, &locker).is_some(), "{gun}: {feeds}");
+        if let Some(Loads::Magazine(_, round)) = placeholders::loads(feeds) {
+            let round = placeholders::kind(round).unwrap();
+            assert!(cheapest(round, &locker).is_some(), "{gun}: {round}");
+        }
+    }
+}
+
+/// Everybody can buy a gun, or else whoever has lost all would never have one again.
+#[test]
+fn some_gun_is_open_to_everybody() {
+    let locker = Locker::unsaved().unwrap();
+    assert_eq!(locker.charisma, Character::default().stats().charms());
+    assert!(cheapest_gun(&locker).is_some_and(|price| price <= 500));
+}
+
 /// A bag is sold empty, and there it is seen that what was in it is only somewhere else.
 #[test]
 fn a_bag_is_sold_empty_and_moves_with_what_is_in_it() {
@@ -89,7 +168,12 @@ fn a_bag_is_sold_empty_and_moves_with_what_is_in_it() {
     let deal = Deal::of_moving(&before, &after);
     assert_eq!(deal, Deal::Arrange);
     deal.settle(&after, &mut there, &mut character).unwrap();
-    assert_eq!(things(&there, |_| true), after);
+    // What is worn comes first there. The order says nothing, and nobody goes by it.
+    let sorted = |mut things: Vec<Thing>| {
+        things.sort();
+        things
+    };
+    assert_eq!(sorted(things(&there, |_| true)), sorted(after.clone()));
 
     let takes = traders::all().iter().find(|t| t.takes.contains(BAG));
     let takes = takes.unwrap();

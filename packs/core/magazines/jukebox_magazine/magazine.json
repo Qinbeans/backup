@@ -1,0 +1,11 @@
+{
+  "id": "jukebox_magazine",
+  "name": "Jukebox magazine",
+  "description": "Eighteen rounds in pale plastic, with a window to watch them leave. Light, and quick to change.",
+  "tags": ["magazine"],
+  "price": 130,
+  "calibres": ["core:6_8_spicy", "core:7_62", "core:8_6_blk"],
+  "holds": 18,
+  "part_of": "core:mk7",
+  "changes": {"magazine_ms": 0.88, "raise_ms": 0.95}
+}

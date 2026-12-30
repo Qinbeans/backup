@@ -17,6 +17,7 @@ use crate::menus::needs::{self, Needs};
 use crate::menus::places;
 use crate::menus::refill;
 use crate::storage::stash::Locker;
+use crate::trade::price_of;
 
 /// Where a part would come from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -41,6 +42,8 @@ pub struct Row {
     pub many: usize,
     /// Why it cannot go there now, in a line.
     pub why: Option<String>,
+    /// On the gunbench: what else goes on and comes off with it.
+    pub also: Option<String>,
 }
 
 impl Row {
@@ -75,13 +78,14 @@ pub struct Spot {
     pub brings_to: Vec<u8>,
 }
 
-/// Where a place is that the model does not tell of, from its middle: what is worn has its plates in
-/// front and behind, and goggles on the brow. Any other is in the middle.
+/// Where a place is that the model does not tell of, from its middle: what is worn on the body looks
+/// to the right, and has its plates in front and behind, and goggles are on the brow. Any other is in
+/// the middle.
 fn usual(name: &str, size: [i32; 3]) -> [f32; 3] {
-    let [_, high, long] = size.map(|n| n as f32);
+    let [wide, high, long] = size.map(|n| n as f32);
     match name {
-        "front" => [0.0, 0.0, -long / 2.0],
-        "back" => [0.0, 0.0, long / 2.0],
+        "front" => [wide / 2.0, 0.0, 0.0],
+        "back" => [-wide / 2.0, 0.0, 0.0],
         "goggles" => [0.0, high * 0.2, -long / 2.0],
         _ => [0.0; 3],
     }
@@ -190,6 +194,7 @@ pub fn folded(mut rows: Vec<Row>) -> Vec<Row> {
             from: From::Folded(many),
             many: 1,
             why: None,
+            also: None,
         });
     }
     rows
@@ -206,6 +211,7 @@ pub fn rows(locker: &Locker, gun: Id, at: u8, fixed: &BTreeSet<Id>, in_raid: boo
             from: From::There(id),
             many: 1,
             why: None,
+            also: None,
         });
     }
     let (fits, others) = fits::owned(locker, gun, at);
@@ -224,6 +230,7 @@ pub fn rows(locker: &Locker, gun: Id, at: u8, fixed: &BTreeSet<Id>, in_raid: boo
             from: From::Yours(id, on),
             many: 1,
             why: why(locker, gun, at, &packed.item, Some(id)),
+            also: None,
         });
     }
     // Magazines differ by what is in them. All that are alike are one row.
@@ -268,13 +275,16 @@ pub fn rows(locker: &Locker, gun: Id, at: u8, fixed: &BTreeSet<Id>, in_raid: boo
             if matches!(answer, Err(Refusal::DoesNotFit | Refusal::Unknown)) && !is_refilled {
                 continue;
             }
-            let price = fits::price(locker, kind, trader);
+            let Ok(price) = price_of(kind, trader, locker) else {
+                continue;
+            };
             let row = Row {
                 kind: (*kind).into(),
                 name: looks(kind).name.into(),
                 from: From::Trader(trader.call_sign, price, kind),
                 many: 1,
                 why: why(locker, gun, at, &item, None),
+                also: None,
             };
             match sold.iter_mut().find(|other| other.kind == row.kind) {
                 Some(other) if matches!(other.from, From::Trader(_, asks, _) if asks <= price) => {}

@@ -1,0 +1,18 @@
+{
+  "_": "After the 7N12, or BP, which was made to take the place of the SP-6. How much more it gets through is an estimate.",
+  "id": "9x39_hardened",
+  "name": "9x39 hardened",
+  "description": "The newest of them, if one can find it. A plate has to be very good to matter.",
+  "tags": ["ammo", "russian"],
+  "price": 620,
+  "calibre": "core:9x39",
+  "pellets": 1,
+  "damage": 60,
+  "penetration": 45,
+  "speed": 290,
+  "slows": 1.7,
+  "pattern": 1.0,
+  "recoil": 1.0,
+  "loud": 1.0,
+  "stack": 30
+}

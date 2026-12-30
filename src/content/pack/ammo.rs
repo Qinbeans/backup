@@ -1,11 +1,13 @@
 use std::fs;
 
 use anyhow::{Context, Result, ensure};
+use backup_sim::STEP_RATE;
+use backup_sim::explosives::Bursting;
 use backup_sim::raid::Flight;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::file;
+use super::{Bursts, file};
 use crate::config::paths;
 
 /// `ammo/<id>/ammo.json`
@@ -42,6 +44,10 @@ pub struct Ammo {
     pub loud: f32,
     /// How many lie on one tile.
     pub stack: u16,
+    /// If it goes off where it hits: what that does, and after how many metres it begins to.
+    pub bursts: Option<Bursts>,
+    #[serde(default)]
+    pub wakes_m: u16,
     /// If one sees it fly.
     pub tracer: Option<Tracer>,
 }
@@ -57,7 +63,9 @@ pub struct Tracer {
 }
 
 /// What rounds of each calibre are called, before their kind.
-const CALIBRES: [(&str, &str); 10] = [
+const CALIBRES: [(&str, &str); 12] = [
+    ("core:40mm", "40 mm"),
+    ("core:35mm", "35 mm"),
     ("core:9mm", "9 mm"),
     ("core:12g", "12 gauge"),
     ("core:5_56", "5.56"),
@@ -119,8 +127,27 @@ impl Ammo {
                 "{shown}: tracer burns out before it lights"
             );
         }
+        if let Some(bursts) = &ammo.bursts {
+            bursts.check().with_context(|| shown.to_string())?;
+            ensure!(ammo.pellets == 1, "{shown}: what bursts is one round");
+            ensure!(
+                (1..=100).contains(&ammo.wakes_m),
+                "{shown}: wakes_m has to be from 1 to 100"
+            );
+        }
         ensure!(ammo.stack > 0, "{shown}: stack has to be more than 0");
         Ok(ammo)
+    }
+
+    /// What the rules know of how it goes off when it leaves at this speed.
+    pub fn bursting(&self, speed: u16) -> Option<Bursting> {
+        // To the nearest step.
+        let speed = u32::from(speed.max(1));
+        let steps = (u32::from(self.wakes_m) * STEP_RATE + speed / 2) / speed;
+        self.bursts.map(|bursts| Bursting {
+            burst: bursts.rules(),
+            wakes: steps as u16,
+        })
     }
 
     /// How it flies when it leaves a muzzle at this speed, in metres a second. The air takes as much
@@ -181,7 +208,8 @@ mod tests {
         for entry in fs::read_dir(paths::core_pack().unwrap().join("ammo")).unwrap() {
             let id = format!("core:{}", entry.unwrap().file_name().to_string_lossy());
             let ammo = Ammo::load(&id).unwrap();
-            let is_for_rifles = !matches!(ammo.calibre.as_str(), "core:9mm" | "core:12g");
+            let others = ["core:9mm", "core:12g", "core:40mm", "core:35mm"];
+            let is_for_rifles = !others.contains(&ammo.calibre.as_str());
             assert_eq!(ammo.slows > 0.0, is_for_rifles, "{id}");
         }
     }

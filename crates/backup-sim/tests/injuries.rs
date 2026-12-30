@@ -2,7 +2,7 @@
 //! of them are much worse than one, and nothing of it stays once somebody is better.
 
 use backup_sim::STEP_RATE;
-use backup_sim::enemies::{Attack, HitBox, HitBoxes, Kind};
+use backup_sim::enemies::{Attack, HitBox, HitBoxes, Kind, Wits};
 use backup_sim::health::{Armour, Health, Limb, Medicine};
 use backup_sim::injuries::{Injuries, Sway};
 use backup_sim::level::collision::Body;
@@ -52,6 +52,11 @@ fn enemy(hits: Option<u8>) -> Kind {
         startled: 30,
         flees: None,
         stalks: None,
+        calls: None,
+        air: 0,
+        keeps: 0,
+        wits: Wits::default(),
+        mends: None,
         attack: Attack {
             reach: if hits.is_some() { 20.0 } else { 1.4 },
             wind_up: 20,
@@ -64,10 +69,14 @@ fn enemy(hits: Option<u8>) -> Kind {
             noise: 0,
             is_muffled: false,
             holds: 0,
+            reload: 0,
             pattern: [None; backup_sim::enemies::PATTERN],
             limbs: Attack::LIMBS,
             spray: None,
             charge: None,
+            quake: None,
+            stamp: None,
+            current: None,
         },
     }
 }
@@ -99,6 +108,7 @@ fn loadout() -> Loadout {
         muffled: false,
         slows: 0,
         traces: [0; 2],
+        bursts: None,
     };
     let magazine = magazine(200);
     let gun = Weapon {
@@ -128,10 +138,12 @@ fn loadout() -> Loadout {
         again: None,
         canted: None,
         magnifier: None,
+        swing: None,
         grams: 900,
         check: 60,
         settings: 1,
         ranges: 1,
+        finds: 0,
     };
     Loadout {
         weapons: [Some(gun), None],
@@ -182,6 +194,9 @@ const STILL: Command = Command {
     elevate: 0,
     fold: false,
     strike: false,
+    throw: false,
+    choose: false,
+    under: false,
     light: false,
     goggles: false,
     weapon: 0,

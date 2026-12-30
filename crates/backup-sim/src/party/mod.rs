@@ -70,7 +70,7 @@ impl Party {
     }
 
     /// The bodies of the others, as they are in the way of this one.
-    pub(crate) fn beside(&self, who: u8) -> impl Iterator<Item = InTheWay> + use<> {
+    pub(crate) fn beside(&self, who: u8) -> impl Iterator<Item = InTheWay> + Clone + use<> {
         let bodies: [_; MOST_PLAYERS] = std::array::from_fn(|i| {
             let other = i as u8;
             let other = self.get(other).filter(|one| other != who && one.is_there());

@@ -1,6 +1,7 @@
 //! What is done to a raid beside its steps.
 
 use super::Raid;
+use crate::explosives::GRENADES;
 use crate::health::{Armour, Medicine};
 use crate::party::Out;
 use crate::player::{KINDS, Loaded, Magazine, Weapon};
@@ -59,13 +60,23 @@ impl Raid {
     }
 
     /// See [`Change::Carry`].
-    pub fn carry(&mut self, place: u8, carried: Option<(Weapon, Loaded)>) {
-        self.change(0, &Change::Carry { place, carried });
+    pub fn carry(&mut self, place: u8, carried: Option<(Weapon, Loaded)>, under: Option<Weapon>) {
+        let change = Change::Carry {
+            place,
+            carried,
+            under,
+        };
+        self.change(0, &change);
     }
 
     /// See [`Change::Burden`].
     pub fn burden(&mut self, grams: u32) {
         self.change(0, &Change::Burden(grams));
+    }
+
+    /// See [`Change::Grenades`].
+    pub fn grenades(&mut self, left: [u8; GRENADES]) {
+        self.change(0, &Change::Grenades(left));
     }
 
     /// See [`Change::Treat`]. Returns whether they begin.

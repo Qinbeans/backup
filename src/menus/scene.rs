@@ -8,14 +8,15 @@ use uuid::Uuid;
 
 use super::Writing;
 use super::booth::Booth;
+use super::gunbench::{self, Gunbench};
 use super::input::{Input, Typed};
 use super::messages::{self, Messages};
 use super::pages::{Outcome, Pages};
 use super::party::{self, Agree, Goes};
 use super::portrait::Portrait;
 use super::region::Region;
-use super::screens::{Act, Mode, Screen, Tab, lounge, maps as places};
-use super::shop::{Counter, Heard};
+use super::screens::{Act, Mode, Screen, Tab, Trade, lounge, maps as places};
+use super::shop::{Counter, Heard, NO_RADIO};
 use super::stash::{Drag, View, Words};
 use super::terminal::{self, Closely, Held, Mirror, Panel, Pictures, Points, Session};
 use super::together::{Next, Together};
@@ -100,6 +101,9 @@ pub fn new(
             looked: Screen::Title,
             bench: Bench::default(),
             sheet: None,
+            gunbench: Gunbench::default(),
+            built: None,
+            typed: Typed::default(),
             closely: Closely::default(),
             held: Held::default(),
             points: Points::default(),
@@ -148,6 +152,11 @@ struct Menu {
     looked: Screen,
     bench: Bench,
     sheet: Option<workbench::View>,
+    gunbench: Gunbench,
+    /// The gunbench as it is seen.
+    built: Option<gunbench::View>,
+    /// What was typed in this frame, for the names there.
+    typed: Typed,
     closely: Closely,
     held: Held,
     points: Points,
@@ -219,6 +228,7 @@ impl Menu {
                         self.remember(map);
                         self.help_out();
                     }
+                    Screen::Gunbench => self.gunbench = Gunbench::open(&self.locker),
                     _ => {}
                 }
                 self.stage.store().save();
@@ -297,6 +307,7 @@ impl Menu {
                     let points = self.stage.character().stats().get(stat);
                     tracing::info!(event = events::POINT_SPENT, stat = ?stat, points);
                     self.stage.save_character();
+                    self.know_charisma();
                     self.did(Deal::Spend { stat: stat as u8 });
                 }
             }
@@ -394,15 +405,19 @@ impl Menu {
         let is_free = self.pages.screen() != Screen::Title
             && self.pages.waiting().is_none()
             && self.drag.held.is_none()
-            && !self.drag.asks();
+            && !self.drag.asks()
+            && !self.gunbench.is_typing();
         let online = self.stage.online();
         let (people, apart) = (online.people(), online.apart());
         let typed = Typed::read(manager);
         if !self.messages.is_open() {
             self.counter.type_price(&typed);
         }
-        let input = (input, &typed);
-        self.messages.update(people, apart, input, is_free, delta)
+        let left = self
+            .messages
+            .update(people, apart, (input, &typed), is_free, delta);
+        self.typed = typed;
+        left
     }
 
     /// What is written beside the recipes, while the workbench is open.
@@ -420,6 +435,35 @@ impl Menu {
         self.pages.say(vec![format!("Crafting level {level}")]);
         let sheet = self.bench.sheet(self.pages.selected(), &self.locker, level);
         view.show(sheet.as_ref(), &self.pages, &self.locker, level, width)
+    }
+
+    /// The gunbench, while it is open. Returns the words that go with it.
+    fn work(&mut self, input: &Input, delta: f32) -> Vec<Words> {
+        if self.pages.screen() != Screen::Gunbench {
+            if let Some(view) = &mut self.built {
+                view.clear();
+            }
+            return Vec::new();
+        }
+        let input = Input {
+            click: input.click && !self.messages.is_open(),
+            ..*input
+        };
+        let may = self.stage.online().may_deal();
+        let done = self
+            .gunbench
+            .update((&input, &self.typed), &mut self.locker, may, delta);
+        if let Some(deal) = done.0 {
+            tracing::info!(event = events::GUN_BUILT, money = self.locker.money);
+            self.did(deal);
+        }
+        self.hear(done.1);
+        let view = self.built.as_mut();
+        let words = view.map(|view| {
+            let (locker, pointer) = (&self.locker, input.pointer);
+            view.show(&self.gunbench, locker, pointer, input.width)
+        });
+        words.unwrap_or_default()
     }
 
     /// The player's own figure beside the pages about them. Returns the words that go with it.
@@ -442,12 +486,23 @@ impl Menu {
         panel.show(&self.mirror, &outfit, &self.locker, width, self.time)
     }
 
+    /// Traders ask what is owned about it, not who owns it.
+    fn know_charisma(&mut self) {
+        self.locker.charisma = self.stage.character().stats().charms();
+    }
+
     /// What a trader's list shows, which changes with every deal.
     fn deal(&mut self) {
         let screen = self.pages.screen();
         let online = self.stage.online();
         let is_there = online.is_there() && online.may_deal().is_ok();
-        self.counter.connect(is_there, &self.locker);
+        let is_at_market = screen.tab() == Some(Tab::Market);
+        let lacks = is_at_market.then(|| {
+            let level = self.stage.character().stats().crafts();
+            self.bench.for_a_radio(&self.locker, level)
+        });
+        self.counter
+            .connect(is_there, lacks.flatten(), &self.locker);
         if screen != self.looked {
             self.looked = screen;
             if screen.tab() == Some(Tab::Market) {
@@ -723,6 +778,7 @@ impl Menu {
         self.locker.take_over(stash, data.money, data.made.clone());
         self.stage.change_character(|one| *one = character);
         self.stage.save_character();
+        self.know_charisma();
         self.counter.list_anew(&self.locker);
         self.stage.online().has(&self.locker, &character);
         let view = self.view.as_mut();
@@ -769,6 +825,8 @@ impl Menu {
             above.show(&self.messages, width);
         }
         let share = raid.share();
+        self.booth
+            .stand_radio(recipes::has_radio(&self.locker.made));
         self.booth.update(self.pages.screen(), self.time, delta);
         if let (Some(writing), Some(terminal)) = (&mut self.writing, &mut self.terminal) {
             terminal.clear();
@@ -824,6 +882,10 @@ impl SceneBehavior for Menu {
             Ok(sheet) => self.sheet = Some(sheet),
             Err(error) => return self.stage.fail(error),
         }
+        match gunbench::View::new(scene, &self.stage) {
+            Ok(built) => self.built = Some(built),
+            Err(error) => return self.stage.fail(error),
+        }
         // Behind the glass, which leaves room for it.
         match Portrait::new("oneself", scene, &self.stage, GLASS) {
             Ok(glass) => self.glass = Some(glass),
@@ -857,6 +919,7 @@ impl SceneBehavior for Menu {
 
     fn update(&mut self, scene: &Scene, delta: f32, manager: &Manager) {
         self.time += delta;
+        self.know_charisma();
         let width = manager.get_screen_width() as f32;
         let back = self.goes.is_some() && manager.is_key_pressed(keys::ESCAPE);
         if self.wait(width, delta, back) {
@@ -883,15 +946,36 @@ impl SceneBehavior for Menu {
         }
         // A list at the pointer has it all to itself.
         let asked = self.drag.asks();
-        let is_open = recipes::has_range(&self.locker.made);
-        self.pages
-            .shut((!is_open).then_some((Act::Range, "Build it at the workbench")));
+        let made = &self.locker.made;
+        let rooms = [
+            (recipes::has_gunbench(made), Act::Open(Screen::Gunbench)),
+            (recipes::has_range(made), Act::Range),
+        ];
+        let shut = rooms.into_iter().filter(|(is_open, _)| !is_open);
+        let shut = shut.map(|(_, act)| (act, "Build it at the workbench"));
+        let mut shut: Vec<_> = shut.collect();
+        if !recipes::has_radio(made) {
+            let trades = [Trade::Buy, Trade::Sell].map(|trade| Act::Open(Screen::Market(trade)));
+            shut.extend(trades.map(|act| (act, NO_RADIO)));
+        }
+        self.pages.shut(shut);
+        // A name is typed there, and no letter of it is for the page.
+        let is_at_bench = self.pages.screen() == Screen::Gunbench;
+        let is_typing = self.gunbench.is_typing() && is_at_bench;
         let outcome = match asked {
             true if input.back => {
                 self.drag.close();
                 None
             }
             true => None,
+            false if is_typing => None,
+            false if is_at_bench && input.back && self.gunbench.back() => None,
+            // The rows there are those of the bench.
+            false if is_at_bench => self.pages.update(&Input {
+                choose: false,
+                inventory: false,
+                ..input
+            }),
             false => self.pages.update(&input),
         };
         if let Some(outcome) = outcome {
@@ -903,9 +987,12 @@ impl SceneBehavior for Menu {
         let mut words = self.kit(&input, width, delta);
         let figure = self.figure(width);
         words.extend(self.recipes(width));
+        words.extend(self.work(&input, delta));
         if let Some(region) = &mut self.region {
             words.extend(region.show(&self.pages, self.now.time(), width));
         }
+        self.booth
+            .stand_radio(recipes::has_radio(&self.locker.made));
         self.booth.update(self.pages.screen(), self.time, delta);
         if let (Some(writing), Some(terminal)) = (&mut self.writing, &mut self.terminal) {
             writing.fps(self.stage.fps(), width);

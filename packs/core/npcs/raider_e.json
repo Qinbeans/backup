@@ -15,6 +15,7 @@
   ],
   "equipped": {"item": "core:k9", "fitted": {"silencer": "core:k9_can", "under": "core:finger_stop"}, "loot": 45},
   "inventory": [
+    {"item": "core:g5", "loot": 35},
     {"item": "core:9x39", "loot": 60, "count": [10, 25]},
     {"item": "core:k9_magazine", "loot": 100},
     {"item": "core:k9_magazine", "loot": 50},
@@ -51,6 +52,15 @@
     "hears": 10,
     "startled_ms": 350,
     "tracks": true
+  },
+  "throws": {
+    "grenade": "core:g5",
+    "from": 8,
+    "to": 28,
+    "after_ms": 5000,
+    "wind_up_ms": 1400,
+    "every_ms": 4000,
+    "percent": 35
   },
   "attack": {
     "reach": 12,

@@ -28,6 +28,7 @@ pub const BALL: Round = Round {
     muffled: false,
     slows: 0,
     traces: [0; 2],
+    bursts: None,
 };
 pub const PISTOL: Weapon = Weapon {
     aim_steps: 10,
@@ -51,6 +52,7 @@ pub const PISTOL: Weapon = Weapon {
     check: 50,
     settings: 1,
     ranges: 1,
+    finds: 0,
     seen: 100,
     grip: 0,
     barrel: 0,
@@ -59,6 +61,7 @@ pub const PISTOL: Weapon = Weapon {
     again: None,
     canted: None,
     magnifier: None,
+    swing: None,
     grams: 900,
 };
 pub const AUTOMATIC: Weapon = Weapon {
@@ -143,6 +146,9 @@ pub const NOTHING: Command = Command {
     elevate: 0,
     fold: false,
     strike: false,
+    throw: false,
+    choose: false,
+    under: false,
     weapon: 0,
 };
 pub const FIRE: Command = Command {

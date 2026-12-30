@@ -592,6 +592,11 @@ pub fn with_fitted(gun: &Gun, magazine: Option<&str>) -> Result<Model> {
     })
 }
 
+/// A gun with what is on it, and the magazine of this folder in it.
+pub fn loaded(gun: &Gun, magazine: &str) -> Result<Shape> {
+    with_magazine(gun, Some(magazine))
+}
+
 fn with_magazine(gun: &Gun, magazine: Option<&str>) -> Result<Shape> {
     let mut shape = Shape::of_gun(gun)?;
     let new = magazine.map(|folder| shape.magazine(gun.folder, folder));

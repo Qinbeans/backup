@@ -9,6 +9,7 @@
     {"item": "core:nuts_and_bolts", "loot": 35},
     {"item": "core:welding_rods", "loot": 3},
     {"item": "core:cordless_drill", "loot": 2},
+    {"item": "core:car_battery", "loot": 8},
     {"item": "core:bandage", "loot": 40},
     {"item": "core:bandage", "loot": 12},
     {"item": "core:medkit", "loot": 14},
@@ -22,6 +23,8 @@
     {"item": "core:padded_jacket", "loot": 6, "left": 70},
     {"item": "core:g9", "loot": 7},
     {"item": "core:g9_magazine", "loot": 14, "count": [4, 15]},
-    {"item": "core:shurfire_torch", "loot": 6}
+    {"item": "core:shurfire_torch", "loot": 6},
+    {"item": "core:lockbox", "loot": 1},
+    {"item": "core:moor_letter_to_gran", "loot": 4, "on": "core:moor"}
   ]
 }

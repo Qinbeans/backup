@@ -1,7 +1,7 @@
 //! Looks for holes: whoever looks at something solid has to see something drawn there.
 
 use backup_sim::level::collision::Body;
-use backup_sim::level::rooms::{carpathia, dam, forest};
+use backup_sim::level::rooms::{carpathia, dam, forest, quarry};
 use backup_sim::level::{BLOCK_SIZE, Block, Cell, Level};
 use backup_sim::player::{BODY, EYE_HEIGHT};
 use backup_sim::utils::rng::Rng;
@@ -267,13 +267,23 @@ fn the_sky_is_not_seen_through_the_ground() {
 #[test]
 fn nor_through_the_mountain() {
     for seed in [10287017554493883304, 2] {
-        let seen = look(&carpathia(seed), seed, true);
-        let (through, behind) = (seen.through.len(), seen.behind.len());
-        println!("{seed}: {through} and {behind} of {}", seen.looks);
-        let first = &seen.behind[..behind.min(12)];
-        assert!(seen.looks > 100_000, "{}", seen.looks);
-        assert!(through == 0, "{seed}: {through}: {:?}", seen.through);
-        // A look along an edge can go wrong by less than a millimetre.
-        assert!(behind * 20_000 < seen.looks, "{seed}: {behind}: {first:?}");
+        is_whole(&carpathia(seed), seed);
     }
+}
+
+/// Its rock faces and screes, and the mines from inside.
+#[test]
+fn nor_through_the_quarry() {
+    is_whole(&quarry(2), 2);
+}
+
+fn is_whole(level: &Level, seed: u64) {
+    let seen = look(level, seed, true);
+    let (through, behind) = (seen.through.len(), seen.behind.len());
+    println!("{seed}: {through} and {behind} of {}", seen.looks);
+    let first = &seen.behind[..behind.min(12)];
+    assert!(seen.looks > 100_000, "{}", seen.looks);
+    assert!(through == 0, "{seed}: {through}: {:?}", seen.through);
+    // A look along an edge can go wrong by less than a millimetre.
+    assert!(behind * 20_000 < seen.looks, "{seed}: {behind}: {first:?}");
 }

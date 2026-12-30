@@ -1,0 +1,29 @@
+{
+  "id": "35mm_splinter",
+  "name": "35 mm splinter",
+  "description": "Little bang and a great many splinters. Open ground is no place to be then.",
+  "tags": [
+    "ammo"
+  ],
+  "price": 1900,
+  "calibre": "core:35mm",
+  "pellets": 1,
+  "damage": 60,
+  "penetration": 12,
+  "speed": 185,
+  "pattern": 0.0,
+  "recoil": 0.95,
+  "loud": 2.6,
+  "stack": 4,
+  "bursts": {
+    "damage": 60,
+    "reach": 2.5,
+    "splinters": {
+      "count": 420,
+      "damage": 34,
+      "penetration": 17,
+      "reach": 18
+    }
+  },
+  "wakes_m": 16
+}

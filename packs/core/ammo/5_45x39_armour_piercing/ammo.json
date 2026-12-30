@@ -3,7 +3,7 @@
   "id": "5_45x39_armour_piercing",
   "name": "5.45x39 armour piercing",
   "description": "A needle of hard steel. Goes through plates that stop the ball round, and leaves little behind.",
-  "tags": ["ammo"],
+  "tags": ["ammo", "russian"],
   "price": 380,
   "calibre": "core:5_45x39",
   "pellets": 1,

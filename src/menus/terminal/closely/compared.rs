@@ -100,7 +100,7 @@ impl Compared {
                 let first = format!("On your {on} this needs first: {first}{more}");
                 words(first, Tone::Worse)
             }
-            _ if taker.is_some() => words(format!("Your {on} has nothing there"), Tone::Plain),
+            _ if taker.is_some() => words(format!("Your {on} has none"), Tone::Plain),
             _ if !offer.refills.is_empty() => {
                 let chosen = offer.refills.iter().find(|(id, _)| Some(*id) == gun);
                 let (_, calibre) = chosen.unwrap_or(&offer.refills[0]);
@@ -175,17 +175,25 @@ fn plainly(number: &Number) -> (&'static str, String) {
         // As beside the list.
         "Penetration" => ("Pierces", number.value.clone()),
         "Base speed" => ("Speed", number.value.clone()),
+        "Reload" => ("Reload", number.value.replace(" a shell", " each")),
         what => (what, number.value.clone()),
     }
+}
+
+/// What is in a gun just now says nothing about how good it is.
+fn is_of_the_gun(number: &&Number) -> bool {
+    !["Chamber", "Next", "Then"].contains(&number.what)
 }
 
 /// Every number that one of the two has.
 fn rows(mine: &[Number], others: Option<&[Number]>) -> Vec<Row> {
     const NONE: &str = "-";
     const LAST: &str = "Weight";
-    let mut left: Vec<_> = others.unwrap_or_default().iter().map(plainly).collect();
+    let others = others.map(|others| others.iter().filter(is_of_the_gun).map(plainly));
+    let is_beside = others.is_some();
+    let mut left: Vec<_> = others.into_iter().flatten().collect();
     let mut rows: Vec<Row> = Vec::new();
-    for number in mine {
+    for number in mine.iter().filter(is_of_the_gun) {
         let (what, value) = plainly(number);
         let at = left.iter().position(|(other, _)| *other == what);
         let other = at.map_or_else(|| NONE.into(), |at| left.remove(at).1);
@@ -193,7 +201,7 @@ fn rows(mine: &[Number], others: Option<&[Number]>) -> Vec<Row> {
             what,
             value,
             tone: number.tone,
-            other: others.map(|_| other),
+            other: is_beside.then_some(other),
         });
     }
     rows.extend(left.into_iter().map(|(what, other)| Row {

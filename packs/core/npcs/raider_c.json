@@ -19,6 +19,7 @@
     "loot": 100
   },
   "inventory": [
+    {"item": "core:mk2", "loot": 35},
     {"item": "core:9mm_armour_piercing", "loot": 40, "count": [10, 25]},
     {"item": "core:smg9_magazine", "loot": 100},
     {"item": "core:smg9_magazine_armour_piercing", "loot": 60},
@@ -59,6 +60,15 @@
     "hears": 8,
     "startled_ms": 500,
     "tracks": true
+  },
+  "throws": {
+    "grenade": "core:mk2",
+    "from": 9,
+    "to": 24,
+    "after_ms": 6000,
+    "wind_up_ms": 1600,
+    "every_ms": 4000,
+    "percent": 30
   },
   "attack": {
     "reach": 12,

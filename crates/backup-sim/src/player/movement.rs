@@ -290,7 +290,7 @@ mod tests {
 
     #[test]
     fn a_heavy_pack_slows_down_and_agility_helps() {
-        let speed = |stats: [u8; 5], grams| {
+        let speed = |stats: [u8; 6], grams| {
             let mut level = Level::filled([40, 5, 40], Block::Air);
             level.spawn = Vec3::new(10.0, 0.0, 10.0);
             let loadout = Loadout {
@@ -309,10 +309,10 @@ mod tests {
             player.velocity.length() / WALK_SPEED
         };
         for (stats, grams, expected) in [
-            ([3, 3, 3, 3, 3], 13_000, 1.0),
-            ([3, 3, 3, 3, 3], 23_000, 0.7),
-            ([8, 3, 3, 3, 3], 23_000, 1.0),
-            ([3, 3, 10, 3, 3], 0, 1.21),
+            ([3, 3, 3, 3, 3, 3], 13_000, 1.0),
+            ([3, 3, 3, 3, 3, 3], 23_000, 0.7),
+            ([8, 3, 3, 3, 3, 3], 23_000, 1.0),
+            ([3, 3, 10, 3, 3, 3], 0, 1.21),
         ] {
             let speed = speed(stats, grams);
             assert!((speed - expected).abs() < 1e-3, "{stats:?}: {speed}");

@@ -1,6 +1,6 @@
 //! Who is in these raids, and where.
 
-use backup_sim::enemies::{Attack, HitBox, HitBoxes, Kind};
+use backup_sim::enemies::{Attack, HitBox, HitBoxes, Kind, Wits};
 use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
 use backup_sim::level::{Block, Level};
@@ -49,6 +49,11 @@ pub fn gunner() -> Kind {
         startled: 20,
         flees: None,
         stalks: None,
+        calls: None,
+        air: 0,
+        keeps: 0,
+        wits: Wits::default(),
+        mends: None,
         attack: Attack {
             reach: 20.0,
             wind_up: 30,
@@ -62,9 +67,13 @@ pub fn gunner() -> Kind {
             noise: 36,
             is_muffled: false,
             holds: 0,
+            reload: 0,
             pattern: [None; backup_sim::enemies::PATTERN],
             spray: None,
             charge: None,
+            quake: None,
+            stamp: None,
+            current: None,
         },
     }
 }
@@ -118,6 +127,7 @@ pub fn loadout(damage: u16) -> Loadout {
         muffled: false,
         slows: 0,
         traces: [0; 2],
+        bursts: None,
     };
     let gun = Weapon {
         aim_steps: 10,
@@ -146,10 +156,12 @@ pub fn loadout(damage: u16) -> Loadout {
         again: None,
         canted: None,
         magnifier: None,
+        swing: None,
         grams: 900,
         check: 60,
         settings: 1,
         ranges: 1,
+        finds: 0,
     };
     Loadout {
         weapons: [Some(gun), None],
@@ -202,6 +214,9 @@ const QUIET: Command = Command {
     elevate: 0,
     fold: false,
     strike: false,
+    throw: false,
+    choose: false,
+    under: false,
     light: false,
     goggles: false,
     weapon: 0,

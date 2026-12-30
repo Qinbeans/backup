@@ -19,6 +19,7 @@
     {"item": "core:shaft_magazine", "loot": 100},
     {"item": "core:shaft_magazine", "loot": 60},
     {"item": "core:9x39_armour_piercing", "loot": 25, "count": [5, 15]},
+    {"item": "core:9x39_heavy", "loot": 40, "count": [10, 25]},
     {"item": "core:medkit", "loot": 70},
     {"item": "core:level_iii_plus_plate", "loot": 20}
   ],

@@ -6,6 +6,7 @@ use crate::STEP_RATE;
 use crate::enemies::behaviour::{Around, GIVES_UP};
 use crate::enemies::{Enemy, Mood, Whom};
 use crate::protocol::{Did, Events};
+use crate::utils::angle::Turn;
 use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
 
@@ -28,6 +29,26 @@ const WATCHES: u16 = (STEP_RATE * 7) as u16;
 const LOOKS: u64 = 12;
 /// Whoever is nearer than this, in metres, is shot at at once.
 const CLOSE: f32 = 18.0;
+/// Whoever goes with a boss is told after so many seconds without a trace of somebody where they are, and so far
+/// off it may be, as a part of how far away that is.
+const TOLD_AFTER: u32 = 5;
+const TOLD_ABOUT: f32 = 0.15;
+/// Once that one is dead they look for somebody by themselves, and find a trace after so many seconds without one.
+const LOOKS_AFTER: u32 = 15;
+/// Once their boss is as near as this to somebody they go round to the sides, in metres. So far off they stay
+/// then, and so far round, as turns: a quarter, and as much again and a third for the next two.
+const GOES_ROUND: f32 = 18.0;
+const OFF: f32 = 13.0;
+const SIDES: [i32; 2] = [15_000, 8_000];
+/// From so near to so far they run at somebody who has their hands full, in metres.
+const BESIDE: f32 = 8.0;
+const PUSHES: f32 = 24.0;
+/// Whoever guards somebody who keeps to a place stands this far before them, and as far as that around there, in
+/// metres.
+const BEFORE: f32 = 4.0;
+const SHIELDS: f32 = 3.5;
+/// Once less than one of so many parts of their boss is left, all of them go for whoever has done that.
+const BADLY_HURT: u16 = 3;
 /// So many of a hundred times that they look they shoot on their way.
 const ENOUGH: u32 = 5;
 
@@ -43,8 +64,110 @@ impl Enemy {
         let mut others = around.friends.all.iter().flatten();
         let leader =
             others.find(|one| one.leads() && !one.is_dead() && one.stalk.is_with(&self.stalk));
+        let leader = leader.or_else(|| self.boss(around));
         let own = self.stalk.post.unwrap_or(self.position);
+        // There is nobody left to stay with, and nothing that they hold.
+        let own = if self.has_lost(around) {
+            self.position
+        } else {
+            own
+        };
         leader.map_or(own, |one| one.position)
+    }
+
+    /// Whoever it came with who goes for people by themselves, and does not hold a place.
+    fn boss<'a>(&self, around: &'a Around) -> Option<&'a Self> {
+        let mut others = around.friends.all.iter().flatten();
+        others.find(|one| {
+            one.kind.stalks.is_none() && !one.is_dead() && one.stalk.is_with(&self.stalk)
+        })
+    }
+
+    /// Whether whoever it came with is dead.
+    fn has_lost(&self, around: &Around) -> bool {
+        let is_one = |one: &Self| {
+            one.kind.stalks.is_none() && one.is_dead() && one.stalk.is_with(&self.stalk)
+        };
+        self.stalk.party != 0
+            && self.boss(around).is_none()
+            && around.friends.all.iter().flatten().any(is_one)
+    }
+
+    /// Whoever it goes with knows where somebody is, and says about where.
+    fn hear_from_boss(&mut self, around: &Around, whom: &Whom, rng: &mut Rng) {
+        if self.kind.tracks && !self.stalk.is_fresh(LOOKS_AFTER) && self.has_lost(around) {
+            let off = (whom.position - self.position).length() * TOLD_ABOUT;
+            let mut aside = || (rng.below(201) as f32 / 100.0 - 1.0) * off;
+            let at = whom.position + Vec3::new(aside(), 0.0, aside());
+            let at = around.paths.stands(at, 4.0).unwrap_or(whom.position);
+            return self.stalk.learn(at);
+        }
+        let Some(boss) = self.boss(around).filter(|boss| boss.knows > 0) else {
+            return;
+        };
+        if self.stalk.is_fresh(TOLD_AFTER) || boss.foe != self.foe && self.stalk.sees {
+            return;
+        }
+        let off = (boss.goal - self.position).length() * TOLD_ABOUT;
+        let mut aside = || (rng.below(201) as f32 / 100.0 - 1.0) * off;
+        let at = boss.goal + Vec3::new(aside(), 0.0, aside());
+        if boss.foe != self.foe {
+            (self.foe, self.held) = (boss.foe, 0);
+            self.stalk.sure = 0;
+        }
+        self.stalk
+            .learn(around.paths.stands(at, 4.0).unwrap_or(boss.goal));
+    }
+
+    /// Around whom it takes its place, and how far from there at most: around its post, or on its own side of
+    /// somebody whom its boss has got to.
+    fn ring(&self, around: &Around) -> (Vec3, f32) {
+        let post = self.post(around);
+        let last = self.stalk.last;
+        let way = flat(post - last);
+        if self.shields(around) {
+            let before = flat(last - post).normalized() * BEFORE.min(way.length() * 0.5);
+            return (post + before, SHIELDS);
+        }
+        if self.boss(around).is_none() || way.length() > GOES_ROUND {
+            let ahead = flat(last - post).normalized() * (SPREADS / 3.0);
+            return (post + ahead, SPREADS);
+        }
+        let [least, more] = SIDES;
+        let turn = least + more * i32::from(self.number / 2 % 2);
+        let side = if self.number % 2 == 0 { turn } else { -turn };
+        let (sin, cos) = Turn::default().turned(side).sin_cos();
+        let way = way.normalized();
+        let to = Vec3::new(way.x * cos - way.z * sin, 0.0, way.x * sin + way.z * cos);
+        (last + to * OFF, OFF / 2.0)
+    }
+
+    /// Whether it stands before somebody who keeps to a place.
+    fn shields(&self, around: &Around) -> bool {
+        self.boss(around).is_some_and(|boss| boss.kind.keeps > 0)
+    }
+
+    /// Whether whoever it stands before is badly hurt. Then nothing holds it back.
+    fn avenges(&self, around: &Around) -> bool {
+        let boss = self.boss(around).filter(|boss| boss.kind.keeps > 0);
+        boss.is_some_and(|boss| {
+            let left = |health: &crate::health::Health| health.left(crate::health::Limb::Torso);
+            left(&boss.health) < left(&boss.kind.health) / BADLY_HURT
+        })
+    }
+
+    /// Whether to run at somebody who cannot shoot back just now. Every other one does, and the others keep
+    /// them down.
+    fn pushes(&self, around: &Around, whom: &Whom, away: f32) -> bool {
+        let covers = self.boss(around).is_some_and(Self::is_mending);
+        if (covers || self.avenges(around)) && self.stalk.is_fresh(WARY) {
+            return away > BESIDE / 2.0;
+        }
+        let boss = self.stalk.party != 0 && self.kind.tracks;
+        boss && self.number % 2 == 0
+            && whom.is_busy
+            && self.stalk.is_fresh(2)
+            && (BESIDE..PUSHES).contains(&away)
     }
 
     /// How far from there it goes, in metres.
@@ -66,13 +189,23 @@ impl Enemy {
         let is_time = (around.step + u64::from(self.number)) % LOOKS == 0;
         if is_time {
             self.hear_from_party(around);
+            self.hear_from_boss(around, whom, rng);
         }
         let away = (whom.position - self.position).length();
         let knows = self.stalk.knows();
-        let is_in_reach = knows && away <= self.kind.attack.reach;
+        let has_gun = self.kind.attack.hits.is_some();
+        let is_in_reach = knows && has_gun && away <= self.kind.attack.reach;
         // Whoever is hit gets out of sight, unless they are on their way already.
-        if self.stalk.is_hit && !matches!(self.mood, Mood::Hunting | Mood::WindingUp) {
+        let ducks = !self.shields(around);
+        if ducks && self.stalk.is_hit && !matches!(self.mood, Mood::Hunting | Mood::WindingUp) {
             return self.duck(around, rng);
+        }
+        let is_free = matches!(self.mood, Mood::Hunting | Mood::Stalking | Mood::Searching);
+        if is_time && is_free && self.pushes(around, whom, away) {
+            self.goal = self.stalk.last;
+            if self.mood != Mood::Hunting {
+                self.become_(Mood::Hunting);
+            }
         }
         match self.mood {
             Mood::Standing | Mood::Roaming if knows => self.become_(Mood::Startled),
@@ -89,6 +222,7 @@ impl Enemy {
             }
             Mood::Hunting | Mood::Stalking => {
                 let is_enough = away < CLOSE || is_time && rng.below(100) < ENOUGH;
+                let is_enough = is_enough && !self.pushes(around, whom, away);
                 if is_in_reach && is_enough && !self.is_blocked(around, whom) {
                     return self.take_aim(events);
                 }
@@ -103,9 +237,12 @@ impl Enemy {
             Mood::Searching => {
                 self.turn_to(self.stalk.last);
                 let is_wary = self.stalk.is_fresh(WARY);
+                let is_blind = || is_wary && !self.overlooks(around, self.position);
+                // It has gone too far, or who it belongs to has gone on.
+                let is_left = !self.may_go(around, self.position) && self.since > HIDES;
                 if is_in_reach && !self.is_blocked(around, whom) {
                     self.take_aim(events);
-                } else if self.since == HIDES && is_wary && !self.overlooks(around, self.position) {
+                } else if is_left || self.since == HIDES && is_blind() {
                     self.spread(around, rng);
                 } else if self.since > WATCHES {
                     match is_wary {
@@ -137,7 +274,7 @@ impl Enemy {
                 if self.since < self.kind.attack.recover {
                     return;
                 }
-                if self.stalk.left == 0 || self.stalk.shots >= stalks.leaves_after {
+                if !has_gun || self.stalk.left == 0 || self.stalk.shots >= stalks.leaves_after {
                     // They load it behind cover.
                     if self.stalk.left == 0 {
                         self.stalk.left = stalks.holds;
@@ -203,9 +340,7 @@ impl Enemy {
     /// from.
     pub(super) fn spread(&mut self, around: &Around, rng: &mut Rng) {
         self.stalk.shots = 0;
-        let post = self.post(around);
-        let ahead = flat(self.stalk.last - post).normalized() * (SPREADS / 3.0);
-        let ring = (post + ahead, SPREADS);
+        let ring = self.ring(around);
         let found = self.finds(around, rng, ring, |at| self.overlooks(around, at));
         let found = found.or_else(|| self.finds(around, rng, ring, |_| true));
         self.goal = found.unwrap_or(self.position);
