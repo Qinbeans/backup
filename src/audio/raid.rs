@@ -10,8 +10,8 @@ use backup_sim::protocol::{Snapshot, Told};
 use backup_sim::utils::vec3::Vec3;
 use beam::Manager;
 
-use super::bank::{self, Bank, rolls};
-use super::cues::{Cues, MUFFLED, Sounding, Source, is_shot};
+use super::bank::{self, Bank, loudness, rolls};
+use super::cues::{Cues, MUFFLED, Sounding, Source, is_shot, slaps};
 use super::echo::{self, Echoes, Shooter, Shot};
 use crate::config::paths;
 use crate::content::appearance::Appearance;
@@ -22,11 +22,13 @@ use crate::logging::events;
 
 /// How loud a shot is, with everything else at 1. Many of them overlap.
 const SHOTS: f32 = 0.7;
-/// How loud the player's own shots are through a silencer, whatever the gun: clearly above running
-/// steps, and below an open shot, which is at 1.
-const OWN_MUFFLED: f32 = 0.88;
-/// How loud those of others are. Their files are as loud as the player's need to be.
-const OTHERS_MUFFLED: f32 = 0.56;
+/// How loud the player's own shots are through a silencer, whatever the gun: a little above running
+/// steps, and about half of an open shot, which is at 1.
+const OWN_MUFFLED: f32 = 0.45;
+/// How loud those of others are right beside them, whatever the gun as well. An open one is at
+/// `SHOTS * CARRIES`. They are never heard louder than the player's own. How far off enemies hear
+/// them is another matter, and up to the rules.
+const OTHERS_MUFFLED: f32 = 0.95;
 /// How much louder than something quiet a shot is that comes from elsewhere.
 const CARRIES: f32 = 2.2;
 
@@ -431,8 +433,11 @@ impl Sounds {
                     });
                 }
             }
-            let share = match (name == MUFFLED, cue.source) {
-                (true, Source::EnemyGun(_) | Source::FriendGun { .. }) => share * OTHERS_MUFFLED,
+            let share = match (name == MUFFLED, cue.source, from) {
+                (true, Source::EnemyGun(_) | Source::FriendGun { .. }, Some(from)) => {
+                    let far = from.length();
+                    (OTHERS_MUFFLED * slaps(far)).min(OWN_MUFFLED / loudness(far))
+                }
                 _ => share,
             };
             let is_own = matches!(cue.source, Source::EnemySteps(_)) && bank.has("step");

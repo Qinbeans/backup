@@ -66,7 +66,7 @@ fn is_newer(path: &Path) -> bool {
         #[serde(default)]
         version: u32,
     }
-    let of = file::read::<Of>(path).ok().flatten();
+    let of = file::look(path, Ok::<Of, _>).ok().flatten();
     of.is_some_and(|of| of.version > VERSION)
 }
 
@@ -267,8 +267,8 @@ pub struct Locker {
 
 impl Locker {
     /// What was saved, or what everybody starts with. It only fails if the game's own files
-    /// are broken. For whoever `is_online` this is only what was seen last of what they have at the
-    /// server, and it has a file of its own.
+    /// are broken, or if what was saved can neither be read nor put aside. For whoever `is_online`
+    /// this is only what was seen last of what they have at the server, and it has a file of its own.
     pub fn open(is_online: bool) -> Result<Self> {
         match paths::whose(is_online) {
             Ok(folder) => Self::of(&folder),
@@ -295,10 +295,12 @@ impl Locker {
         if is_newer(&path) {
             return None;
         }
-        let kept = read(&path, &locker.catalogue).unwrap_or_else(|error| {
-            file::failed(&error);
-            None
-        });
+        let kept = file::look(&path, |saved| understand(saved, &locker.catalogue)).unwrap_or_else(
+            |error| {
+                file::failed(&error);
+                None
+            },
+        );
         (locker.stash, locker.money, locker.made, locker.was_helped) = kept?;
         Some(locker)
     }
@@ -378,27 +380,18 @@ impl Locker {
         if let Some(folder) = path.parent().filter(|_| path.ends_with(FILE))
             && !path.try_exists().unwrap_or(true)
         {
-            // What an older game has saved, if there is any. It stays as it is.
+            // What an older game has saved, if there is any. It stays as it is. Whoever began anew
+            // because it cannot be read now would never see it again.
+            file::text(&folder.join(OLD_FILE)).context(file::Unreadable("stash"))?;
             locker = Self::kept(folder).unwrap_or(locker);
             locker.path = Some(path);
             return Ok(locker);
         }
-        match read(&path, &locker.catalogue) {
-            Ok(Some((stash, money, made, was_helped))) => {
-                (locker.stash, locker.money, locker.made) = (stash, money, made);
-                locker.was_helped = was_helped;
-            }
-            Ok(None) => {}
-            // It is not broken, and may be all that somebody has.
-            Err(error) if file::is_shut(&error) => {
-                return Err(error.context(file::Advice(
-                    "What you own cannot be read. Close whatever uses it and start again",
-                )));
-            }
-            Err(error) => {
-                file::failed(&error);
-                file::put_aside(&path);
-            }
+        let read = file::read(&path, |saved| understand(saved, &locker.catalogue));
+        let read = read.context(file::Unreadable("stash"))?;
+        if let Some((stash, money, made, was_helped)) = read {
+            (locker.stash, locker.money, locker.made) = (stash, money, made);
+            locker.was_helped = was_helped;
         }
         locker.path = Some(path);
         Ok(locker)
@@ -964,10 +957,7 @@ fn add(
 type Read = (Stash, u32, BTreeSet<String>, bool);
 
 /// Everything goes through the rules again, so a doctored file cannot pack more than fits.
-fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<Read>> {
-    let Some(saved) = file::read(path)? else {
-        return Ok(None);
-    };
+fn understand(saved: Saved, catalogue: &Catalogue) -> Result<Read> {
     let Saved {
         version,
         mut money,
@@ -1069,7 +1059,7 @@ fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<Read>> {
     if version < scopes::IN_TWO_PARTS {
         money = money.saturating_add(scopes::add_mounts(&mut stash, catalogue));
     }
-    Ok(Some((stash, money, made, was_helped)))
+    Ok((stash, money, made, was_helped))
 }
 
 #[cfg(test)]
@@ -1079,6 +1069,7 @@ pub(super) mod tests {
     use backup_sim::player::Mixed;
 
     use super::*;
+    use crate::storage::file::tests::Kept;
 
     /// Without the numbers of things, which are given anew each time.
     fn places(locker: &Locker) -> Vec<(String, String)> {
@@ -1573,14 +1564,15 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn what_cannot_be_read_is_left_alone_and_nothing_new_begins() {
-        let (folder, path) = new_file();
-        // Nobody can read a folder as a file, whoever they are.
-        fs::create_dir_all(&path).unwrap();
-        let error = Locker::at(path.clone()).unwrap_err();
-        assert!(error.to_string().contains("cannot be read"), "{error:#}");
-        assert!(path.is_dir() && !path.with_extension("json.broken").exists());
-        fs::remove_dir_all(folder).unwrap();
+    fn nobody_begins_anew_while_the_stash_of_an_older_game_cannot_be_read() {
+        let kept = Kept::new(OLD_FILE, r#"{"money": 77, "things": []}"#);
+        let folder = kept.path().parent().unwrap().to_owned();
+        let held = kept.make_unreadable();
+        assert!(Locker::of(&folder).unwrap_err().is::<file::Unreadable>());
+        assert!(!folder.join(FILE).exists());
+        drop(held);
+        assert_eq!(Locker::of(&folder).unwrap().money, 77);
+        assert!(kept.is_untouched());
     }
 
     #[test]
@@ -1673,6 +1665,61 @@ pub(super) mod tests {
         let count = |locker: &Locker| locker.stash.things().count();
         assert_eq!(count(&Locker::at(path).unwrap()), count(&locker));
         fs::remove_dir_all(folder).unwrap();
+    }
+
+    /// With so much money in it, and a backpack that was found to bring home.
+    fn away_from(money: u32) -> (Kept, Locker, Locker) {
+        let kept = Kept::new(
+            "stash.json",
+            &format!(r#"{{"money": {money}, "things": []}}"#),
+        );
+        let locker = Locker::at(kept.path()).unwrap();
+        let mut pack = locker.taken_along(Size::new(5, 4)).unwrap();
+        let bag = pack.catalogue.new_item("placeholder:backpack");
+        let back = Place::Worn(Slot::Backpack);
+        pack.stash.add(bag, back, &pack.catalogue).unwrap();
+        (kept, locker, pack)
+    }
+
+    #[test]
+    fn a_stash_that_cannot_be_read_is_not_a_new_one() {
+        let (kept, ..) = away_from(77);
+        let held = kept.make_unreadable();
+        let error = Locker::at(kept.path()).unwrap_err();
+        assert!(error.is::<file::Unreadable>());
+        assert!(error.to_string().starts_with("Your stash cannot be read. "));
+        drop(held);
+        assert!(kept.is_untouched());
+        assert_eq!(Locker::at(kept.path()).unwrap().money, 77);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_broken_stash_that_cannot_be_put_aside_is_not_replaced() {
+        // Such as one that a newer version has written.
+        let text = r#"{"money": 77, "things": [{"kind": "of_later", "in": "elsewhere"}]}"#;
+        let kept = Kept::new("stash.json", text);
+        let held = kept.hold(1);
+        let error = Locker::at(kept.path()).unwrap_err();
+        assert!(error.is::<file::Unreadable>());
+        drop(held);
+        assert!(kept.is_untouched());
+        assert_eq!(Locker::at(kept.path()).unwrap().money, FIRST_MONEY);
+        assert!(kept.is_set_aside());
+    }
+
+    #[test]
+    fn what_came_out_is_not_lost_if_the_stash_cannot_be_read_then() {
+        let (kept, mut locker, pack) = away_from(77);
+        let held = kept.make_unreadable();
+        assert!(pack.send_home().is_err());
+        drop(held);
+        assert!(kept.is_untouched());
+        // The menu has all of it, and saves it.
+        locker.bring_home(&pack).unwrap();
+        let again = Locker::at(kept.path()).unwrap();
+        assert!(again.worn(Slot::Backpack).is_some());
+        assert_eq!(again.money, 77);
     }
 
     #[test]

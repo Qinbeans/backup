@@ -26,6 +26,8 @@ const COUNTS: Duration = Duration::from_secs(60);
 const LOOKS: u32 = 30;
 /// The game takes the flags of `backup::online::launcher` from this version on.
 const TALKS: &str = "0.6.0-rc1";
+const OWN: &str =
+    "What you have had here so far cannot be read. Close whatever uses it and try again";
 
 type Browser = dyn Fn(&str) -> Result<()> + Send + Sync;
 type Changed = dyn Fn(&View) + Send + Sync;
@@ -325,12 +327,14 @@ impl Desk {
 
     fn signed_in(&self) -> Result<Option<String>, Stopped> {
         let (online, server) = self.online().context("There is no server")?;
+        // The account that the game has made for itself, before there was signing in. Without it,
+        // they would not keep what they have.
+        let share = (self.doors.share)();
+        let old =
+            share.map(|share| account::Known::read(&share.join(account::FILE), &online.server));
+        let old = old.transpose().context(OWN)?.flatten();
         let provider = Provider::find(&online.issuer, &online.client_id)?;
         let proof = provider.sign_in(&PORTS, &self.doors.browser, &self.cancel)?;
-        // The account that the game has made for itself, before there was signing in.
-        let share = (self.doors.share)();
-        let old = share
-            .and_then(|share| account::Known::read(&share.join(account::FILE), &online.server));
         let signed = server.sign_in(&SignIn {
             id_token: proof.id_token,
             nonce: proof.nonce,

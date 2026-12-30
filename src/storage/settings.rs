@@ -19,34 +19,30 @@ pub struct Store {
 
 impl Store {
     /// Read them, or start with the usual ones. A file that cannot be understood is put
-    /// aside: unreadable settings are no reason not to play, nor to lose them.
+    /// aside. One that can neither be read nor put aside is left alone, and nothing is saved this
+    /// time. Neither is a reason not to play, nor to lose them.
     pub fn open() -> Self {
         let path = paths::config().map(|folder| folder.join("settings.json"));
         match path {
             Ok(path) => Self::at(path),
             Err(error) => {
                 file::failed(&error);
-                Self::with(Settings::default(), None)
+                Self::unsaved()
             }
         }
     }
 
     fn at(path: PathBuf) -> Self {
-        let mut is_shut = false;
-        let settings: Option<Settings> = file::read(&path).unwrap_or_else(|error| {
-            file::failed(&error);
-            is_shut = file::is_shut(&error);
-            if !is_shut {
-                file::put_aside(&path);
+        match file::read(&path, Ok::<Settings, _>) {
+            Ok(settings) => Self::with(settings.unwrap_or_default().sound(), Some(path)),
+            Err(error) => {
+                file::failed(&error);
+                Self::unsaved()
             }
-            None
-        });
-        // What nobody could read is not written over.
-        let path = (!is_shut).then_some(path);
-        Self::with(settings.unwrap_or_default().sound(), path)
+        }
     }
 
-    /// The usual settings, which are kept nowhere. For tests.
+    /// The usual settings, which are kept nowhere.
     pub fn unsaved() -> Self {
         Self::with(Settings::default(), None)
     }
@@ -172,5 +168,35 @@ mod tests {
         assert_eq!((read.swim, read.field_of_view), (0.5, 90.0));
         assert_eq!(read.wobble, Settings::default().wobble);
         fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_is_never_saved_over() {
+        use crate::storage::file::tests::Kept;
+
+        let kept = Kept::new("settings.json", r#"{"field_of_view": 75.0}"#);
+        let held = kept.make_unreadable();
+        let mut store = Store::at(kept.path());
+        assert_eq!(store.get(), Settings::default());
+        store.change(|settings| settings.field_of_view = 80.0);
+        assert_eq!(store.get().field_of_view, 80.0, "this time");
+        drop(held);
+        drop(store);
+        assert!(kept.is_untouched());
+        assert_eq!(Store::at(kept.path()).get().field_of_view, 75.0);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_broken_file_that_cannot_be_put_aside_is_never_saved_over() {
+        use crate::storage::file::tests::Kept;
+
+        let kept = Kept::new("settings.json", "{ not json");
+        let held = kept.hold(1);
+        let mut store = Store::at(kept.path());
+        drop(held);
+        store.change(|settings| settings.field_of_view = 80.0);
+        drop(store);
+        assert!(kept.is_untouched());
     }
 }

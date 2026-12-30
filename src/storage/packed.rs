@@ -3,6 +3,7 @@
 use std::fs;
 
 use backup_sim::character::Stats;
+#[cfg(feature = "window")]
 use backup_sim::player::Magazines;
 use backup_sim::stash::{Denied, Grid, Id, Place, Refusal, Size, Slot, Stash};
 use backup_sim::utils::rng::Rng;

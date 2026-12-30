@@ -29,6 +29,9 @@ const SNEAKS: f32 = 0.3;
 const GUN_FAR: f32 = 18.0;
 const PORTAL_FAR: f32 = 26.0;
 const BEYOND: f32 = 0.09;
+/// Up to how far off a shot through a silencer is heard as well as an open one is, and from where
+/// on not at all, in metres.
+const SLAPS: [f32; 2] = [60.0, 130.0];
 /// How high the middle of the portal is.
 const PORTAL: Vec3 = Vec3::new(0.0, 0.96, 0.0);
 /// How far below their eyes somebody's hands are, in metres.
@@ -224,6 +227,14 @@ fn carried(ears: Vec3, at: Vec3, most: f32) -> Vec3 {
         return at;
     }
     ears + away * ((most + (far - most) * BEYOND) / far)
+}
+
+/// How much of a shot through a silencer is left, which seems to be this far off as [`carried`] has
+/// it: it is still a slap across a yard, but not across the whole land.
+pub fn slaps(seems: f32) -> f32 {
+    let far = GUN_FAR + (seems - GUN_FAR).max(0.0) / BEYOND;
+    let [from, none] = SLAPS;
+    ((none - far) / (none - from)).clamp(0.0, 1.0)
 }
 
 /// What enemies and the portal sound like.
@@ -764,6 +775,20 @@ mod tests {
         reload: true,
         ..NOTHING
     };
+
+    #[test]
+    fn a_silencer_is_heard_across_a_yard_and_not_across_the_land() {
+        use crate::audio::bank::loudness;
+
+        let heard = |far: f32| {
+            let seems = carried(Vec3::ZERO, Vec3::new(far, 0.0, 0.0), GUN_FAR).length();
+            slaps(seems) * loudness(seems)
+        };
+        assert!(heard(10.0) > heard(25.0) && heard(25.0) > heard(50.0));
+        assert!(heard(50.0) > 0.06, "{}", heard(50.0));
+        assert!(heard(100.0) < heard(50.0) / 2.0);
+        assert_eq!(heard(140.0), 0.0);
+    }
 
     #[test]
     fn a_shot_the_trigger_and_then_the_case() {

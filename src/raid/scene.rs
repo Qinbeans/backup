@@ -1859,12 +1859,17 @@ impl Playing {
             .show(sight, &self.lights, self.script.is_some(), manager)
     }
 
-    /// The fire of those that have any: a small one at the lance, or what they spray. And the smoke of machines.
+    /// The fire of those that have any: a small one at the lance, or what they spray. And the smoke of machines and hot guns.
     fn burn(&mut self, delta: f32, eye: Vec3) {
         let now = self.raid.state();
         self.shells.retain(|shell| shell.is_there(now.step));
         for shell in &self.shells {
             self.flames.trail(shell.at(now.step), delta);
+        }
+        for (_, friend) in &mut self.friends {
+            if let Some((at, much)) = friend.smokes(delta) {
+                self.flames.wisp(at, much, delta);
+            }
         }
         for (enemy, creature) in now.enemies.iter().zip(&self.creatures) {
             if let Some(at) = enemy.as_ref().and_then(|enemy| creature.smokes(enemy)) {
@@ -2073,6 +2078,8 @@ impl Playing {
             motion: Motion::of(&now.hands, fired, doing),
             flash: self.effects.flash(step),
             ejects,
+            shots: self.effects.shots(),
+            looks: [looking.yaw, pitch],
         };
         let flash = self.effects.light(step);
         self.stage.shader.flash(flash);

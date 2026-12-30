@@ -10,11 +10,13 @@ use super::dot::{Dot, Eye, Through, scoped};
 use super::flash::{self, Flash};
 use super::motion::Belongs;
 use super::plan::{Plan, Planned, VOXEL, is_seen};
-use super::scope::Lens;
+use super::scope::{self, Lens};
+use super::smoke::Smoke;
 use crate::content::pack::CANTED;
 use crate::content::{kit, pack};
 use crate::render::shaders::{Reticle, WorldShader};
 use crate::render::view::vector;
+use crate::utils::rotation::Rotation;
 
 struct Part {
     mesh: Mesh3D,
@@ -38,6 +40,9 @@ pub struct Gun {
     lens: Option<Lens>,
     flash: Flash,
     casings: Casings,
+    smoke: Smoke,
+    /// Where its muzzle was shown last.
+    muzzle: Option<Vec3>,
     carry: Carry,
 }
 
@@ -84,6 +89,8 @@ impl Gun {
             lens: None,
             flash: Flash::new(&own, flash::NEAR, camera, shader, manager)?,
             casings: Casings::new(&own, plan.throws_shells, camera, shader, manager)?,
+            smoke: Smoke::new(&own, camera, shader, manager)?,
+            muzzle: None,
             carry: Carry::default(),
             plan,
         })
@@ -100,7 +107,12 @@ impl Gun {
         (tint, eye): (Color, &Eye),
         arms: &mut Arms,
     ) -> Vec<Beam> {
-        let carried = self.carry.follow(&self.plan, moment, delta);
+        let mut carried = self.carry.follow(&self.plan, moment, delta);
+        if eye.through.scoped >= 1.0
+            && let Some(glass) = self.opening(&carried)
+        {
+            carried.held.by += scope::steadied(glass, eye.near);
+        }
         arms.show(&self.plan, &carried, moment, delta, tint);
         for part in &self.parts {
             let at = in_hand(&self.plan.shape, carried.held, carried.placed[part.piece]);
@@ -150,6 +162,7 @@ impl Gun {
             let muzzle = self.on_piece(&carried, "muzzle", muzzle);
             let flash = flash.filter(|_| self.plan.flash > 0.0);
             self.flash.show(flash, muzzle, carried.held.turn);
+            self.muzzle = Some(muzzle);
         }
         if let (Some(shot), Some(port)) = (ejects, self.plan.point("port")) {
             self.casings.throw(carried.held.put(port), shot);
@@ -170,6 +183,23 @@ impl Gun {
             }
         });
         shines.collect()
+    }
+
+    /// So many shots were fired with it.
+    pub fn heat(&mut self, shots: u32) {
+        self.smoke.fire(shots, self.plan.throws_shells);
+    }
+
+    /// Show the smoke of it once it is too hot. The view has turned by `turned` in these `delta`
+    /// seconds.
+    pub fn smoke(&mut self, turned: Rotation, aimed: f32, delta: f32, tint: Color) {
+        self.smoke.update(self.muzzle, aimed, turned, delta);
+        self.smoke.show(tint);
+    }
+
+    /// It is not in the hands for `delta` seconds.
+    pub fn cool(&mut self, delta: f32) {
+        self.smoke.update(None, 0.0, Rotation::NONE, delta);
     }
 
     /// Where something is that is on the same piece as a named point, and in metres from the
@@ -205,10 +235,15 @@ impl Gun {
         dot.map_or_else(String::new, |dot| dot.says(setting))
     }
 
+    /// Where the middle of the glass that enlarges is, seen from the eye.
+    fn opening(&self, carried: &Carried) -> Option<Vec3> {
+        let (point, middle) = self.plan.opens()?;
+        Some(self.on_piece(carried, point, middle))
+    }
+
     fn lens(&self, carried: &Carried, eye: &Eye) -> Option<Lens> {
         let radius = (self.plan.enlarges()? + 0.5) * VOXEL;
-        let (point, middle) = self.plan.opens()?;
-        let glass = self.on_piece(carried, point, middle);
+        let glass = self.opening(carried)?;
         let ahead = carried.held.turn.turn(Vec3::new(0.0, 0.0, -1.0));
         let on_screen = |at: Vec3| [at.x, at.y].map(|side| side / (-at.z).max(0.03) * eye.near);
         Some(Lens {
@@ -232,7 +267,8 @@ impl Gun {
     /// Nothing of it is drawn any more.
     pub fn leave(self, camera: &Camera3D) {
         let parts = self.parts.iter().map(|part| &part.mesh);
-        let rest = self.casings.nodes().chain([self.flash.node()]);
+        let rest = self.casings.nodes().chain(self.smoke.nodes());
+        let rest = rest.chain([self.flash.node()]);
         for node in parts.chain(rest) {
             camera.remove(node);
         }
@@ -246,6 +282,8 @@ impl Gun {
         self.lens = None;
         self.casings.hide();
         self.flash.hide();
+        self.smoke.hide();
+        self.muzzle = None;
         self.carry.put_away();
     }
 }

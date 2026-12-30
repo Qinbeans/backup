@@ -16,6 +16,7 @@ use super::body::{Body, Dress, Front};
 use super::creature::{FIRE, FLASHES, GLOW};
 use super::hands::CANTED_BY;
 use super::hands::flash::Flash;
+use super::hands::smoke::Heat;
 use super::level::{Lights, to_color};
 use super::shaders::WorldShader;
 use super::vision::{Sees, warmth};
@@ -69,6 +70,7 @@ pub struct Friend {
     flash: Flash,
     /// How many shots they have fired, so that no two look the same, and the step of the last one.
     shots: (u32, Option<u64>),
+    heat: Heat,
     /// The steps at which they were hit last, and died.
     hurt: Option<u64>,
     died: Option<u64>,
@@ -156,6 +158,7 @@ impl Friend {
             armed: [of(0)?, of(1)?],
             flash: Flash::new(&format!("friend {who}"), FIRE, camera, shader, manager)?,
             shots: (0, None),
+            heat: Heat::default(),
             hurt: None,
             died: None,
             pointed: Cell::new(None),
@@ -218,7 +221,12 @@ impl Friend {
     /// Take in what they did, or what happened to them, at a step.
     pub fn follow(&mut self, event: &Event, step: u64) {
         match event {
-            Event::Fired { .. } => self.shots = (self.shots.0.wrapping_add(1), Some(step)),
+            Event::Fired { weapon, .. } => {
+                self.shots = (self.shots.0.wrapping_add(1), Some(step));
+                let armed = self.armed.get(usize::from(*weapon));
+                let front = armed.and_then(|armed| armed.front.as_ref());
+                self.heat.fire(1, front.is_some_and(|front| front.shells));
+            }
             Event::Hurt { wound, .. } | Event::Hobbled { wound } | Event::Fell { wound } => {
                 self.hurt = Some(step);
                 if wound.killed {
@@ -316,6 +324,13 @@ impl Friend {
         let mends = player.treating.map_or(0.0, |one| one.lowered());
         let much = much * (1.0 - mends);
         much * much * (3.0 - 2.0 * much)
+    }
+
+    /// Where their gun smokes and how much, if it was fired too quickly and is shown. To be asked once
+    /// for each picture, `delta` seconds after the last.
+    pub fn smokes(&mut self, delta: f32) -> Option<(Vec3, f32)> {
+        self.heat.cool(delta);
+        Some((self.pointed.get()?.muzzle, self.heat.smokes()?))
     }
 
     /// Where their shots come out, also while nothing is drawn of them.
