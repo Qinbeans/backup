@@ -26,6 +26,9 @@ const BITS: usize = 400;
 /// Puffs are clouds of so many small cubes, in a few shapes. A cube is two or three voxels wide.
 const CUBES: usize = 16;
 const SHAPES: usize = 5;
+/// Nearer than this, in metres, each cube is some smaller ones, or it would look like a plate.
+const FINE: f32 = 4.5;
+const SPLITS: i32 = 3;
 const PUFF_VOXEL: f32 = 0.021;
 /// How far from the middle of a puff its cubes are, in voxels.
 const LOOSE: f32 = 8.0;
@@ -67,6 +70,8 @@ enum What {
 
 struct Piece {
     mesh: Mesh3D,
+    /// Shown in its place when it is near.
+    fine: Option<Mesh3D>,
     what: What,
     at: Vec3,
     speed: Vec3,
@@ -100,36 +105,59 @@ fn cloud(rng: &mut Rng) -> Vec<Part> {
     (0..CUBES).map(cube).collect()
 }
 
+/// The same cloud with some small cubes in place of each, and gaps between them.
+fn finer(cloud: &[Part], rng: &mut Rng) -> Vec<Part> {
+    let mut fine = Vec::new();
+    for (low, high, shade) in cloud {
+        let wide = (high[0] - low[0]) * SPLITS;
+        for _ in 0..wide {
+            let at = low.map(|n| n * SPLITS + rng.below(wide as u32) as i32);
+            fine.push((at, at.map(|n| n + 2), *shade));
+        }
+    }
+    fine
+}
+
 impl Pieces {
     pub fn new(camera: &Camera3D, shader: &WorldShader, manager: &Manager) -> Result<Self> {
         let mut rng = Rng::new(0x5_0_1d);
         let shapes: Vec<_> = (0..SHAPES).map(|_| cloud(&mut rng)).collect();
-        let piece = |name: String, key: String, parts: &[Part], voxel| {
+        let fine: Vec<_> = shapes.iter().map(|shape| finer(shape, &mut rng)).collect();
+        let node = |name: String, key: String, parts: &[Part], voxel| {
             let mesh = boxes::closed(parts, voxel).upload()?;
             let mesh = Mesh3D::new(manager, &name, &key, mesh, vector(Vec3::ZERO));
             mesh.set_shader(&shader.shader);
             mesh.set_active(false);
             camera.add(&mesh);
-            anyhow::Ok(Piece {
-                mesh,
-                what: What::Flash,
-                at: Vec3::ZERO,
-                speed: Vec3::ZERO,
-                age: None,
-                lasts: 0.0,
-                size: 1.0,
-                turned: 0.0,
-                light: [0.0; 3],
-                has_bounced: false,
-                rests: false,
-            })
+            anyhow::Ok(mesh)
+        };
+        let piece = |mesh: Mesh3D, fine: Option<Mesh3D>| Piece {
+            mesh,
+            fine,
+            what: What::Flash,
+            at: Vec3::ZERO,
+            speed: Vec3::ZERO,
+            age: None,
+            lasts: 0.0,
+            size: 1.0,
+            turned: 0.0,
+            light: [0.0; 3],
+            has_bounced: false,
+            rests: false,
         };
         let puff = |i: usize| {
             let shape = i % SHAPES;
             let key = format!("puff {shape}");
-            piece(format!("puff {i}"), key, &shapes[shape], PUFF_VOXEL)
+            let near = format!("fine {key}");
+            let voxel = PUFF_VOXEL / SPLITS as f32;
+            let near = node(format!("fine puff {i}"), near, &fine[shape], voxel)?;
+            let mesh = node(format!("puff {i}"), key, &shapes[shape], PUFF_VOXEL)?;
+            anyhow::Ok(piece(mesh, Some(near)))
         };
-        let bit = |i| piece(format!("blast bit {i}"), "blast bit".into(), &BIT, 0.5);
+        let bit = |i| {
+            let mesh = node(format!("blast bit {i}"), "blast bit".into(), &BIT, 0.5)?;
+            anyhow::Ok(piece(mesh, None))
+        };
         Ok(Self {
             puffs: (0..PUFFS).map(puff).collect::<Result<_>>()?,
             bits: (0..BITS).map(bit).collect::<Result<_>>()?,
@@ -170,6 +198,7 @@ impl Piece {
         let Some(age) = self.age.filter(|age| *age < self.lasts) else {
             if self.age.take().is_some() {
                 self.mesh.set_active(false);
+                self.fine.iter().for_each(|mesh| mesh.set_active(false));
             }
             return;
         };
@@ -179,8 +208,6 @@ impl Piece {
         }
         let part = age / self.lasts;
         let far = (self.at - eye).length();
-        self.mesh.set_active(far > NEAR);
-        self.mesh.set_position(vector(self.at));
         let pose = (age * POSES).floor();
         let mut turn = [self.turned, self.turned * 1.7, 0.0];
         let (size, color, shines) = match self.what {
@@ -232,8 +259,6 @@ impl Piece {
                 (size, GLOWS[at.min(GLOWS.len() - 1)], true)
             }
         };
-        self.mesh.set_scale(vector(size));
-        self.mesh.set_euler(turn[0], turn[1], turn[2]);
         let tint = match shines {
             // Half is neutral.
             true => {
@@ -245,7 +270,17 @@ impl Piece {
                 Color::rgb(lit(0), lit(1), lit(2))
             }
         };
-        self.mesh.set_tint(tint);
+        let is_fine = far < FINE && self.fine.is_some();
+        self.mesh.set_active(far > NEAR && !is_fine);
+        let mut shown = &self.mesh;
+        if let Some(fine) = &self.fine {
+            fine.set_active(far > NEAR && is_fine);
+            shown = if is_fine { fine } else { shown };
+        }
+        shown.set_position(vector(self.at));
+        shown.set_scale(vector(size));
+        shown.set_euler(turn[0], turn[1], turn[2]);
+        shown.set_tint(tint);
     }
 
     /// Walls, ground and ceilings stop all of it.
