@@ -1,0 +1,24 @@
+{
+  "id": "mk67",
+  "name": "Mk67",
+  "description": "The usual one. The same number of splinters goes everywhere, so whoever is near and sees it gets some.",
+  "price": 280,
+  "tags": [
+    "grenade"
+  ],
+  "model": "mk67.vox",
+  "grenade": {
+    "fuse_ms": 4500,
+    "speed": 19.0,
+    "bursts": {
+      "damage": 110,
+      "reach": 3.5,
+      "splinters": {
+        "count": 400,
+        "damage": 30,
+        "penetration": 14,
+        "reach": 18
+      }
+    }
+  }
+}

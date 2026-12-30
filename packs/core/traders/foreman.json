@@ -91,9 +91,12 @@
     "core:jukebox_barrel", "core:jukebox_long_barrel", "core:jukebox_stock", "core:reptile_grip",
     "core:sherry_bomb", "core:sherry_bomb_xrc", "core:pork_shop", "core:xrc_barrel", "core:xrc_stub",
     "core:xrc_7_62_barrel", "core:xrc_7_62_long_barrel", "core:xrc_stock", "core:xrc_trigger",
-    "core:straight_answer"
+    "core:straight_answer",
+    "core:g5", "core:mk2", "core:mk67", "core:mk11", "core:gn", "core:go",
+    "core:mkgl", "core:mkgl_sight", "core:mkgl_grip", "core:mkgl_rail_handguard", "core:mkgl_wire_stock", "core:mkgl_buffer_tube", "core:mn40gl", "core:mn40gl_sight", "core:mn40gl_rail", "core:c11", "core:c11_scope", "core:c11_drum_magazine",
+    "core:40mm_he", "core:40mm_dual", "core:40mm_buckshot", "core:35mm_he", "core:35mm_armour_piercing", "core:35mm_splinter"
   ],
-  "buys": ["gun", "attachment", "magazine", "ammo"],
+  "buys": ["gun", "attachment", "magazine", "ammo", "grenade"],
   "asks": 100,
   "pays": 40
 }

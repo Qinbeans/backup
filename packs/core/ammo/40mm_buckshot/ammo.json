@@ -1,0 +1,18 @@
+{
+  "id": "40mm_buckshot",
+  "name": "40 mm buckshot",
+  "description": "Twenty pellets and no waiting. For whoever has come too near for the other ones.",
+  "tags": [
+    "ammo"
+  ],
+  "price": 480,
+  "calibre": "core:40mm",
+  "pellets": 20,
+  "damage": 14,
+  "penetration": 11,
+  "speed": 250,
+  "pattern": 1.0,
+  "recoil": 1.1,
+  "loud": 3.0,
+  "stack": 4
+}

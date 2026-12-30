@@ -1,0 +1,25 @@
+{
+  "id": "go",
+  "name": "GO",
+  "description": "Like the GN, it goes off where it hits something. Twice as heavy, and its splinters get a long way. Have a wall before you throw it.",
+  "price": 390,
+  "tags": [
+    "grenade"
+  ],
+  "model": "go.vox",
+  "grenade": {
+    "fuse_ms": 3700,
+    "wakes_ms": 1000,
+    "speed": 17.5,
+    "bursts": {
+      "damage": 80,
+      "reach": 3.5,
+      "splinters": {
+        "count": 300,
+        "damage": 38,
+        "penetration": 17,
+        "reach": 21
+      }
+    }
+  }
+}

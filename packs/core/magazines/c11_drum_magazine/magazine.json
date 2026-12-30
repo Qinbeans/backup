@@ -1,0 +1,10 @@
+{
+  "id": "c11_drum_magazine",
+  "name": "C11 drum",
+  "description": "A drum for three rounds. Full, it weighs more than some guns.",
+  "tags": ["magazine"],
+  "price": 260,
+  "calibres": ["core:35mm"],
+  "holds": 3,
+  "part_of": "core:c11"
+}

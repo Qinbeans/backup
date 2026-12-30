@@ -1,0 +1,9 @@
+{
+  "id": "mkgl_rail_handguard",
+  "name": "MkGL rail handguard",
+  "description": "The same old launcher, but with rails. Room for a torch, a laser and a grip of your choice.",
+  "price": 420,
+  "tags": ["attachment"],
+  "model": "mkgl_rail_handguard.vox",
+  "changes": {"raise_ms": 1.04}
+}

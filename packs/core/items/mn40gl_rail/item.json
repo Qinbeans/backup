@@ -1,0 +1,11 @@
+{
+  "_": "launcher: the weapon that hangs there, with everything it comes with but its stock.",
+  "id": "mn40gl_rail",
+  "name": "MN40GL Mk2, for rails",
+  "description": "The same launcher without its stock. It hangs under a rifle and has a trigger of its own. You will feel it in your left arm.",
+  "price": 2100,
+  "tags": ["attachment", "launcher"],
+  "model": "mn40gl_rail.vox",
+  "launcher": "core:mn40gl",
+  "changes": {"raise_ms": 1.28, "draw_ms": 1.25, "recoil": 0.9, "hip": 1.1}
+}

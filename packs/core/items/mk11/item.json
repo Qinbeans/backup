@@ -1,0 +1,18 @@
+{
+  "id": "mk11",
+  "name": "Mk11",
+  "description": "All blast and nothing that flies off it. In a room or a tunnel nobody stays on their feet, and around the corner you are safe.",
+  "price": 340,
+  "tags": [
+    "grenade"
+  ],
+  "model": "mk11.vox",
+  "grenade": {
+    "fuse_ms": 4500,
+    "speed": 19.0,
+    "bursts": {
+      "damage": 210,
+      "reach": 5.0
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "id": "gn",
+  "name": "GN",
+  "description": "Goes off where it hits something, once it has flown for a second. Few splinters that do not get far: you can throw it from the open.",
+  "price": 300,
+  "tags": [
+    "grenade"
+  ],
+  "model": "gn.vox",
+  "grenade": {
+    "fuse_ms": 3700,
+    "wakes_ms": 1000,
+    "speed": 21.0,
+    "bursts": {
+      "damage": 100,
+      "reach": 3.5,
+      "splinters": {
+        "count": 280,
+        "damage": 18,
+        "penetration": 8,
+        "reach": 10
+      }
+    }
+  }
+}

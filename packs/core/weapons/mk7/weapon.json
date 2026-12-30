@@ -48,7 +48,7 @@
     "magnifier": ["core:eyeotek_g30", "core:apollo_micro_d3x"],
     "left": ["core:shurfire_torch"],
     "right": ["core:lazer_box", "core:peck_15"],
-    "under": ["core:slanted_foregrip", "core:finger_stop", "core:leaning_tower", "core:crooked_stub"]
+    "under": ["core:slanted_foregrip", "core:finger_stop", "core:leaning_tower", "core:crooked_stub", "core:mn40gl_rail"]
   },
   "comes_with": {
     "sight": "core:dna_irons",

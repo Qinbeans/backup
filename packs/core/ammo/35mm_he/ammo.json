@@ -1,0 +1,29 @@
+{
+  "id": "35mm_he",
+  "name": "35 mm HE",
+  "description": "The usual one for the C11. It is there before they have heard it.",
+  "tags": [
+    "ammo"
+  ],
+  "price": 1500,
+  "calibre": "core:35mm",
+  "pellets": 1,
+  "damage": 90,
+  "penetration": 18,
+  "speed": 190,
+  "pattern": 0.0,
+  "recoil": 1.0,
+  "loud": 2.6,
+  "stack": 4,
+  "bursts": {
+    "damage": 105,
+    "reach": 3.5,
+    "splinters": {
+      "count": 260,
+      "damage": 28,
+      "penetration": 13,
+      "reach": 12
+    }
+  },
+  "wakes_m": 16
+}

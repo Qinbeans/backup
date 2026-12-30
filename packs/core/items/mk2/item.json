@@ -1,0 +1,24 @@
+{
+  "id": "mk2",
+  "name": "Mk2",
+  "description": "Old cast iron. It breaks into a few heavy pieces that go through soft armour, and get far. It takes its time.",
+  "price": 230,
+  "tags": [
+    "grenade"
+  ],
+  "model": "mk2.vox",
+  "grenade": {
+    "fuse_ms": 4800,
+    "speed": 17.0,
+    "bursts": {
+      "damage": 75,
+      "reach": 3.0,
+      "splinters": {
+        "count": 190,
+        "damage": 52,
+        "penetration": 22,
+        "reach": 24
+      }
+    }
+  }
+}

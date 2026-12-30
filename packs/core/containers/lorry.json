@@ -4,6 +4,9 @@
   "says": "In the lorry",
   "full": 85,
   "things": [
+    {"item": "core:40mm_buckshot", "loot": 5, "count": [1, 4]},
+    {"item": "core:g5", "loot": 6},
+    {"item": "core:mk2", "loot": 4},
     {"item": "core:scrap", "loot": 80},
     {"item": "core:wiring", "loot": 60},
     {"item": "core:nuts_and_bolts", "loot": 55},

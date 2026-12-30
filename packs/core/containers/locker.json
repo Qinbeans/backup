@@ -4,6 +4,7 @@
   "says": "In the locker",
   "full": 75,
   "things": [
+    {"item": "core:mk11", "loot": 2},
     {"item": "core:9mm", "loot": 50, "count": [20, 50]},
     {"item": "core:9mm_hollow_point", "loot": 28, "count": [10, 30]},
     {"item": "core:00_buck", "loot": 30, "count": [5, 15]},

@@ -4,6 +4,13 @@
   "says": "In the gun case",
   "full": 100,
   "things": [
+    {"item": "core:40mm_he", "loot": 6, "count": [1, 3]},
+    {"item": "core:40mm_dual", "loot": 3, "count": [1, 2]},
+    {"item": "core:35mm_he", "loot": 2, "count": [1, 3]},
+    {"item": "core:mn40gl", "loot": 1},
+    {"item": "core:mk67", "loot": 7},
+    {"item": "core:gn", "loot": 4},
+    {"item": "core:go", "loot": 3},
     {"item": "core:5_56_green_tip", "loot": 50, "count": [20, 40]},
     {"item": "core:5_56_armour_piercing", "loot": 30, "count": [10, 30]},
     {"item": "core:300_blk_copper", "loot": 22, "count": [10, 20]},
