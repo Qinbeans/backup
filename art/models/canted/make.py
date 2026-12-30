@@ -59,6 +59,8 @@ def plan_b_irons():
     ring = U ** 2 + V ** 2
     rear.put(rolled((-3, 3), (-3, 3), (-9.5, -4)), BLACK)
     rear.put((ring < 24) & (Y > -1) & (Y < 1), BLACK).put((ring < 8) & (Y > -2) & (Y < 2), 0)
+    # Room for the low notch on the hind leg cover, which ends where this one is held.
+    front.put(box(4, (NEAR, NEAR + 3), (RAIL, RAIL + 3)), 0)
     front.put(rolled((-4.6, 4.6), (NEAR - 2, NEAR + 2), (-9.5, -5)), BLACK)
     front.put(rolled((-4.8, 4.8), (NEAR - 1, NEAR + 1), (-6, 3)) & (abs(U) > 3.1), BLACK)
     front.put(rolled((-0.8, 0.8), (NEAR - 1, NEAR + 1), (-6, 0.3)), BLACK_EDGE).paint(rolled((-0.8, 0.8), (NEAR - 1, NEAR), (-1.4, 0.3)), WHITE)

@@ -66,6 +66,8 @@ r.put(tube(8.6, (4, 12), 84), PART).put(tube(9.4, (0, 6), 84), RUBBER).put(tube(
 r.put(block((-14, -10), (28, 44), (74, 92)), PART).put(cross(2.4, (-17, -14), 36, 86), RUBBER_LIGHT)
 r.paint((X < -13) & (Z > 76) & (Z < 78) & (Y > 32) & (Y < 40), RED)
 r.put((X ** 2 + (Y - 30) ** 2 < 36) & (Z > 97) & (Z < 100), PART).paint((abs(X) > 9) & (Z > 81) & (Z < 82) & (X > 0), EDGE)
+# A corner is cut off, where a second sight beside it reaches in.
+r.put((X > 8) & (Y < 14) & (Z < 73), 0)
 r.paint((Y > 10) & (Y < 11) & (Z > 68), EDGE)
 
 # A flat tan box beside the rail, with three little windows in front.
