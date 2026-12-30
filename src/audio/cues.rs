@@ -283,6 +283,9 @@ fn others(me: u8, before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cu
                     Did::Charged => continue,
                     Did::Crashed => (Source::Enemy(who), "crash"),
                     Did::Died => (Source::Enemy(who), "die"),
+                    // Something in it fills up, and then it beeps.
+                    Did::Signalled => (Source::Enemy(who), "wind_up"),
+                    Did::Called => (Source::Enemy(who), "notice"),
                 };
                 add(source, name, Some(at));
             }

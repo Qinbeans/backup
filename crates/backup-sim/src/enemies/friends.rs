@@ -2,7 +2,7 @@
 //! of another faction. Of several players it is the same with whoever is in the way to one of them.
 
 use super::behaviour::Blow;
-use super::{Enemy, Foe, HitBox, Whom};
+use super::{Call, Enemy, Foe, HitBox, Whom};
 use crate::health::{Limb, Side, Wound};
 use crate::party::Party;
 use crate::protocol::{By, Did, Event, Events, Harm};
@@ -16,6 +16,8 @@ pub(crate) struct Friends<'a> {
     pub struck: Vec<Struck>,
     /// Players who stood in fire that was meant for another one.
     pub burnt: Vec<(Foe, Blow)>,
+    /// What the others get to know of.
+    pub calls: Vec<Call>,
 }
 
 /// Who was hit, and where.

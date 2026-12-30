@@ -47,6 +47,7 @@ fn deer() -> Kind {
             far: 60.0,
         }),
         stalks: None,
+        calls: None,
         attack: Attack {
             reach: 1.0,
             wind_up: 1,

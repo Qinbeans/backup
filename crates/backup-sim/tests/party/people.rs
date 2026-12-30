@@ -49,6 +49,7 @@ pub fn gunner() -> Kind {
         startled: 20,
         flees: None,
         stalks: None,
+        calls: None,
         attack: Attack {
             reach: 20.0,
             wind_up: 30,

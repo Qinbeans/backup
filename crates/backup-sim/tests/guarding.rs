@@ -63,6 +63,7 @@ fn kind(role: Role, sees: f32) -> Kind {
         tracks: false,
         startled: 20,
         flees: None,
+        calls: None,
         stalks: Some(Stalks {
             role,
             notices: 90,

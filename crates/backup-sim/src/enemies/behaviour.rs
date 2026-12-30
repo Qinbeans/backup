@@ -85,6 +85,8 @@ pub enum Mood {
     Stalking,
     /// Has just let a shell fly.
     Lobbing,
+    /// About to call others to somebody whom it sees.
+    Calling,
 }
 
 /// Where it is and what time it is.
@@ -231,6 +233,8 @@ impl Enemy {
                         events.push(did(Did::WoundUp));
                         self.become_(Mood::WindingUp);
                     }
+                } else if sees && !is_near && self.is_to_call(whom) {
+                    self.begins_to_call(events);
                 } else if sees && !is_near && self.charges(around, whom) {
                     events.push(did(Did::Braced));
                     self.become_(Mood::Bracing);
@@ -338,6 +342,7 @@ impl Enemy {
                     self.become_(Mood::Hunting);
                 }
             }
+            Mood::Calling => self.call(around, whom, sees, events),
             // Only whoever hunts does this.
             Mood::Searching | Mood::Stalking | Mood::Lobbing | Mood::Dead => {}
         }
@@ -702,5 +707,6 @@ wire!(
         Searching,
         Stalking,
         Lobbing,
+        Calling,
     }
 );

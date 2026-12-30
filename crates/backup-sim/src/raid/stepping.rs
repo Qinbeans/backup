@@ -125,6 +125,7 @@ impl Raid {
             let mut ways = self.paths.iter_mut();
             let ways = ways.find(|(body, _)| *body == enemy.kind().body);
             let (mut blow, mut struck, mut burnt) = (None, Vec::new(), Vec::new());
+            let mut calls = Vec::new();
             if let Some((_, paths)) = ways {
                 let mut around = Around {
                     level: &self.level,
@@ -135,6 +136,7 @@ impl Raid {
                         party,
                         struck,
                         burnt,
+                        calls,
                     },
                     players: &players,
                     seed: self.seed,
@@ -142,6 +144,12 @@ impl Raid {
                 };
                 blow = enemy.step(&mut around, events);
                 (struck, burnt) = (around.friends.struck, around.friends.burnt);
+                calls = around.friends.calls;
+            }
+            for call in &calls {
+                for other in enemies.iter_mut().flatten() {
+                    other.answer(call, events);
+                }
             }
             let is_harmless = struck.is_empty() && burnt.is_empty() && blow.is_none();
             for one in struck {

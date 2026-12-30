@@ -49,6 +49,7 @@ fn enemy(hits: Option<u8>) -> Kind {
         startled: 30,
         flees: None,
         stalks: None,
+        calls: None,
         attack: Attack {
             reach: if hits.is_some() { 20.0 } else { 1.4 },
             wind_up: 20,

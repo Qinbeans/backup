@@ -185,6 +185,9 @@ pub enum Did {
     Charged,
     Crashed,
     Died,
+    /// It is about to call others to a player whom it sees, and it has.
+    Signalled,
+    Called,
 }
 
 /// How somebody is hurt.
@@ -252,7 +255,7 @@ wire!(
         Player(who),
     }
 );
-wire!(enum Did { Noticed, Stepped { surface }, WoundUp, Swung, Fired, Sprayed, Braced, Charged, Crashed, Died });
+wire!(enum Did { Noticed, Stepped { surface }, WoundUp, Swung, Fired, Sprayed, Braced, Charged, Crashed, Died, Signalled, Called });
 wire!(
     enum Harm {
         Blow,

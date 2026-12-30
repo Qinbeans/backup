@@ -171,7 +171,13 @@ impl Creature {
                 self.shots += 1;
             }
             Did::WoundUp | Did::Braced => self.has_struck = false,
-            Did::Noticed | Did::Stepped { .. } | Did::Charged | Did::Crashed | Did::Died => {}
+            Did::Noticed
+            | Did::Stepped { .. }
+            | Did::Charged
+            | Did::Crashed
+            | Did::Died
+            | Did::Signalled
+            | Did::Called => {}
         }
     }
 
@@ -268,7 +274,11 @@ impl Creature {
 
     /// Where its lamp is, if it has one that is on, also if nobody sees the rest of it.
     pub fn shining(&self, [before, now]: [&Enemy; 2], [part, time]: [f32; 2]) -> Option<Shining> {
-        let (piece, at) = self.machine.as_ref()?.lamp.filter(|_| !now.is_dead())?;
+        let (piece, at) = self
+            .machine
+            .as_ref()?
+            .lamp
+            .filter(|_| machine::is_lit(now))?;
         let stance = self.stance(before, now, part, time);
         Some(machine::shining(self.body.put(&stance, piece, at)))
     }
@@ -319,7 +329,7 @@ impl Creature {
         };
         self.body.show(&stance, &lit, &is_there);
         if let Some(machine) = &self.machine {
-            let lamp = machine.lamp.filter(|_| !now.is_dead());
+            let lamp = machine.lamp.filter(|_| machine::is_lit(now));
             machine.glow(lamp.map(|(piece, at)| self.body.put(&stance, piece, at)));
         }
         let nozzle = self.nozzle;

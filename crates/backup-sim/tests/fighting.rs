@@ -55,6 +55,7 @@ fn bandit() -> Kind {
         startled: 30,
         flees: None,
         stalks: None,
+        calls: None,
         attack: Attack {
             reach: 1.4,
             wind_up: 40,
@@ -1047,6 +1048,7 @@ fn quick_shot() -> Kind {
         startled: 1,
         flees: None,
         stalks: None,
+        calls: None,
         attack,
         ..bandit()
     }
@@ -1181,6 +1183,7 @@ fn fire_burns_everybody_who_stands_in_it() {
         startled: 1,
         flees: None,
         stalks: None,
+        calls: None,
         attack: Attack {
             reach: 5.0,
             wind_up: 20,
