@@ -15,6 +15,7 @@ use crate::loot::Deed;
 use crate::menus::fits;
 use crate::menus::needs::{self, Needs};
 use crate::menus::places;
+use crate::menus::refill;
 use crate::storage::stash::Locker;
 
 /// Where a part would come from.
@@ -26,9 +27,9 @@ pub enum From {
     Yours(Id, Option<&'static str>),
     /// This trader sells it for so much, by its kind.
     Trader(&'static str, u32, &'static str),
-}
     /// So many that traders sell, which are not shown yet.
     Folded(usize),
+}
 
 /// A part that goes to a place.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -62,17 +63,17 @@ pub struct Spot {
     /// Its number.
     pub at: u8,
     pub name: String,
-    /// Where it is, in metres from the middle of the gun.
     /// The same as the pack calls it.
     pub place: String,
+    /// Where it is, in metres from the middle of the gun.
     pub point: Vec3,
     /// What is there.
     pub part: Option<Id>,
     /// What has to go on first, if the place is not there yet.
     pub waits: Option<String>,
-}
     /// The places that wait for something that goes here.
     pub brings_to: Vec<u8>,
+}
 
 /// Where a place is that the model does not tell of, from its middle: what is worn has its plates in
 /// front and behind, and goggles on the brow. Any other is in the middle.
@@ -121,21 +122,21 @@ pub fn places(locker: &Locker, gun: Id) -> Result<Vec<Spot>> {
         Spot {
             at,
             name,
-            point: Vec3::new(x * large, y * large, z * large),
             place: mount.name.clone(),
             brings_to: Vec::new(),
+            point: Vec3::new(x * large, y * large, z * large),
             part: fitted.find(|(place, ..)| *place == at).map(|(_, id, _)| id),
             waits: needs::waits_for(locker, gun, at),
         }
     };
     let mut spots: Vec<_> = (0..).zip(mounts).map(spot).collect();
-    spots.sort_by(|a, b| {
     for (spot, mount) in spots.iter_mut().zip(mounts) {
         let brings = |needs: &Vec<String>| needs.iter().any(|kind| mount.takes.contains(kind));
         let others = (0..).zip(mounts);
         let others = others.filter(|(_, other)| other.terms.needs.iter().any(brings));
         spot.brings_to = others.map(|(at, _)| at).collect();
     }
+    spots.sort_by(|a, b| {
         let there = a.waits.is_some().cmp(&b.waits.is_some());
         there.then(b.point.z.total_cmp(&a.point.z))
     });
@@ -159,7 +160,9 @@ pub fn comes_off(locker: &Locker, row: &Row, gun: Id, at: u8) -> Vec<Id> {
 fn why(locker: &Locker, gun: Id, at: u8, item: &Item, itself: Option<Id>) -> Option<String> {
     let (stash, all) = (&locker.stash, &locker.catalogue);
     let refused = stash.takes_at(gun, at, item, itself, all).err()?;
+    let refill = refill::with(locker, item, gun).map(|calibre| refill::line(item, &calibre));
     let words = match refused {
+        _ if refill.is_some() => refill,
         // The gun is known here.
         Refusal::NothingToBeOn | Refusal::NotTogether | Refusal::HoldsOther => {
             Needs::of(locker, gun, item, itself).and_then(|needs| needs.refusal())
@@ -171,9 +174,6 @@ fn why(locker: &Locker, gun: Id, at: u8, item: &Item, itself: Option<Id>) -> Opt
     Some(words.unwrap_or_else(|| "It does not go there now".into()))
 }
 
-/// What is there comes first, then what the player has, and what is sold at home comes last.
-pub fn rows(locker: &Locker, gun: Id, at: u8, fixed: &BTreeSet<Id>, in_raid: bool) -> Vec<Row> {
-    let (stash, all) = (&locker.stash, &locker.catalogue);
 /// The same with all that is only sold in one line.
 pub fn folded(mut rows: Vec<Row>) -> Vec<Row> {
     let is_sold = |row: &Row| matches!(row.from, From::Trader(..));
@@ -195,6 +195,9 @@ pub fn folded(mut rows: Vec<Row>) -> Vec<Row> {
     rows
 }
 
+/// What is there comes first, then what the player has, and what is sold at home comes last.
+pub fn rows(locker: &Locker, gun: Id, at: u8, fixed: &BTreeSet<Id>, in_raid: bool) -> Vec<Row> {
+    let (stash, all) = (&locker.stash, &locker.catalogue);
     let mut rows = Vec::new();
     if let Some((_, id, packed)) = stash.fitted(gun).find(|(place, ..)| *place == at) {
         rows.push(Row {
@@ -261,7 +264,8 @@ pub fn folded(mut rows: Vec<Row>) -> Vec<Row> {
         for kind in &trader.sells {
             let item = all.new_item(kind);
             let answer = stash.takes_at(gun, at, &item, None, all);
-            if matches!(answer, Err(Refusal::DoesNotFit | Refusal::Unknown)) {
+            let is_refilled = fits::refills_at(locker, gun, at, &item);
+            if matches!(answer, Err(Refusal::DoesNotFit | Refusal::Unknown)) && !is_refilled {
                 continue;
             }
             let price = fits::price(locker, kind, trader);

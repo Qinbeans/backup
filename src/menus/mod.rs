@@ -13,6 +13,7 @@ mod party;
 mod places;
 mod portrait;
 mod radar;
+mod refill;
 mod region;
 pub mod scene;
 pub mod screens;

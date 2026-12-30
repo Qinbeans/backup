@@ -1114,6 +1114,8 @@ flowchart LR
   empty places have a +. Small parts have a dot while the pointer is on the gun, and what waits for another part
   has a faint + once the place of that one is pointed at. A click chooses a place, and "Take it off" below its list does
   that. What only traders have is behind one line, and says who sells it.
+- **Magazines that come with other rounds** are in a trader's list for a gun too, if it takes them with its own: "Unload it,
+  load 8.6 BLK". They do not count as fitting before that.
 - **Rails are one standard**, so a light or foregrip fits any gun that has a rail.
 - **Whoever had parts from before this** has all of them still. A part on a gun became the version for that gun, and got what
   it needs. What goes nowhere on that gun any more lies in the stash, and if that is full and so are the bag and the vest,

@@ -8,6 +8,7 @@ use crate::content::placeholders::{self, looks};
 use crate::content::traders::{self, MONEY};
 use crate::menus::needs::{Needs, one_of};
 use crate::menus::places;
+use crate::menus::refill;
 use crate::menus::stash::Tone;
 use crate::storage::stash::Locker;
 
@@ -34,6 +35,10 @@ pub struct Fits {
     others: Vec<(&'static str, String)>,
     /// What it takes to have it on one of those that the player has, if it cannot go on any yet.
     needs: Option<Needs>,
+    /// Those that would take it with other rounds in it, with the calibre of those.
+    refills: Vec<(Id, String)>,
+    /// What to do for that.
+    refill: Option<String>,
 }
 
 /// What a place is called. A plate goes to either side.
@@ -97,6 +102,10 @@ impl Fits {
                     Ok(_) | Err(Refusal::LoadedWithOther) => is_ready = true,
                     Err(_) => needs.extend(Needs::of(locker, id, item, None)),
                 }
+            } else if let Some(calibre) = refill::with(locker, item, id) {
+                let how = refill::how(item, &calibre);
+                fits.refills.push((id, calibre));
+                fits.refill.get_or_insert(format!("{name}: {how}"));
             } else if answer == Err(Refusal::OtherCalibre) {
                 let calibre = locker.stash.calibre(id, catalogue).unwrap_or_default();
                 fits.others.push((name, calibre_name(calibre).into()));
@@ -122,6 +131,11 @@ impl Fits {
     /// Whether something that the player has takes it as it is.
     pub fn goes_on_yours(&self) -> bool {
         !self.yours.is_empty()
+    }
+
+    /// The guns that take it with other rounds in it, and the calibre of those.
+    pub fn refills(&self) -> &[(Id, String)] {
+        &self.refills
     }
 
     /// Those of the player's things.
@@ -170,6 +184,8 @@ impl Fits {
             lines.push((words, Tone::Better));
             let needs = self.needs.iter().flat_map(Needs::lines);
             lines.extend(needs.map(|words| (words, Tone::Worse)));
+        } else if let Some(refill) = &self.refill {
+            lines.push((refill.clone(), Tone::Worse));
         } else if let Some((gun, calibre)) = self.others.first() {
             let words = format!("Your {gun} is {calibre} now");
             lines.push((words, Tone::Worse));
@@ -185,6 +201,7 @@ impl Fits {
             _ if self.needs.is_some() => "Needs first".into(),
             ([one], _) if one.len() <= 8 => format!("Fits {one}"),
             ([_], _) => "Fits yours".into(),
+            ([], _) if self.refill.is_some() => "Refill it".into(),
             ([], true) => "Fits none".into(),
             ([], false) => "Other cal.".into(),
             (many, _) => format!("Fits {}", many.len()),
@@ -286,6 +303,9 @@ pub fn refusal(
         // There may be other guns on the screen that would take it.
         return Some(format!("{host}: {}", first.replacen("First", "first", 1)));
     }
+    if let Some(calibre) = refill::with(locker, item, on) {
+        return Some(format!("{host}: {}", refill::how(item, &calibre)));
+    }
     if why == Refusal::OtherCalibre {
         let suits = |kind: &Kind| {
             let suits: Vec<_> = kind.suits.iter().map(|c| calibre_name(c)).collect();
@@ -309,6 +329,15 @@ pub fn refusal(
     Some(words)
 }
 
+/// Whether something is a magazine that would go to this place with other rounds in it.
+pub fn refills_at(locker: &Locker, gun: Id, at: u8, item: &Item) -> bool {
+    let host = locker.stash.get(gun);
+    let host = host.and_then(|host| locker.catalogue.kind(&host.item));
+    let mount = host.and_then(|host| host.mounts.get(usize::from(at)));
+    let is_magazine = mount.is_some_and(|mount| mount.name == placeholders::MAGAZINE);
+    is_magazine && refill::with(locker, item, gun).is_some()
+}
+
 /// What the player has for a place on a gun: what goes there now, and what is for another calibre.
 /// What is there already is not among them.
 pub fn owned(locker: &Locker, gun: Id, at: u8) -> (Vec<Id>, Vec<Id>) {
@@ -322,7 +351,8 @@ pub fn owned(locker: &Locker, gun: Id, at: u8) -> (Vec<Id>, Vec<Id>) {
         let answer = stash.takes_at(gun, at, &packed.item, Some(id), all);
         if has_place(answer.map(|()| at)) {
             fits.push(id);
-        } else if answer == Err(Refusal::OtherCalibre) {
+        } else if answer == Err(Refusal::OtherCalibre) || refills_at(locker, gun, at, &packed.item)
+        {
             others.push(id);
         }
     }
