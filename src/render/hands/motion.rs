@@ -325,6 +325,10 @@ fn seconds(gun: &Shape, Moment { clip, when, .. }: Moment) -> Result<f32> {
     })
 }
 
+/// The part of a gun that turns on by one round, and how far, in degrees. Every chamber looks the same.
+pub const DRUM: &str = "drum";
+pub const CHAMBERS_APART: f32 = 60.0;
+
 /// The clip of a drum that turns on by one, or of a barrel that swings out.
 const LOAD: &str = "load";
 

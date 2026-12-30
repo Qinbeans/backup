@@ -18,7 +18,7 @@ use super::arms::grasp::{Grasp, Hand, Pose, Shown};
 use super::arms::{self, COARSE};
 use super::carry::{Carried, Carry, Moment, SELECTOR, in_hand};
 use super::clear::{BEGINS, is_cut, outside};
-use super::motion::{Belongs, Motion};
+use super::motion::{Belongs, CHAMBERS_APART, DRUM, Motion};
 use super::plan::tests::{each_gun, each_of, magnified, with_second_sights};
 use super::plan::{Plan, VOXEL};
 use super::{FIELD_OF_VIEW, Holding, Through, moment};
@@ -361,8 +361,9 @@ fn kit(gun: &kit::Gun) -> Kit {
             ("core:shaft_magazine", "core:9x39"),
             ("core:threadcutter_magazine", "core:9x39"),
             ("core:thunderstorm_magazine", "core:9x39"),
+            ("core:c11_drum_magazine", "core:35mm_he"),
         ],
-        shells: vec!["core:00_buck"],
+        shells: vec!["core:00_buck", "core:40mm_he"],
         armour: Default::default(),
     }
 }
@@ -702,7 +703,9 @@ fn a_reload_takes_the_other_hand_along() {
         let held = poses.iter().filter(|(pose, _)| *pose == Pose::Hold).count();
         assert!(held > 20, "{gun:?}: {held}");
         let shells = poses.iter().any(|(_, shell)| *shell);
-        assert_eq!(shells, plan.gate.is_some(), "{gun:?}");
+        // The gate of a launcher under a rifle is not for the rifle's own rounds.
+        let by_round = plan.gate.is_some() && plan.magazine.is_none();
+        assert_eq!(shells, by_round, "{gun:?}");
         assert_eq!(poses[0], *poses.last().unwrap(), "{gun:?}");
     });
 }
@@ -812,8 +815,13 @@ fn compare(plan: &Plan, middle: Vec3, before: &Carried, now: &Carried, shot: boo
         } else {
             let [from, to] =
                 [before, now].map(|c| in_hand(&plan.shape, Placed::AT_REST, c.placed[i]));
-            // A small lever snaps over.
-            if piece.name != SELECTOR {
+            if piece.name == DRUM {
+                // Nobody sees which of its chambers is on top.
+                let turned = from.turn.back().then(to.turn).as_one().length();
+                let turned = turned - (turned / CHAMBERS_APART).round() * CHAMBERS_APART;
+                assert!(turned.abs() < TURNS, "{what}: drum turned {turned}");
+            } else if piece.name != SELECTOR {
+                // A small lever snaps over.
                 check(&piece.name, from, to);
             }
         }
