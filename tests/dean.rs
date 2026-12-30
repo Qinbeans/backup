@@ -1,5 +1,8 @@
 //! Dean on the moor: that he is always there, that nobody but a player brings him down, and how he hunts.
 
+#[path = "shared/boss_fight.rs"]
+mod boss_fight;
+
 use std::sync::Mutex;
 
 use backup::content::cast::Cast;
@@ -288,7 +291,19 @@ fn median(all: impl Iterator<Item = f32>) -> f32 {
     all.get(all.len() / 2).copied().unwrap_or(f32::NAN)
 }
 
-/// Twenty raids against him alone with each plan, as for the other bosses.
+/// By the script for all bosses, which begins right before him: as if somebody had found him already.
+#[test]
+#[ignore = "only prints numbers"]
+fn how_hard_he_is_once_found() {
+    boss_fight::measure_all(&[boss_fight::Whom {
+        map: "moor",
+        boss: "dean",
+        guards: &[],
+        away: boss_fight::AWAY,
+    }]);
+}
+
+/// Twenty raids against him alone with each plan, and he begins where he is on the map.
 #[test]
 #[ignore = "only prints numbers"]
 fn how_hard_he_is() {
