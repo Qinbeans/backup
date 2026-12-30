@@ -240,6 +240,33 @@ A raid on a large map can have more, which `raids/moor.json` does:
   the nearest is so near that whoever sets out at once and walks gets there within `way_out_s`. Where there are several, they
   open only under the open sky.
 
+The boss of a map, with those who guard them, is said by `boss`:
+
+```json
+{
+  "boss": {
+    "who": "core:raw_tank",
+    "with": {"of": ["core:raw_tank_guard_mk4", "core:raw_tank_guard_saba"], "count": 4},
+    "comes": [5, 10]
+  }
+}
+```
+
+- `comes` are the numbers of the waves with which they come, 4 seconds after its beginning. The first time they always do, and
+  after that only if they were killed. Their body stays, and the next one has everything again. Players are told both times.
+- `0` in `comes` is from the beginning: then they are far from the players, know of none, and nobody is told. If they come again
+  with a later wave, that is far off too. So somebody who walks about, and `hunts`, is `"comes": [0, 10]`.
+- `place` is where they stay: `"guarded"` for the place that the level has for that (`Level::guarded`), or three numbers in
+  metres, as in `"place": [160, 12, 160]`. They appear within 12 metres of it, out of sight of all players and 15 metres from
+  them, or else come from elsewhere and go there. For that their own `hunts.as` has to be `leader`. Without `place` they come for
+  the players.
+- No wave waits for a boss who has a `place`, or is there from the beginning. For the others it does, as for everybody in it.
+- `with` can be left out. It is up to 8, as evenly from `of` as it goes, and all of these `hunts` as `guard`: they appear around
+  the boss, stay as near as their `keeps`, are told where whoever the boss goes for is, and go round to the sides once the boss
+  is within 18 metres of them. Every other one with `tracks` runs at whoever loads or treats a wound. Those who were killed come again with the boss, and the
+  others go on with the next one.
+- Everything that a boss and those with them wear, hold and carry has `"loot": 100`. A test looks at that for each map.
+
 Somebody better than the others, who comes more often the longer a raid takes, is said by `elite`:
 
 ```json

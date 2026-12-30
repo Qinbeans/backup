@@ -276,6 +276,12 @@ impl Enemy {
         self
     }
 
+    /// The same, as somebody who belongs there, wherever they are.
+    pub(crate) fn at_post_of(mut self, post: Vec3) -> Self {
+        self.stalk.post = Some(post);
+        self
+    }
+
     /// Let one step pass for somebody who hunts.
     pub(super) fn stalk_on(
         &mut self,

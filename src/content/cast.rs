@@ -4,8 +4,11 @@ use anyhow::{Result, ensure};
 use backup_sim::STEP_RATE;
 use backup_sim::enemies::Kind;
 use backup_sim::protocol::MOST_ENEMIES;
-use backup_sim::raid::{Elites, Flood, Hunt, MOST_OF_FLOOD, Raid, Roamer, Roamers, Wave};
+use backup_sim::raid::{
+    Boss, Elites, Flood, Hunt, MOST_OF_FLOOD, Place, Raid, Roamer, Roamers, Wave,
+};
 use backup_sim::utils::rng::Rng;
+use backup_sim::utils::vec3::Vec3;
 
 use super::pack::{self, Guarded, Npc};
 
@@ -32,11 +35,13 @@ pub struct Cast {
     /// Which of those who hunt keep together, one number for each of them, and whether they
     /// hold the guarded place. 0 is for whoever is alone.
     parties: Vec<(u8, bool)>,
-    /// After how many steps each of the elite comes who does so by the time. They have the last
-    /// numbers.
+    /// After how many steps each of the elite comes who does so by the time. Only the boss has numbers
+    /// after theirs.
     timed: Vec<u64>,
     /// So many of the elite are there at once at most.
     at_once: usize,
+    /// How many the boss and those with them are, with which waves they come, and where.
+    boss: Option<(usize, Vec<u8>, Place)>,
     /// Steps until somebody comes in the place of one of them, and before the first wave.
     again: u32,
     quiet: u32,
@@ -102,6 +107,7 @@ impl Cast {
             parties: Vec::new(),
             timed: Vec::new(),
             at_once: usize::MAX,
+            boss: None,
             again: 0,
             quiet: 0,
         })
@@ -206,6 +212,29 @@ impl Cast {
                 }
             }
         }
+        let mut boss = None;
+        if let Some(one) = &raid.boss {
+            let mut who = vec![number(&one.who)?];
+            if let Some(with) = &one.with {
+                let of = with.of.iter().map(&mut number);
+                let of = of.collect::<Result<Vec<_>>>()?;
+                let mut rng = Rng::new(chance ^ 0x0ca5_7002);
+                who.extend(draw(&of, with.count, &mut rng));
+            }
+            // From where a raid begins, and always from the beginning if they are.
+            let skipped = u8::try_from(skipped).unwrap_or(u8::MAX);
+            let comes = one.comes.iter().copied();
+            let comes = comes.filter(|wave| *wave == 0 || *wave > skipped);
+            let comes: Vec<u8> = comes.map(|wave| wave.saturating_sub(skipped)).collect();
+            let place = match one.place {
+                None => Place::Anywhere,
+                Some(pack::BossPlace::Named(pack::Named::Guarded)) => Place::Guarded,
+                Some(pack::BossPlace::At([x, y, z])) => Place::At(Vec3::new(x, y, z)),
+            };
+            // They have a number for each time, as their bodies stay.
+            slots.extend(comes.iter().flat_map(|_| &who));
+            boss = (!comes.is_empty()).then_some((who.len(), comes, place));
+        }
         ensure!(
             slots.len() <= MOST_ENEMIES,
             "{} enemies are too many",
@@ -223,6 +252,7 @@ impl Cast {
             apart: raid.ways_apart_m,
             parties,
             timed,
+            boss,
             at_once: elite.map_or(usize::MAX, |(elite, _)| elite.at_once),
             again: raid.roamers.as_ref().map_or(0, |all| all.again_s) * STEP_RATE,
             quiet: raid.quiet_s * STEP_RATE,
@@ -262,8 +292,14 @@ impl Cast {
 
     /// The number of the first who hunts, and of the first of the elite who comes by the time.
     fn after_flood(&self) -> [usize; 2] {
-        let elites = self.slots.len() - self.timed.len();
+        let elites = self.first_boss() - self.timed.len();
         [elites - self.parties.len(), elites]
+    }
+
+    /// The number of the boss, or the one after everybody.
+    pub fn first_boss(&self) -> usize {
+        let boss = self.boss.as_ref();
+        self.slots.len() - boss.map_or(0, |(many, comes, _)| many * comes.len())
     }
 
     pub fn flood(&self, kinds: &[Kind]) -> Flood {
@@ -273,8 +309,8 @@ impl Cast {
         }
     }
 
-    /// A raid with all that comes after the waves: the ways out, the flood, whoever hunts, and
-    /// the elite.
+    /// A raid with all that comes after the waves: the ways out, the flood, whoever hunts, the
+    /// elite, and the boss.
     pub fn ends(&self, raid: Raid, kinds: &[Kind]) -> Raid {
         let raid = raid.with_flood(self.flood(kinds), self.stays);
         let raid = raid.with_ways_out(self.ways_out, self.apart);
@@ -296,7 +332,12 @@ impl Cast {
                 .with_quiet(self.quiet)
                 .with_roamers(Roamers::new(who.collect(), self.again)),
         };
-        raid.with_elites(elites)
+        let raid = raid.with_elites(elites);
+        let Some((many, comes, place)) = &self.boss else {
+            return raid;
+        };
+        let who = kinds[self.first_boss()..].iter().take(*many);
+        raid.with_boss(Boss::new(who.copied().collect(), comes.clone(), *place))
     }
 }
 
@@ -397,8 +438,8 @@ mod tests {
                 let mut here = vec![0; with.len()];
                 for who in (0..cast.most()).filter(|who| is_elite(&cast, *who)) {
                     *each.entry(cast.npc(who).id.clone()).or_default() += 1;
-                    if who >= others.most() {
-                        let at = cast.timed[who - others.most()];
+                    if who >= others.first_boss() {
+                        let at = cast.timed[who - others.first_boss()];
                         let every = said.every_s.unwrap() * STEP_RATE;
                         here[(at / u64::from(every)) as usize] += 1;
                         continue;

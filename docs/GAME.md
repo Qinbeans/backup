@@ -714,6 +714,11 @@ All of them are people, but for the UGVs, which somebody built in the works. Eac
   twice that; at 3.6 he gets to little more than half of the places. The factory's doors are 2.5 metres high, so there he
   is 2.45: at 3.45 he would not reach a third of it. On the Dam he is 3.45 as well. He gets everywhere
   outside, but not into the galleries and the stairs: whoever hides in there is safe from him, and not from the others.
+- **Raw Tank is 2.45 metres**, as that is what fits below the beams of the mines, so whoever hides in there is not safe from him.
+- **Coming again:** `packs/core/raids/<map>.json` says with which waves the boss of a map comes. The first time is for certain, and
+  after that only if they were killed. Then the guards who were killed come again as well, and all of them have everything again.
+  The bodies stay where they lie. The screen says so both times.
+- **All that a boss and their guards wear, hold and carry is on their bodies,** always. Only armour that was shot away is gone.
 - **They come only where they fit,** and from where there is a way to the player.
 - **Twice as strong since 0.8.0** (asked for): Breaker, Gunner and Rick take twice as much on every limb, and give twice the
   experience. What their plates stop is a share of each hit and stays the same, so where those are they take twice as many shots, too.
