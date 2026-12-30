@@ -1984,7 +1984,7 @@ impl Playing {
             let is_seen = sight.has(now.middle(), CREATURE)
                 && !self.behind.has(who, now, eye, self.raid.level());
             if is_seen {
-                let lights = (&*self.lights, bodies);
+                let lights = (self.raid.level(), &*self.lights, bodies);
                 creature.show(same.unwrap_or(now), now, part, time, eye, lights);
             } else {
                 creature.leave();

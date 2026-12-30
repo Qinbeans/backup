@@ -103,9 +103,16 @@ pub struct Stance {
     rolled: f32,
     /// How far a magnifier on it is swung aside, from 0 to 1.
     aside: f32,
+    /// How far its muzzle is up out of the way, in degrees, and how far the hand holds it back.
+    up: f32,
+    back: Vec3,
 }
 
 impl Stance {
+    pub fn with_gun_kept(self, up: f32, back: Vec3) -> Self {
+        Self { up, back, ..self }
+    }
+
     pub fn with_gun_rolled(self, rolled: f32) -> Self {
         Self { rolled, ..self }
     }
@@ -209,6 +216,8 @@ impl Body {
             facing,
             rolled: 0.0,
             aside: 0.0,
+            up: 0.0,
+            back: Vec3::ZERO,
         }
     }
 
@@ -228,8 +237,9 @@ impl Body {
         let Placed { turn, by } = self.put(stance, held.piece, held.hand);
         // At rest the arm hangs, and what is in the hand points down.
         let turn = Rotation::about(2, stance.rolled)
-            .then(Rotation::about(0, -90.0))
+            .then(Rotation::about(0, stance.up - 90.0))
             .then(turn);
+        let by = by + stance.back;
         Some(Placed { turn, by })
     }
 
