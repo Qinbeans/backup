@@ -284,6 +284,8 @@ part of the game. The sizes and the rest are a proposal.
 - **The chamber has its own entries in that list**: "Clear the chamber" gives its round back, and "Chamber" puts one
   round in, so a full magazine and one more are possible. A gun that was cleared stays so until its owner works it or
   reloads. In a raid either takes about a second, and any click ends it.
+- **"Unload" on a gun** takes its magazine out, with the rounds still in it, and then the round out of its chamber. In a
+  raid that takes as long as both by themselves. Without room for all of it, the gun stays as it was.
 - **Parts change a gun's size**, and so does folding the stock, decided. Folding is free and can be
   done anywhere, also in a raid: with Control and F for the gun in the hands, and with a right click
   in the stash and the backpack. It only unfolds where there is room for it. A gun stays as it was left.
@@ -1182,9 +1184,18 @@ flowchart LR
   part that would change nothing you can feel counts as looks, and says so.
 - **Everybody can see what fits what.** The details of a part, a magazine or a round name all guns that
   it fits and those of them that you have. Hold or point at a part, and the guns and places that it fits
-  light up. A click on an empty place on a gun tells what you have for it and what a trader sells; "What else fits
+  light up: green where it goes on at once, yellow where something else has to come off or go on first. A click on an empty place on a gun tells what you have for it and what a trader sells; "What else fits
   here" in the menu of a part does the same for its place. In a trader's list, what fits none of your
-  guns is dim. What is refused says why, such as another calibre.
+  guns is dim. What is refused names the gun and says why, such as another calibre, or
+  all that has to come off and go on first, in that order.
+- **The window of a gun names its places.** A part that is pointed at lights up, and its name is below the gun. Only
+  empty places have a +. Small parts have a dot while the pointer is on the gun, and what waits for another part
+  has a faint + once the place of that one is pointed at. A click chooses a place, and "Take it off" below its list does
+  that. What only traders have is behind one line, and says who sells it.
+- **The Mk7, the Jukebox and the XRC share their magazines**, decided, and each comes with its own: 20 rounds; 18 that are quicker to
+  change and to aim with; and 22 that weigh more.
+- **Magazines that come with other rounds** are in a trader's list for a gun too, if it takes them with its own: "Unload it,
+  load 8.6 BLK". They do not count as fitting before that.
 - **Rails are one standard**, so a light or foregrip fits any gun that has a rail.
 - **Whoever had parts from before this** has all of them still. A part on a gun became the version for that gun, and got what
   it needs. What goes nowhere on that gun any more lies in the stash, and if that is full and so are the bag and the vest,
@@ -1206,8 +1217,13 @@ So from now on guns are modelled in separate parts, which animation needs anyway
 ### Showing stats
 
 Decided: a gun's stats are shown as a **radar diagram**. In the stash, in a raid and on bodies,
-right-click a thing and choose "Details"; for a gun it is on F in its window. Decided: nothing opens by itself
+F shows them beside the stash, or a right click on a thing and "Details"; a gun has its window for that. Decided: nothing opens by itself
 while the pointer lies somewhere, as that is in the way while thinking.
+
+- **The details are a panel in a fixed place,** and the stash can be used beside it. It is about whatever was pointed at or
+  chosen last, until F hides it. First come at most six numbers, green if they are better than with what is worn or
+  fitted now and red if they are worse, then what the thing goes on and what has to be done first, and then the
+  rest. A click on it shows the thing large. It has small letters of its own, six pixels high.
 
 - **Everything says what it is.** Guns, rounds and armour have a diagram and numbers, parts say what
   they change and whether that is good, and the rest has a description.
@@ -1215,9 +1231,14 @@ while the pointer lies somewhere, as that is in the way while thinking.
   with the plates in it, and says for front and back what is there. Points left are on its tile.
 - **Inspect.** Right-click a thing and choose "Inspect" to see its model large, with everything that is
   fitted to it: drag to turn it, drag with the right button to move it, and use the wheel to get closer.
-- **A gun has one window for all of it**, "Inspect", also by clicking twice or with F: a window that can be moved, with
-  the places of the gun marked. Parts are dragged into it and out of it, or a place is clicked and a part chosen, which
-  shows what gets better or worse before it is fitted.
+- **A gun has one window for all of it**, "Inspect", also by clicking twice or with F, which closes it again: a window that can be moved, with
+  the gun and its places in the middle, and its numbers and diagram on the right, which stay as they are. On the left is what
+  is pointed at or chosen: what it changes, and what has to be done first. That column is only there while there is
+  something to tell of, and the window grows to the left for it. In a narrow picture it takes the place of the numbers. While
+  something is dragged, whatever is not needed for that goes out of the way. "Look closely" shows the gun large.
+  The places of the gun are marked. Parts are dragged into it and out of it, or a place is clicked and a part chosen, which
+  shows what gets better or worse before it is fitted. A part that has to come off first is lit up in yellow, and a gun
+  that refuses a part for that opens its own window.
 - **Papers are held up to be read** instead, pixel for pixel. In a raid it goes on meanwhile.
 - **Not for what has not been found yet**, on a body that is still being searched.
 
@@ -1285,8 +1306,9 @@ needs a level of crafting. The numbers are a proposal, to be balanced by playing
 | Wall racks | 6 | 12 scrap, 8 nuts and bolts, 4 welding rods, 1 cordless drill | 250 |
 | Locked cage | 8 | 15 scrap, 10 nuts and bolts, 4 wiring, 6 welding rods, 2 cordless drills | 310 |
 | Range | 3 | 4 scrap, 3 nuts and bolts, 1 wiring | the range opens |
+| Gunbench | 4 | 6 scrap, 4 nuts and bolts, 1 wrench | the gunbench opens |
 
-- **One after another.** Each part of the stash needs the one before. The range needs none, and nothing needs the range.
+- **One after another.** Each part of the stash needs the one before. The range and the gunbench need none, and nothing needs them.
 - **The level of crafting is Intelligence.** Whoever puts every point there has 4 after 100
   experience, 5 after 300, 6 after 600 and 8 after 1500. One that wants to be strong or quick too
   waits longer.
@@ -1302,6 +1324,26 @@ needs a level of crafting. The numbers are a proposal, to be balanced by playing
   has to be made before. Making uses things up, so it is chosen twice.
 - **It is saved at once**, what was used up and what was made together, so that a crash cannot
   take one without the other.
+
+## The gunbench
+
+Decided: a place in the Workshop where a gun is put together at leisure, closed until it is built at the workbench.
+
+- **The gun is seen as in its window** in the stash, with the same places, names and rules. A click on a part or
+  a + lists what can be there now, and a click on one of those tries it.
+- **Trying is free.** The numbers and the price change, and nothing else does until **Build** is chosen. Then all of it is
+  done or nothing: no money goes for half a gun.
+- **Only what can be had is listed**: what is on the gun, what one has loose, and what is sold now. What is on
+  other guns is never taken.
+- **What a part needs first is added**, what is in its way comes off, and the list says so beforehand.
+- **What is loose is used first**, and only the rest is bought, from whoever asks the least. What comes off goes to the stash. If there
+  is no room for it, that is said and nothing is changed.
+- **Before it is built** there is a list of what is bought and for how much, what one had, and what goes to the stash.
+- **Presets** are guns that are kept under a name, up to 24, and can be renamed and deleted. One click puts one on the bench: on the
+  gun that is there if it is of that kind, or else on another of them, or on a new one. If something of it is not sold, too dear or not
+  in the game any more, the bench says what, and builds nothing. They are kept with the stash on this computer.
+- **Rounds are no business of the bench.** A preset only knows which magazine it is. One that is on the gun already stays with whatever is in
+  it, of loose ones the fullest is taken, and one that is bought is sold with rounds in it, which are paid for and stay in it. One that comes off keeps its rounds.
 
 ## The range
 
@@ -1348,7 +1390,8 @@ The one exception is **Range**, decided later: it is grey until it is built, and
 | Play | The desk, closer | The Tunnels, The Arena, Back |
 | Maps | The map on the wall, beside the lockers | Where to go: see below |
 | Lounge | The locker room by the lift | Where you get ready for the mode you chose. See below |
-| Workshop | The workbench | Stash, Workbench, Range, Back. The range is grey until it is built, and says where that is done |
+| Workshop | The workbench | Stash, Workbench, Gunbench, Range, Back. The gunbench and the range are grey until they are built, and say where that is done |
+| Gunbench | The workbench | A gun with its parts, what it would cost, and guns that were kept under a name (see The gunbench) |
 | Range | A tunnel behind the booth | Escape: Back to the lane, Rounds, Set up the targets, Compare guns, Settings, Leave (see The range) |
 | Workbench | The workbench | The upgrades of the stash, and what the chosen one takes and gives (see The workbench) |
 | Terminal | The computer's screen, up close | Three tabs: Traders, Market and Character. See below |

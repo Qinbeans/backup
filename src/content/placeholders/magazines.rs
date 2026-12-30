@@ -1,4 +1,5 @@
-//! The magazines that a gun does not come with, but takes: shorter ones, longer ones, and drums.
+//! The magazines that a gun does not come with, but takes: shorter ones, longer ones, drums, and
+//! those of other guns.
 
 use std::sync::LazyLock;
 
@@ -15,6 +16,16 @@ struct Other {
     /// Without rounds.
     grams: u32,
     size: Size,
+    /// Another gun comes with it. Then what is in it is always said in full, as "ball" alone would be
+    /// that of the usual one's gun.
+    is_of_a_gun: bool,
+}
+
+const fn of_a_gun(names: [&'static str; 3], grams: u32, tiles: [u8; 2]) -> Other {
+    Other {
+        is_of_a_gun: true,
+        ..other(names, grams, tiles)
+    }
 }
 
 const fn other([of, id, name]: [&'static str; 3], grams: u32, [wide, high]: [u8; 2]) -> Other {
@@ -25,6 +36,7 @@ const fn other([of, id, name]: [&'static str; 3], grams: u32, [wide, high]: [u8;
         name,
         grams,
         size,
+        is_of_a_gun: false,
     }
 }
 
@@ -51,6 +63,9 @@ const OTHERS: &[Other] = &[
     other([MK7, "core:mk7_10_round_magazine", "Mk7 10-round magazine"], 110, [1, 1]),
     other([MK7, "core:mk7_25_round_magazine", "Mk7 25-round magazine"], 185, [1, 2]),
     other([MK7, "core:mk7_drum_magazine", "Mk7 drum magazine"], 680, [2, 3]),
+    // The one that the Jukebox comes with, of plastic, and that of the XRC, of steel. Their weights are estimates.
+    of_a_gun([MK7, "core:jukebox_magazine", "Jukebox magazine"], 140, [1, 2]),
+    of_a_gun([MK7, "core:xrc_magazine", "XRC magazine"], 250, [1, 2]),
     other([SABA, "core:saba_5_round_magazine", "Saba 5-round magazine"], 180, [1, 1]),
     other([SABA, "core:saba_10_round_magazine", "Saba 10-round magazine"], 315, [1, 3]),
     other([SABA, "core:saba_drum_magazine", "Saba drum magazine"], 1000, [2, 3]),
@@ -63,6 +78,13 @@ const OTHERS: &[Other] = &[
     other([K74, "core:k74_20_round_magazine", "K74 20-round magazine"], 175, [1, 1]),
     other([K74, "core:k74_45_round_magazine", "K74 45-round magazine"], 300, [1, 3]),
 ];
+
+/// Whether another gun comes with it than the one that its usual one is a part of.
+#[cfg(test)]
+pub(super) fn is_of_a_gun(id: &str) -> bool {
+    let mut others = OTHERS.iter();
+    others.any(|other| other.id == id && other.is_of_a_gun)
+}
 
 /// Each of the others with each of the rounds that go into the usual one, for as long as the game
 /// runs.
@@ -101,9 +123,18 @@ fn with_rounds(other: &Other, usual: &Thing) -> Option<Thing> {
     // Kept for as long as the game runs.
     let keep = |words: String| &*words.leak();
     let [old, new] = [of, other.id].map(|id| id.trim_start_matches("core:"));
-    let (_, rounds) = usual.name.split_once(", ")?;
+    let (id, rounds) = match other.is_of_a_gun {
+        true => {
+            let id = format!("placeholder:{new}_{}", round.trim_start_matches("core:"));
+            (id, loose(round)?.name)
+        }
+        false => (
+            usual.id.replacen(old, new, 1),
+            usual.name.split_once(", ")?.1,
+        ),
+    };
     Some(Thing {
-        id: keep(usual.id.replacen(old, new, 1)),
+        id: keep(id),
         name: keep(format!("{}, {rounds}", other.name)),
         model: Some(keep(format!("magazines/{new}"))),
         // A broken pack is found out about when the catalogue is made.
@@ -118,8 +149,11 @@ fn with_rounds(other: &Other, usual: &Thing) -> Option<Thing> {
 /// What all the rounds that go into a magazine weigh.
 fn rounds_weigh(id: &str, round: &str) -> Option<u32> {
     let holds = pack::Magazine::load(id).ok()?.holds;
-    let is_it = |thing: &&Thing| matches!(thing.loads, Some(Loads::Rounds(id)) if id == round);
-    let loose = base().find(is_it)?;
     let stack = pack::Ammo::load(round).ok()?.stack;
-    Some(loose.grams * u32::from(holds) / u32::from(stack.max(1)))
+    Some(loose(round)?.grams * u32::from(holds) / u32::from(stack.max(1)))
+}
+
+/// Those rounds on a tile of their own.
+fn loose(round: &str) -> Option<&'static Thing> {
+    base().find(|thing| matches!(thing.loads, Some(Loads::Rounds(id)) if id == round))
 }

@@ -22,6 +22,17 @@ impl Area {
     }
 }
 
+/// What rectangles can be drawn with.
+pub trait Fill {
+    fn fill(&mut self, area: Area, color: Color);
+}
+
+impl Fill for Boxes {
+    fn fill(&mut self, area: Area, color: Color) {
+        self.draw(area, color, "", color);
+    }
+}
+
 /// Rectangles, made once and moved to wherever they are needed. They are buttons, but only
 /// for how they are drawn: a rectangle of beam's own changes colour under the mouse.
 pub struct Boxes {

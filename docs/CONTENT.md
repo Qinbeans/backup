@@ -441,6 +441,9 @@ One folder in `ammo` for each kind. A gun with magazines takes every kind of its
 shotgun those that its `tube` names, and there is room for five kinds. A magazine names the
 `calibres` of the rounds that go into it. It takes any mix of them, 60 at most.
 
+Every round needs a line for the loose ones in `src/content/placeholders/`, and one for each kind of magazine that it goes into, which
+the guns name in their `fed_by`: without it nobody can load it. A test tells what is missing.
+
 A round is a tracer with `"tracer": {"lights": 5, "burns_out": 800, "color": [255, 92, 48]}`: from where to where one sees it
 fly, in metres, and in which colour. To give a calibre its tracers, add the round, one line for the loose ones and one for each
 kind of magazine in `src/content/placeholders/tracers.rs`, and those magazines to what feeds the guns.
@@ -537,13 +540,14 @@ it comes with:
 - **`changes`** is what handling a gun with it takes, as a part of what the gun says: `magazine_ms` for taking it out and for
   putting it in, `raise_ms` for raising the gun to the eye. Both are 1 without it, and from 0.5 to 2.5.
 - **`part_of`** tells what it fits: whatever takes the first magazine of that gun. All that a gun lists have to be of one such
-  family. Of two guns that share their magazines, but come with another one each, both list the same ones, each with its own
+  family, and no two of a family can hold as many: the rules and the recordings tell them apart by that alone. Of two guns that share their magazines, but come with another one each, both list the same ones, each with its own
   first, and all of them are `part_of` the same gun.
 - **Its model** is `ID.vox` with `ID.points.json` beside its magazine.json. The point `magazine` goes on the gun's point of that
   name. Without a model it is the piece `magazine` of the gun that it is `part_of`. The upper end of all has to be alike, as the round
   on top, the clips and the hand are those of the first. `art/models/magazines/make.py` makes them from that one: a line
   there says how many layers more or fewer, and how large the drum is. Those of the K guns and of the Shaft come from
-  their own scripts, `art/models/k_rifles/make.py` and `art/models/quiet/make.py`, as they are bent too much for it.
+  their own scripts, `art/models/k_rifles/make.py` and `art/models/quiet/make.py`, as they are bent too much for it, and those of
+  the Jukebox and the XRC from `art/models/eight_six/make.py`.
 - **Its tiles** are `tile/tile.vox`, from `art/models/magazines/tiles.py`: the whole magazine from the side as it is in the gun, or
   a drum from the front. A line in `ALL` names its family, on how many tiles it is, and how many rows are free at the foot. A line
   in `FAMILIES` gives a family its colour, how wide it is, how it leans or bends, and what is on it, as on the real one. Only the number
@@ -555,7 +559,8 @@ it comes with:
 To add one: a line in both scripts beside each other, its folder, its id in the `magazines` of its guns, a line in
 `src/content/placeholders/magazines.rs` with the id of the usual one, its weight without rounds and its tiles, and a trader. That line
 makes a thing for each round that the usual one is there with, called as that one but with the other name:
-`g9_drum_magazine_hollow_point`. Who has an enemy carry it can use those names too.
+`g9_drum_magazine_hollow_point`. The one that another gun of the family comes with has a line with `of_a_gun`, and its things name their
+round in full: `jukebox_magazine_8_6_blk_subsonic`. That gun names them in its `fed_by`, before the usual ones. Who has an enemy carry it can use those names too.
 
 How they compare: a short one has some two thirds of the rounds, takes one tile and is quicker (`magazine_ms` 0.85, `raise_ms` 0.95).
 A long one is a tile longer and slower (1.2 and 1.1). A drum takes four tiles or six, and is slow (from 1.7, and from 1.35).
@@ -701,7 +706,7 @@ A file in `recipes` for each thing that can be made at the workbench:
 - **`after`** is the recipe that has to be made before. Without it there is none.
 - **`gives`** is one thing. `{"stash_rows": 20}` is how many rows of tiles the stash has then, in all: more
   than the 13 of the start and more than the recipe before, and at most 40. `"range"` opens the range in the
-  Workshop, and no recipe comes after that one. Another kind of thing to make, such as an item, would be another name here.
+  Workshop and `"gunbench"` the gunbench, and no recipe comes after those. Another kind of thing to make, such as an item, would be another name here.
 - **`place`** is where on the list. A `name` has at most 15 letters, and `says` 80.
 - **An id is kept in the save** once it is made, so it should not change.
 
@@ -824,7 +829,9 @@ an item has no model of its own but says which piece of the gun's it is:
 - **A place can come with a part.** The gun lists it in `places`, but has no point of that name. It is there while
   a part that has the point is on, and only then: `choke` with a barrel that has threads, `sight` with a rail,
   `left` and `under` with a slotted pump. Parts at several places can bring the same one: on a K47 a cover with a rail and a mount
-  at the side both bring `sight`, and `not_with` keeps them from being there together. In the stash, places that are not there yet are faint.
+  at the side both bring `sight`, and `not_with` keeps them from being there together. In the stash, places that are not there yet have a faint mark once what they wait for is pointed at.
+- **What a place is called on the screen** is in `src/menus/places.rs`, once for cards, windows and messages: `under` is the
+  Lower rail, `rail` the Sight rail, `canted` the Canted sight. A new place with a plain name needs nothing there.
 - `"more_shells": 2` makes a tube hold two more. No tube holds more than 8. Shells that a shorter tube has no room for
   are given back.
 - `"longer": 1` makes the gun take one more tile while the part is on it. There has to be room for that.

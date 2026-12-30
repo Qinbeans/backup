@@ -44,6 +44,8 @@ nothing was found, and the game needs a number.
   ([earlier notes](2026-12-26-real-gun-parts.md)).
 - **Mk7:** its magazines are of the SR-25 pattern by the [earlier notes](2026-12-28-long-rifles.md). That the plastic one of 25 and the
   drum work in this rifle, and with 6.8, was **not** confirmed by anybody.
+- **Jukebox and XRC:** one each since 0.8.0, for 18 and 22, that go into the Mk7 too. Real ones of these sizes were not looked for: the
+  numbers and weights are choices.
 - **HUNTX:** its own, and nobody else's.
 
 ## What nobody says

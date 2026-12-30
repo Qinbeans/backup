@@ -7,6 +7,8 @@ use crate::content::pack::calibre_name;
 use crate::content::placeholders::{self, looks};
 use crate::content::traders::{self, MONEY};
 use crate::menus::needs::{Needs, one_of};
+use crate::menus::places;
+use crate::menus::refill;
 use crate::menus::stash::Tone;
 use crate::storage::stash::Locker;
 
@@ -33,16 +35,17 @@ pub struct Fits {
     others: Vec<(&'static str, String)>,
     /// What it takes to have it on one of those that the player has, if it cannot go on any yet.
     needs: Option<Needs>,
+    /// Those that would take it with other rounds in it, with the calibre of those.
+    refills: Vec<(Id, String)>,
+    /// What to do for that.
+    refill: Option<String>,
 }
 
-/// What a place is called. Those on a rail are all alike.
+/// What a place is called. A plate goes to either side.
 fn place(name: &str) -> String {
     match name {
-        "left" | "right" | "under" | "side" => "rail".into(),
-        "front" | "back" => "plate".into(),
-        "goggles" => "front".into(),
-        "canted" => "canted sight".into(),
-        _ => name.replace('_', " "),
+        "front" | "back" => "front or back plate".into(),
+        _ => places::called(name),
     }
 }
 
@@ -52,6 +55,11 @@ pub fn has_place(answer: Result<u8, Refusal>) -> bool {
         answer,
         Err(Refusal::DoesNotFit | Refusal::OtherCalibre | Refusal::Unknown)
     )
+}
+
+/// Whether it goes there as it is now. None if there is no place for it at all.
+pub fn goes_now(answer: Result<u8, Refusal>) -> Option<bool> {
+    has_place(answer).then_some(answer.is_ok())
 }
 
 fn is_loose(kind: &str, catalogue: &Catalogue) -> bool {
@@ -94,6 +102,10 @@ impl Fits {
                     Ok(_) | Err(Refusal::LoadedWithOther) => is_ready = true,
                     Err(_) => needs.extend(Needs::of(locker, id, item, None)),
                 }
+            } else if let Some(calibre) = refill::with(locker, item, id) {
+                let how = refill::how(item, &calibre);
+                fits.refills.push((id, calibre));
+                fits.refill.get_or_insert(format!("{name}: {how}"));
             } else if answer == Err(Refusal::OtherCalibre) {
                 let calibre = locker.stash.calibre(id, catalogue).unwrap_or_default();
                 fits.others.push((name, calibre_name(calibre).into()));
@@ -119,6 +131,16 @@ impl Fits {
     /// Whether something that the player has takes it as it is.
     pub fn goes_on_yours(&self) -> bool {
         !self.yours.is_empty()
+    }
+
+    /// The guns that take it with other rounds in it, and the calibre of those.
+    pub fn refills(&self) -> &[(Id, String)] {
+        &self.refills
+    }
+
+    /// The places that it goes to, each with the names of what has them. Rounds have no place.
+    pub fn places(&self) -> &[(String, Vec<&'static str>)] {
+        &self.places
     }
 
     /// Those of the player's things.
@@ -167,6 +189,8 @@ impl Fits {
             lines.push((words, Tone::Better));
             let needs = self.needs.iter().flat_map(Needs::lines);
             lines.extend(needs.map(|words| (words, Tone::Worse)));
+        } else if let Some(refill) = &self.refill {
+            lines.push((refill.clone(), Tone::Worse));
         } else if let Some((gun, calibre)) = self.others.first() {
             let words = format!("Your {gun} is {calibre} now");
             lines.push((words, Tone::Worse));
@@ -182,6 +206,7 @@ impl Fits {
             _ if self.needs.is_some() => "Needs first".into(),
             ([one], _) if one.len() <= 8 => format!("Fits {one}"),
             ([_], _) => "Fits yours".into(),
+            ([], _) if self.refill.is_some() => "Refill it".into(),
             ([], true) => "Fits none".into(),
             ([], false) => "Other cal.".into(),
             (many, _) => format!("Fits {}", many.len()),
@@ -279,7 +304,12 @@ pub fn refusal(
         why,
         Refusal::NothingToBeOn | Refusal::NotTogether | Refusal::HoldsOther
     ) {
-        return Needs::of(locker, on, item, itself)?.refusal();
+        let first = Needs::of(locker, on, item, itself)?.refusal()?;
+        // There may be other guns on the screen that would take it.
+        return Some(format!("{host}: {}", first.replacen("First", "first", 1)));
+    }
+    if let Some(calibre) = refill::with(locker, item, on) {
+        return Some(format!("{host}: {}", refill::how(item, &calibre)));
     }
     if why == Refusal::OtherCalibre {
         let suits = |kind: &Kind| {
@@ -304,6 +334,15 @@ pub fn refusal(
     Some(words)
 }
 
+/// Whether something is a magazine that would go to this place with other rounds in it.
+pub fn refills_at(locker: &Locker, gun: Id, at: u8, item: &Item) -> bool {
+    let host = locker.stash.get(gun);
+    let host = host.and_then(|host| locker.catalogue.kind(&host.item));
+    let mount = host.and_then(|host| host.mounts.get(usize::from(at)));
+    let is_magazine = mount.is_some_and(|mount| mount.name == placeholders::MAGAZINE);
+    is_magazine && refill::with(locker, item, gun).is_some()
+}
+
 /// What the player has for a place on a gun: what goes there now, and what is for another calibre.
 /// What is there already is not among them.
 pub fn owned(locker: &Locker, gun: Id, at: u8) -> (Vec<Id>, Vec<Id>) {
@@ -317,7 +356,8 @@ pub fn owned(locker: &Locker, gun: Id, at: u8) -> (Vec<Id>, Vec<Id>) {
         let answer = stash.takes_at(gun, at, &packed.item, Some(id), all);
         if has_place(answer.map(|()| at)) {
             fits.push(id);
-        } else if answer == Err(Refusal::OtherCalibre) {
+        } else if answer == Err(Refusal::OtherCalibre) || refills_at(locker, gun, at, &packed.item)
+        {
             others.push(id);
         }
     }
@@ -330,13 +370,7 @@ pub fn for_place(locker: &Locker, gun: Id, at: u8, in_raid: bool) -> Option<(Str
     let catalogue = &locker.catalogue;
     let host = &locker.stash.get(gun)?.item;
     let mount = catalogue.kind(host)?.mounts.get(usize::from(at))?;
-    let mut name = match mount.name.as_str() {
-        "under" => "lower rail".into(),
-        "canted" => "canted sight".into(),
-        side @ ("left" | "right" | "side") => format!("{side} rail"),
-        name => name.replace('_', " "),
-    };
-    name[..1].make_ascii_uppercase();
+    let name = places::title(&mount.name);
     let name = format!("{name} of the {}", looks(&host.kind).name);
 
     let named = |ids: Vec<Id>| {

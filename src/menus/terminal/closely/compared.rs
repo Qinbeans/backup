@@ -5,6 +5,7 @@ use backup_sim::stash::Id;
 
 use crate::content::placeholders::{self, looks};
 use crate::menus::fits::{self, Fits, There};
+use crate::menus::refill;
 use crate::menus::shop::{Offer, short};
 use crate::menus::stash::{Details, Number, Shown, Tone};
 use crate::menus::terminal::known::taker;
@@ -100,6 +101,11 @@ impl Compared {
                 words(first, Tone::Worse)
             }
             _ if taker.is_some() => words(format!("Your {on} has nothing there"), Tone::Plain),
+            _ if !offer.refills.is_empty() => {
+                let chosen = offer.refills.iter().find(|(id, _)| Some(*id) == gun);
+                let (_, calibre) = chosen.unwrap_or(&offer.refills[0]);
+                words(refill::line(&item, calibre), Tone::Worse)
+            }
             _ => match details.fits.last() {
                 // What it goes on is further down here.
                 Some((why, tone)) if why == fits::NONE_YOURS => {

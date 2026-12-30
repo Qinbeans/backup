@@ -26,6 +26,8 @@ const STRIPES: usize = 5;
 const SHADE: Color = Color::new(0, 0, 0, 90);
 /// What a thing with a picture lies on.
 const METAL: [u8; 3] = [34, 44, 38];
+/// The same for a part: many are nearly black, and small.
+const BENCH: [u8; 3] = [78, 94, 84];
 /// The same for a gun that misses a part, and a place on it that needs one.
 const BROKEN: [u8; 3] = [150, 34, 26];
 
@@ -226,10 +228,15 @@ fn last_tile(area: Area) -> Area {
     }
 }
 
-/// The colour behind a picture: red for a gun that cannot be fired as it is.
+/// The colour behind a picture: red for a gun that cannot be fired as it is, and lighter for parts.
 pub fn behind(locker: &Locker, id: Id) -> [u8; 3] {
     let is_whole = locker.stash.lacks(id, &locker.catalogue).next().is_none();
-    if is_whole { METAL } else { BROKEN }
+    let packed = locker.stash.get(id);
+    match is_whole {
+        false => BROKEN,
+        true if packed.is_some_and(|packed| locker.catalogue.is_fitted(&packed.item)) => BENCH,
+        true => METAL,
+    }
 }
 
 pub fn thing(boxes: &mut Boxes, area: Area, words: &str, [r, g, b]: [u8; 3]) {

@@ -3,6 +3,7 @@
 
 mod clip;
 mod rig;
+mod whose;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -17,6 +18,7 @@ use super::pack::{self, file};
 use crate::config::paths;
 use crate::render::voxel::Model;
 pub use clip::{Clip, Placed};
+pub use whose::{Whose, whose};
 
 /// The clip in which a stock goes from how it comes to the other way.
 pub const FOLD: &str = "fold";
@@ -583,16 +585,22 @@ pub fn points(folder: &str) -> Result<Vec<String>> {
 /// A gun for looking at, with what is on it, and with the magazine of this folder in it, or without
 /// any.
 pub fn with_fitted(gun: &Gun, magazine: Option<&str>) -> Result<Model> {
-    match magazine {
-        Some(folder) => Ok(loaded(gun, folder)?.whole()),
-        None => Ok(Shape::of_gun(gun)?.without(MAGAZINE)),
-    }
+    let shape = with_magazine(gun, magazine)?;
+    Ok(match magazine {
+        Some(_) => shape.whole(),
+        None => shape.without(MAGAZINE),
+    })
 }
 
 /// A gun with what is on it, and the magazine of this folder in it.
 pub fn loaded(gun: &Gun, magazine: &str) -> Result<Shape> {
+    with_magazine(gun, Some(magazine))
+}
+
+fn with_magazine(gun: &Gun, magazine: Option<&str>) -> Result<Shape> {
     let mut shape = Shape::of_gun(gun)?;
-    if let Some((model, at, piece)) = shape.magazine(gun.folder, magazine)? {
+    let new = magazine.map(|folder| shape.magazine(gun.folder, folder));
+    if let Some((model, at, piece)) = new.transpose()?.flatten() {
         (shape.pieces[piece].model, shape.pieces[piece].at) = (model, at);
         shape.enclose();
     }

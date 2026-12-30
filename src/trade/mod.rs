@@ -7,7 +7,7 @@ pub mod market;
 mod moved;
 mod why;
 
-pub use deal::{Ask, Deal, buy, sell};
+pub use deal::{Ask, Bought, Deal, buy, cheapest, sell};
 pub use moved::{Moved, moved};
 pub use why::Why;
 

@@ -823,9 +823,11 @@ mod tests {
         let [jukebox, xrc, mk7] = ["jukebox", "xrc", "mk7"].map(|gun| rules(gun, &[]));
         for gun in [jukebox, xrc] {
             assert_eq!(gun.selector, [Some(Safe), Some(Semi), None, None]);
-            assert_eq!(gun.magazine.holds, mk7.magazine.holds);
             assert!(gun.round(gun.magazine.round).speed < 340);
         }
+        let [light, usual, steel] = [jukebox, mk7, xrc].map(|gun| gun.magazine);
+        assert_eq!([light.holds, usual.holds, steel.holds], [18, 20, 22]);
+        assert!(light.kind == usual.kind && steel.kind == usual.kind);
         assert!(jukebox.aim_steps < xrc.aim_steps && jukebox.draw < xrc.draw);
         assert!(xrc.recoil.up < jukebox.recoil.up && xrc.spread[1] < jukebox.spread[1]);
     }
