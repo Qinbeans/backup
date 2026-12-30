@@ -6,7 +6,7 @@ mod contents;
 mod context;
 mod details;
 pub mod digits;
-mod drag;
+pub(super) mod drag;
 mod flat;
 pub(super) mod inspect;
 mod layer;

@@ -2,27 +2,25 @@ use anyhow::Result;
 use backup_sim::stash::Place;
 use beam::{Color, Scene};
 
+use super::lists::{List, Tone};
 use super::plan::guns;
-use super::{GUNS, Gunbench, LEFT, LINE, PRESETS, Spot, gun_of};
+use super::{GUNS, Gunbench, INSET, LEFT, LINE, PRESETS, Spot, gun_of};
 use crate::content::placeholders::looks;
 use crate::content::traders::MONEY;
 use crate::menus::boxes::{Area, Boxes};
 use crate::menus::stash::Words;
 use crate::menus::stash::inspect::{BACK, Closeup, EDGE, FAINT, NAME, PLAIN};
 use crate::menus::stash::panel::{Panel, Sketch, small};
-use crate::menus::stash::parts::{Drawn, Parts};
+use crate::menus::stash::parts::Drawn;
 use crate::stage::Stage;
 use crate::storage::stash::Locker;
 
 const CHOSEN: Color = Color::rgb(255, 176, 72);
 const LIT: Color = Color::rgb(34, 44, 38);
+/// Behind what the arrows are on.
+const KEYS: Color = Color::rgb(60, 76, 64);
 const BETTER: Color = Color::rgb(96, 196, 104);
 const WORSE: Color = Color::rgb(232, 96, 72);
-const INSET: f32 = 4.0;
-/// So many reasons are told at once.
-const PROBLEMS: usize = 3;
-/// Over what is put on and taken off.
-const YOURS: &str = "Yours: + on, - off";
 
 /// Draws the bench: the gun in the same window as in the stash, and what is on its left.
 pub struct View {
@@ -32,9 +30,20 @@ pub struct View {
     panel: Panel,
 }
 
+/// With a frame around it.
+fn grown(area: Area) -> Area {
+    Area {
+        x: area.x - 1.0,
+        y: area.y - 1.0,
+        wide: area.wide + 2.0,
+        high: area.high + 2.0,
+    }
+}
+
 /// Words that begin on the left and others that end on the right of an area.
 fn both(on: &mut Sketch, area: Area, (left, right): (&str, &str), (ink, other): (Color, Color)) {
-    let room = area.wide - 2.0 * INSET - small::width(right) - 3.0;
+    let between = if right.is_empty() { 0.0 } else { 3.0 };
+    let room = area.wide - 2.0 * INSET - small::width(right) - between;
     let mut words = left.to_owned();
     while small::width(&words) > room && !words.is_empty() {
         words.pop();
@@ -48,7 +57,7 @@ fn both(on: &mut Sketch, area: Area, (left, right): (&str, &str), (ink, other): 
 impl View {
     pub fn new(scene: &Scene, stage: &Stage) -> Result<Self> {
         Ok(Self {
-            boxes: Boxes::new(scene, 20),
+            boxes: Boxes::new(scene, 40),
             parts: Drawn::new(scene),
             closeup: Closeup::new("gunbench, closely", scene, stage)?,
             panel: Panel::new("gunbench, details", scene, stage)?,
@@ -75,16 +84,16 @@ impl View {
         let mut sketch = Sketch::default();
         let Some((parts, draft)) = bench.parts.as_ref().zip(bench.draft.as_ref()) else {
             self.left(bench, locker, pointer, &mut sketch);
-            let area = Area {
-                x: LEFT.x + LEFT.wide + 6.0,
-                wide: 180.0,
-                high: 40.0,
-                ..LEFT
-            };
-            self.boxes.fill(area, BACK);
-            match &bench.design {
-                Some(_) => below(bench, area, false, &mut sketch),
-                None => both(&mut sketch, area, ("You have no gun", ""), (FAINT, FAINT)),
+            for list in bench.lists() {
+                self.boxes.fill(grown(list.area), EDGE);
+                self.list(&list, true, &mut sketch);
+            }
+            if bench.design.is_none() {
+                let area = Area {
+                    x: LEFT.x + LEFT.wide + 3.0,
+                    ..LEFT
+                };
+                both(&mut sketch, area, ("You have no gun", ""), (NAME, FAINT));
             }
             self.panel.show_only(sketch, width);
             return words;
@@ -94,53 +103,56 @@ impl View {
         (sketch, _) = self
             .parts
             .show(after, parts, None, &[], pointer, closeup, &mut words);
-        if let Some(area) = parts.free() {
-            let beside = self.beside(bench, parts, &mut sketch);
-            below(bench, area, beside, &mut sketch);
+        let beside = bench.beside();
+        for list in bench.lists() {
+            let is_beside = beside.is_some_and(|area| area.x == list.area.x);
+            if let Some(area) = beside.filter(|_| is_beside) {
+                self.boxes.fill(grown(area), EDGE);
+                self.boxes.fill(area, BACK);
+            }
+            self.list(&list, is_beside, &mut sketch);
         }
         self.left(bench, locker, pointer, &mut sketch);
-        self.panel.show_beside(after, parts, false, width, sketch);
+        let tried = bench.tried.as_ref();
+        let tried = tried.filter(|(subject, _)| parts.told() == Some(*subject));
+        let then = tried.and_then(|(_, then)| then.as_ref());
+        self.panel
+            .show_beside(after, (parts, then), false, width, sketch);
         words
     }
 
-    /// What is used and what comes off, where the changes of a part are told otherwise. Returns whether
-    /// there is room for it.
-    fn beside(&mut self, bench: &Gunbench, parts: &Parts, on: &mut Sketch) -> bool {
-        let x = LEFT.x + LEFT.wide + 3.0;
-        let area = Area {
-            x,
-            wide: parts.middle().x - x - 2.0,
-            ..LEFT
-        };
-        let is_free = parts.is_wide() && parts.left().is_none();
-        let Some(plan) = bench.plan.as_ref().filter(|_| is_free) else {
-            return false;
-        };
-        let yours = yours(plan);
-        if !yours.is_empty() {
-            let edge = Area {
-                x: area.x - 1.0,
-                y: area.y - 1.0,
-                wide: area.wide + 2.0,
-                high: area.high + 2.0,
-            };
-            self.boxes.fill(edge, EDGE);
-            self.boxes.fill(area, BACK);
-            self.boxes.fill(Area { high: LINE, ..area }, LIT);
-            column(on, area, YOURS, &yours);
+    /// A list of what it takes. Where nothing else is around it, its names are lit.
+    fn list(&mut self, list: &List, is_alone: bool, on: &mut Sketch) {
+        if is_alone {
+            self.boxes.fill(list.area, BACK);
         }
-        true
+        let bar = list.bar();
+        let wide = bar.map_or(list.area.wide, |[groove, _]| groove.x - 1.0 - list.area.x);
+        let seen = list.lines.iter().skip(list.top).take(list.seen());
+        for (line, down) in seen.zip(0u8..) {
+            let area = Area {
+                y: list.area.y + small::LINE * f32::from(down),
+                wide,
+                high: small::LINE,
+                ..list.area
+            };
+            let ink = match line.tone {
+                Tone::Head | Tone::Hint => FAINT,
+                Tone::Bought => NAME,
+                Tone::Used => BETTER,
+                Tone::Off => PLAIN,
+                Tone::Problem => WORSE,
+            };
+            both(on, area, (&line.words, &line.end), (ink, FAINT));
+        }
+        for (area, color) in bar.into_iter().flatten().zip([LIT, EDGE]) {
+            self.boxes.fill(area, color);
+        }
     }
 
     /// The guns, the presets, and what it all costs.
     fn left(&mut self, bench: &Gunbench, locker: &Locker, pointer: (f32, f32), on: &mut Sketch) {
-        let edge = Area {
-            x: LEFT.x - 1.0,
-            y: LEFT.y - 1.0,
-            wide: LEFT.wide + 2.0,
-            high: LEFT.high + 2.0,
-        };
-        self.boxes.fill(edge, EDGE);
+        self.boxes.fill(grown(LEFT), EDGE);
         self.boxes.fill(LEFT, BACK);
         let guns = guns(locker);
         let line = |down: usize| Area {
@@ -164,8 +176,12 @@ impl View {
             both(on, at, ("None saved yet", ""), (FAINT, FAINT));
         }
         for (spot, area) in bench.spots(locker) {
-            let is_on_it = area.holds(pointer);
+            let is_walked_on = bench.walks_on() == Some(spot);
+            let is_on_it = area.holds(pointer) || is_walked_on;
             let ink = if is_on_it { NAME } else { PLAIN };
+            if is_walked_on {
+                self.boxes.fill(area, KEYS);
+            }
             match spot {
                 Spot::Gun(i) => {
                     let Some((id, place)) = guns.get(i) else {
@@ -183,21 +199,29 @@ impl View {
                         continue;
                     };
                     let is_it = bench.preset == Some(i);
-                    if is_it {
+                    if is_it && !is_walked_on {
                         self.boxes.fill(area, LIT);
                     }
                     let typed = bench.typed.as_ref().filter(|_| is_it);
                     let name = typed.map_or(preset.name.clone(), |typed| format!("{typed}_"));
-                    let gun = if typed.is_some() { "" } else { gun_of(preset) };
-                    let gun = if preset.name.starts_with(gun) {
-                        ""
-                    } else {
-                        gun
-                    };
+                    // The name is there as a whole, and the gun if there is room for it.
+                    let gun = gun_of(preset);
+                    let room = area.wide - 2.0 * INSET - small::width(&name) - 6.0;
+                    let is_said = typed.is_some() || preset.name.starts_with(gun);
+                    let has_room = small::width(gun) <= room;
+                    let gun = if is_said || !has_room { "" } else { gun };
                     let ink = if is_it { CHOSEN } else { ink };
                     both(on, area, (&name, gun), (ink, FAINT));
                 }
                 Spot::Save => both(on, area, ("+ Save this gun", ""), (ink, ink)),
+                Spot::Rename if bench.is_typing() => {
+                    let area = Area {
+                        wide: LEFT.wide,
+                        ..area
+                    };
+                    both(on, area, ("Enter: ok", "Esc: no"), (FAINT, FAINT));
+                }
+                Spot::Delete if bench.is_typing() => {}
                 Spot::Rename => both(on, area, ("Rename", ""), (ink, ink)),
                 Spot::Delete => {
                     let says = if bench.deletes { "Sure?" } else { "Delete" };
@@ -242,95 +266,14 @@ impl View {
             None => ("Build", CHOSEN),
         };
         let is_ready = plan.problems.is_empty() && !plan.is_done();
-        let back = if is_on_it && is_ready { EDGE } else { LIT };
+        let back = match is_on_it {
+            true if is_ready => EDGE,
+            true => KEYS,
+            false => LIT,
+        };
         self.boxes.fill(area, back);
         let x = area.x + (area.wide - small::width(says)) / 2.0;
         let ink = if back == EDGE { BACK } else { ink };
         small::write(on, (x.round(), area.y + 4.0), says, ink);
-    }
-}
-
-/// What is bought, before anything is done, and beside it what is used and what comes off, unless that is
-/// told apart from it.
-fn below(bench: &Gunbench, area: Area, is_apart: bool, on: &mut Sketch) {
-    let Some(plan) = &bench.plan else { return };
-    let mut top = area;
-    let mut next = |words: &str, ink: Color| {
-        both(on, top, (words, ""), (ink, ink));
-        top.y += small::LINE;
-        top.high -= small::LINE;
-    };
-    if plan.is_done() {
-        return next("Trying is free until you build", FAINT);
-    }
-    let more = plan.problems.len().saturating_sub(PROBLEMS);
-    for problem in plan.problems.iter().take(PROBLEMS) {
-        next(problem, WORSE);
-    }
-    if more > 0 {
-        next(&format!("and {more} more"), WORSE);
-    }
-    let mut bought = Vec::new();
-    for line in &plan.lines {
-        let price = line.price.map(|price| format!("{price} {MONEY}"));
-        bought.extend(price.map(|price| (line.name.clone(), price, NAME)));
-    }
-    let yours = yours(plan);
-    // Half as wide, there is room for twice as many.
-    let half = |right: f32| Area {
-        x: top.x + right * (top.wide / 2.0).floor(),
-        wide: (top.wide / 2.0).floor(),
-        ..top
-    };
-    let room = (top.high / small::LINE) as usize - 1;
-    let is_told = is_apart || yours.is_empty();
-    if bought.is_empty() {
-        return match is_told {
-            true => column(on, top, "Nothing is bought", &[]),
-            false => column(on, top, YOURS, &yours),
-        };
-    }
-    if !is_told {
-        column(on, half(0.0), "Bought", &bought);
-        column(on, half(1.0), YOURS, &yours);
-    } else if bought.len() > room {
-        column(on, half(0.0), "Bought", &bought[..room]);
-        column(on, half(1.0), "", &bought[room..]);
-    } else {
-        column(on, top, "Bought", &bought);
-    }
-}
-
-/// What the player had goes on, and what comes off goes to the stash.
-fn yours(plan: &super::Plan) -> Vec<Told> {
-    let used = plan.lines.iter().filter(|line| line.price.is_none());
-    let used = used.map(|line| (format!("+ {}", line.name), String::new(), BETTER));
-    let off = plan.off.iter();
-    let off = off.map(|off| (format!("- {off}"), String::new(), PLAIN));
-    used.chain(off).collect()
-}
-
-/// A name, what is said behind it, and the colour of the name.
-type Told = (String, String, Color);
-
-/// A list below its name, and how many more there are if it is too long.
-fn column(on: &mut Sketch, area: Area, name: &str, rows: &[Told]) {
-    both(on, area, (name, ""), (FAINT, FAINT));
-    let room = (area.high / small::LINE) as usize - 1;
-    let seen = if rows.len() > room {
-        room - 1
-    } else {
-        rows.len()
-    };
-    let line = |down: usize| Area {
-        y: area.y + small::LINE * (down + 1) as f32,
-        ..area
-    };
-    for (down, (name, note, ink)) in rows.iter().take(seen).enumerate() {
-        both(on, line(down), (name, note), (*ink, FAINT));
-    }
-    if rows.len() > seen {
-        let more = format!("and {} more", rows.len() - seen);
-        both(on, line(seen), (&more, ""), (FAINT, FAINT));
     }
 }

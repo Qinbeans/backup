@@ -1335,13 +1335,17 @@ Decided: a place in the Workshop where a gun is put together at leisure, closed 
   done or nothing: no money goes for half a gun.
 - **Only what can be had is listed**: what is on the gun, what one has loose, and what is sold now. What is on
   other guns is never taken.
-- **What a part needs first is added**, what is in its way comes off, and the list says so beforehand.
+- **What a part needs first is added**, what is in its way comes off, and the list says so beforehand. The numbers before and
+  after are told with all of that.
 - **What is loose is used first**, and only the rest is bought, from whoever asks the least. What comes off goes to the stash. If there
   is no room for it, that is said and nothing is changed.
-- **Before it is built** there is a list of what is bought and for how much, what one had, and what goes to the stash.
+- **Before it is built** there is a list of what is bought and for how much, what one had, and what goes to the stash. Every name
+  is there as a whole, on two lines if it has to be, and the wheel moves a list that is longer than its room.
 - **Presets** are guns that are kept under a name, up to 24, and can be renamed and deleted. One click puts one on the bench: on the
   gun that is there if it is of that kind, or else on another of them, or on a new one. If something of it is not sold, too dear or not
   in the game any more, the bench says what, and builds nothing. They are kept with the stash on this computer.
+- **It works without a mouse too.** Up and down go along the guns, the presets and what can be done with them, down to Build, and Enter
+  does it. Left and right go along the places of the gun, and then up and down along what can be there. Escape goes one step back.
 - **Rounds are no business of the bench.** A preset only knows which magazine it is. One that is on the gun already stays with whatever is in
   it, of loose ones the fullest is taken, and one that is bought is sold with rounds in it, which are paid for and stay in it. One that comes off keeps its rounds.
 

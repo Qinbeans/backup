@@ -262,7 +262,7 @@ impl View {
                     drawn.show(locker, parts, held, &off, pointer, closeup, words);
                 let in_raid = drag.in_raid || drag.to_try;
                 self.panel
-                    .show_beside(locker, parts, in_raid, width, sketch);
+                    .show_beside(locker, (parts, None), in_raid, width, sketch);
                 // It is still being made: until then it is seen as on its tiles.
                 if !is_seen {
                     self.held_picture
