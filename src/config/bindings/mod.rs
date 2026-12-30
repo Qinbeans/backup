@@ -199,11 +199,11 @@ impl Action {
             Self::Goggles => Bind::key(78),     // N
             Self::Throw => Bind::key(51),       // 3
             Self::NextGrenade => Bind::key(52), // 4
-            Self::Launcher => Bind::with_control(66),
-            Self::FirstGun => Bind::key(49),   // 1
-            Self::SecondGun => Bind::key(50),  // 2
-            Self::Inventory => Bind::key(258), // Tab
-            Self::Search => Bind::key(70),     // F
+            Self::Launcher => Bind::key(53),    // 5
+            Self::FirstGun => Bind::key(49),    // 1
+            Self::SecondGun => Bind::key(50),   // 2
+            Self::Inventory => Bind::key(258),  // Tab
+            Self::Search => Bind::key(70),      // F
         }
     }
 
