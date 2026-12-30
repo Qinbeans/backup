@@ -130,6 +130,10 @@ is in the stash, the backpack and the pockets counts. Choose an upgrade twice to
 what you want there. You see the numbers and the price at once, and nothing is bought or changed until you click **Build**. It uses the parts that lie loose
 in your stash first and buys the rest. **Save this gun** keeps it under a name, to build it again with one click.
 
+**The market** in the **Terminal**, where players sell to each other, opens once you have built a radio at the workbench. It takes 6 points
+in Intelligence, and a car battery and an antenna, which are found in vans and lorries and on machines. Until then you can only
+take back what you have on sale.
+
 **The range**, also in the **Workshop**, is closed until you have built it at the workbench. There you try out the guns
 you own, alone and also without a connection. It works on a copy: nothing there is used up, lost, learned or saved, and rounds are free. Boards stand from 10
 to 300 metres away, and targets shaped like people wear armour of every level. Some of them move, and none shoots back.

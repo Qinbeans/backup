@@ -9,7 +9,7 @@ use backup_sim::STEP_RATE;
 use backup_sim::enemies::{Enemy, Faction};
 use backup_sim::level::Paths;
 use backup_sim::player::BODY;
-use backup_sim::protocol::{Command, Event, Harm};
+use backup_sim::protocol::{Command, Did, Event, Harm};
 use backup_sim::raid::{Boss, Place, Raid, Wave};
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
@@ -90,13 +90,15 @@ enum Plan {
     Waits,
 }
 
-/// How a fight ended, after how many seconds, and what hit the player: blows and shells.
+/// How a fight ended, after how many seconds, and what hit the player: blows, those of them that
+/// were with a shoulder, and shells.
 #[derive(Clone, Copy, Debug)]
 struct Fight {
     won: bool,
     died: bool,
     took: f32,
     blows: u32,
+    rams: u32,
     shells: u32,
 }
 
@@ -123,6 +125,7 @@ fn fight(id: &str, chance: u64, at: [f32; 2], plan: Plan) -> Fight {
         died: false,
         took: 0.0,
         blows: 0,
+        rams: 0,
         shells: 0,
     };
     let (mut side, mut stood) = (1, 0);
@@ -169,22 +172,42 @@ fn fight(id: &str, chance: u64, at: [f32; 2], plan: Plan) -> Fight {
             ..Command::default()
         });
         for event in events {
-            if let Event::Hurt { how, .. } = event {
-                result.blows += u32::from(how == Harm::Blow);
-                result.shells += u32::from(how == Harm::Blast);
+            match event {
+                Event::Hurt { how, .. } => {
+                    result.blows += u32::from(how == Harm::Blow);
+                    result.shells += u32::from(how == Harm::Blast);
+                }
+                Event::Enemy {
+                    did: Did::Rammed, ..
+                } => result.rams += 1,
+                _ => {}
             }
         }
     }
     result
 }
 
+/// This one only walks round him and never gets out of the way of his shoulder, and wins two fights
+/// of five.
 #[test]
 fn one_person_who_keeps_moving_can_beat_rick() {
     let all = (0..8).map(|chance| fight("rick", chance, [0.0, 7.0], Plan::Circles(6.5)));
     let all: Vec<Fight> = all.collect();
     let won = all.iter().filter(|fight| fight.won);
-    assert!(won.clone().count() >= 5, "{all:#?}");
+    assert!(won.clone().count() >= 3, "{all:#?}");
     assert!(won.clone().all(|fight| fight.took > 5.0), "{all:#?}");
+}
+
+/// With a launcher he can do nothing at arm's length, so he puts his shoulder down instead.
+#[test]
+fn rick_rams_whoever_comes_close_and_nobody_far_away() {
+    let near = (0..6).map(|chance| fight("rick", chance, [0.0, 5.0], Plan::Stands));
+    let near: Vec<Fight> = near.collect();
+    let rammed = near.iter().filter(|fight| fight.rams > 0).count();
+    assert!(rammed >= 4, "{near:#?}");
+    let far = (0..4).map(|chance| fight("rick", chance, [0.0, 18.0], Plan::Waits));
+    let far: Vec<Fight> = far.collect();
+    assert!(far.iter().all(|fight| fight.rams == 0), "{far:#?}");
 }
 
 /// Next to those who were there before.

@@ -1659,7 +1659,11 @@ impl Playing {
                 Event::Refused { why } => {
                     tracing::debug!(event = events::GUN_REFUSED, why = ?why);
                 }
-                Event::Enemy { who, did, .. } => {
+                Event::Enemy { who, did, at } => {
+                    let away = (at - self.player().position).length();
+                    if did == Did::Rammed && away < blasts::RAMS {
+                        self.blasts.ram();
+                    }
                     if let Some(creature) = self.creatures.get_mut(usize::from(who)) {
                         creature.follow(did);
                     }

@@ -160,7 +160,7 @@ And in its `attack`:
 | `hits`, `shots`, `between_ms` | For one that shoots: how many of 100 hit, how many come at once, and the time between them |
 | `reload_ms` | For one that shoots and does not hunt: how long it stands there each time its magazine is empty, with the clip `reload`. The bolt is heard before each time it fires. Without this it takes no time |
 | `sprays` | Fire. It goes `reach` metres, `degrees` to each side, for `lasts_ms`, and does the `damage` every `every_ms` to whoever stands in it. It follows at `turns_per_second`. Walls stop it |
-| `charges` | Running somebody down: `from` and `to` how far away, at what `speed`, for `lasts_ms` at most, after `wind_up_ms`. It turns only `turns_per_second` degrees meanwhile, does its own `damage`, and is `dazed_ms` against a wall. `every_ms` it can again. `stride` is as in `moves` |
+| `charges` | Running somebody down: `from` and `to` how far away, at what `speed`, for `lasts_ms` at most, after `wind_up_ms`. It turns only `turns_per_second` degrees meanwhile, does its own `damage`, and is `dazed_ms` against a wall. `every_ms` it can again. Whoever it hits sees double for a moment. With `lobs` it does so when somebody is too close for a shell, and needs the clips `lower`, `charge` and `dazed`. `stride` is as in `moves` |
 | `quakes` | A shock along the ground, for one that slams its `cover` into the ground: it begins `within` so many metres, after `wind_up_ms`, and runs up to `reach` metres at `speed`, `degrees` to each side. It hurts the legs of everybody on the ground there with its own `damage`, goes up slopes, and neither through walls nor up on things. It stands there for `lasts_ms`, and `every_ms` it can again. Not together with `charges` or `hunts` |
 | `stamps` | The same, for one that `quakes`, to all sides around it, for whoever is beside or behind it, `within` so many metres |
 | `current` | Current through the floor, for one with `air`, which are its coils then: after `wind_up_ms` everything of metal, every grating and every wet floor within `reach` metres is live for `lasts_ms`, and hurts the legs of everybody who stands on it every `beats_ms` with its own `damage`. Other floors are safe, and so is being in the air. `every_ms` it can again, as soon as somebody stands on such a floor, seen or not. Uses the clips and sounds `brace` and `quake`. Not together with `quakes`, `charges` or `hunts` |
@@ -777,7 +777,7 @@ A file in `recipes` for each thing that can be made at the workbench:
 - **`after`** is the recipe that has to be made before. Without it there is none.
 - **`gives`** is one thing. `{"stash_rows": 20}` is how many rows of tiles the stash has then, in all: more
   than the 13 of the start and more than the recipe before, and at most 40. `"range"` opens the range in the
-  Workshop and `"gunbench"` the gunbench, and no recipe comes after those. Another kind of thing to make, such as an item, would be another name here.
+  Workshop, `"gunbench"` the gunbench and `"radio"` the market in the Terminal, and no recipe comes after those. Another kind of thing to make, such as an item, would be another name here.
 - **`place`** is where on the list. A `name` has at most 15 letters, and `says` 80.
 - **An id is kept in the save** once it is made, so it should not change.
 

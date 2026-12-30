@@ -12,6 +12,8 @@
     {"item": "core:nuts_and_bolts", "loot": 55},
     {"item": "core:welding_rods", "loot": 12},
     {"item": "core:cordless_drill", "loot": 8},
+    {"item": "core:car_battery", "loot": 22},
+    {"item": "core:antenna", "loot": 9},
     {"item": "core:medkit", "loot": 45},
     {"item": "core:medkit", "loot": 20},
     {"item": "core:bandage", "loot": 60},

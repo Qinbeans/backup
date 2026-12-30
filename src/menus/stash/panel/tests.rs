@@ -28,7 +28,7 @@ fn what_is_in_a_column_stays_inside() {
             let kind = &packed.item.kind;
             let room = part.wide - 2.0 * INSET;
             let about = Subject::Thing(id);
-            let sheet = Sheet::of(&locker, about, Some((gun, None)), false, room);
+            let sheet = Sheet::of(&locker, about, (Some((gun, None)), None), false, room);
             let sheet = sheet.unwrap().unwrap();
             let mut all = vec![(sheet, part, Kind::Part)];
             if crate::content::placeholders::is_gun(kind) {
@@ -53,7 +53,7 @@ fn whatever_it_is_about_it_stays_inside_and_begins_with_what_matters() {
         let kind = &packed.item.kind;
         for against in [None, Some((gun, None))] {
             let room = WIDE - 2.0 * INSET;
-            let sheet = Sheet::of(&locker, Subject::Thing(id), against, false, room);
+            let sheet = Sheet::of(&locker, Subject::Thing(id), (against, None), false, room);
             let sheet = sheet.unwrap().unwrap();
             let is_number = |row: &&Row| matches!(row, Row::Number(..));
             assert!(sheet.first.iter().filter(is_number).count() <= sheet::FIRST);
@@ -73,7 +73,7 @@ fn no_words_are_wider_than_it_is() {
     let locker = one_of_each();
     let room = WIDE - 2.0 * INSET;
     for (id, packed) in locker.stash.things() {
-        let sheet = Sheet::of(&locker, Subject::Thing(id), None, false, room);
+        let sheet = Sheet::of(&locker, Subject::Thing(id), (None, None), false, room);
         let sheet = sheet.unwrap().unwrap();
         let rows = [&sheet.first, &sheet.fits, &sheet.rest]
             .into_iter()
@@ -100,7 +100,13 @@ fn a_part_for_the_gun_in_the_window_begins_with_what_changes_there() {
         if takes.is_err() || !is_loose || !locker.catalogue.is_fitted(&packed.item) {
             continue;
         }
-        let sheet = Sheet::of(&locker, Subject::Thing(id), Some((gun, None)), false, 96.0);
+        let sheet = Sheet::of(
+            &locker,
+            Subject::Thing(id),
+            (Some((gun, None)), None),
+            false,
+            96.0,
+        );
         let sheet = sheet.unwrap().unwrap();
         let name = crate::content::placeholders::looks(&locker.stash.get(gun).unwrap().item.kind);
         let first = match &sheet.first[0] {
@@ -138,7 +144,13 @@ fn how_long_it_takes() {
         .things()
         .map(|(id, packed)| {
             let started = std::time::Instant::now();
-            let sheet = Sheet::of(&locker, Subject::Thing(id), Some((gun, None)), false, 96.0);
+            let sheet = Sheet::of(
+                &locker,
+                Subject::Thing(id),
+                (Some((gun, None)), None),
+                false,
+                96.0,
+            );
             let sheet_done = started.elapsed().as_micros();
             let sketch = draw(sheet.unwrap().as_ref(), area(427.0));
             let drawn = started.elapsed().as_micros() - sheet_done;
@@ -157,7 +169,7 @@ fn what_it_says_is_worked_out_beside_the_game() {
     let mut asking = Asking::default();
     let started = std::time::Instant::now();
     let about = About::Thing(Subject::Thing(id), None);
-    let key = || (about, 96.0, locker.stash.clone());
+    let key = || (about, 96.0, locker.stash.clone(), None);
     while asking.known.is_none() {
         asking.ask(&locker, key(), false).unwrap();
         assert!(started.elapsed().as_secs() < 60);

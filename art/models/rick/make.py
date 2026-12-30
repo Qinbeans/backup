@@ -1,6 +1,6 @@
 """make.py PACK [PICTURE]: Rick, the boss of Carpathia. A coat of sheepskin down to the knees, a fur hat, a beard, and the
 green scarf of Solenya. In front hangs an apron of steel plates. The shells are in a rack behind, where nothing covers
-them. What throws them is a short thick tube with a handle on top, which is also good to hit somebody with.
+them. What throws them is a launcher of the pack. Whoever is close he rams with his shoulder.
 
 The body comes from ../giant.py."""
 import sys
@@ -165,27 +165,14 @@ def leg(z, out, dx, dy):
     return pick(BOOT) if z < 17 else pick(STRAP) if z == 17 else worn(0, 0, z, TROUSERS, GRIME, 0.08)
 
 
-# The tube points ahead at rest. Its joint is the grip behind, where the right hand is.
+# What he lobs his shells with is a gun of the pack, which the game puts into his hand. Here is only where its grip is,
+# with the gun pointing ahead at rest, and how far ahead of that its muzzle is.
 TUBE = (13, 6, 40)
-LONG = 34
+LONG = 20
 
 
-def tube(x, y, z):
-    dx, dy, dz = x + 0.5 - TUBE[0], y - TUBE[1], z + 0.5 - TUBE[2]
-    out = np.hypot(dx, dz)
-    if -4 <= dy < 1 and abs(dx) < 1 and abs(dz) < 4:                  # a grip like that of a spade
-        return DARK
-    if 1 <= dy < 5 and out < 5.6:                                     # a thick end, that stands on the ground
-        return BARE if out > 4.6 and (x + z) % 3 == 0 else EDGE
-    if 5 <= dy < LONG and out < 4.6:
-        if dy >= LONG - 12 and out < 3.2:
-            return DARK if dy < LONG - 10 else 0
-        if dy in (11, 12, 24, 25) or dy >= LONG - 2:
-            return EDGE
-        return BARE if b.rng.random() < 0.05 else pick(STEEL)
-    if dy in (10, 20) and abs(dx) < 1 and 4 < dz < 9 or 10 <= dy < 21 and abs(dx) < 1.2 and 8 < dz < 10.4:
-        return DARK                                                   # the handle on top
-    return 0
+def core(x, y, z):
+    return DARK
 
 
 parts = [
@@ -198,9 +185,11 @@ parts = [
     Part("fur_hat", (-8, -6, 74), (8, 10, 89), (0, 2, 78), "head").fill(fur_hat),
     Part("rack", (-11, -21, 44), (11, -11, 67), (0, -11, 50), "torso").fill(rack),
     *who.limbs(arm, leg),
-    Part("tube", (TUBE[0] - 6, 2, 34), (TUBE[0] + 6, TUBE[1] + LONG, 51), TUBE, "torso", {"nozzle": (TUBE[0], TUBE[1] + LONG, 40)}).fill(tube),
+    Part("tube", (12, 5, 39), (14, 7, 41), TUBE, "torso").fill(core),
+    # A gun points down in a hand that hangs, so this is turned by a right angle in every clip.
+    Part("grasp", (12, 5, 39), (14, 7, 41), TUBE, "tube", {"hand": TUBE}).fill(core),
 ]
-TOP = (0, 15, 9)                                                      # the handle for the left hand, from the grip
+TOP = (0, 12, -1)                                                     # where the left hand has it, from the grip
 
 
 def holds(body, now):
@@ -210,7 +199,7 @@ def holds(body, now):
     free, own = now.pop("free", [0])[0], now.pop("left", (0, 0, 0))
     right = np.array(TUBE, float) + move
     left = (turned(*turn) @ np.array(TOP, float) + right) * (1 - free) + np.array(own, float) * free
-    fists = {"right": (right, (1.0, -0.8, -0.2)), "left": (left, (-1.0, -0.3, -0.5))}
+    fists = {"right": (right, (1.0, -0.8, -0.2)), "left": (left, (-0.8, -0.3, -0.8))}
     return {**now, "tube": turn} | who.reaches(body, fists)
 
 
@@ -286,6 +275,34 @@ swing = posed(1.0, {
     "head": [(0, (0, 0, 8)), (0.12, (18, 0, -6)), (0.35, (18, 0, -6)), (1, (0, 0, 0))],
     "tube": [(0, (70, 0, 28)), (0.12, DOWN), (0.35, DOWN), (1, LOW)], "tube_move": [(0, (-10, 8, 26)), (0.12, DOWN_MOVE), (0.35, DOWN_MOVE), (1, LOW_MOVE)], **WIDE,
 })
+# The ram. He gets the launcher out of the way, lowers his left shoulder and scrapes the floor, and then he comes.
+TUCKED, TUCKED_MOVE = (-58, 0, 20), (5, -10, -2)
+SHOULDER = (-15, 14, 52)
+lower = posed(0.85, {
+    "torso": [(0, (-2, 0, 0)), (0.3, (10, 0, 10)), (0.65, (-24, 0, -10)), (1, (-30, 0, -14))], "move": [(0, OFF), (0.3, (0, -2, -2)), (0.65, (0, -3, -7)), (1, (0, -4, -8))],
+    "head": [(0, (0, 0, 0)), (0.3, (14, 0, -8)), (0.65, (20, 0, 10)), (1, (26, 0, 14))],
+    "tube": [(0, LOW), (0.4, TUCKED), (1, TUCKED)], "tube_move": [(0, LOW_MOVE), (0.4, TUCKED_MOVE), (1, TUCKED_MOVE)],
+    "free": [(0, (0,)), (0.3, (1,)), (1, (1,))], "left": [(0, SHOULDER), (1, SHOULDER)],
+    "foot_left": still((-10, 9, 0)), "foot_right": [(0, (10, -4, 0)), (0.3, (10, -10, 0)), (0.45, (10, -4, 4)), (0.6, (10, -14, 0)), (0.75, (10, -4, 4)), (0.9, (10, -14, 0)), (1, (10, -14, 0))],
+})
+
+
+def charging(body, swing, beat):
+    """The shoulder first, and the launcher behind."""
+    return holds(body, {"tube": np.array(TUCKED, float) + (4 * beat, 0, 0), "tube_move": np.array(TUCKED_MOVE, float), "head": (26, 0, 16),
+                        "free": np.array((1.0,)), "left": np.array(SHOULDER, float) + (0, 4 * swing, 0)})
+
+
+CHARGE = 42
+charge = held(who.gait(1.0, CHARGE * 2, 0.40, 2, 8, 11, 34.5, -28, 4, 9, 1.6, charging, (8, 16)), "tube", [(0, TUCKED_MOVE)])
+# He ran into a wall, and shakes his head.
+dazed = posed(1.8, {
+    "torso": [(0, (-30, 0, -10)), (0.08, (14, 0, 6)), (0.3, (-18, 5, 0)), (0.6, (-22, -5, 0)), (1, (-4, 0, 0))],
+    "move": [(0, (0, 0, -7)), (0.08, (0, -7, -4)), (0.3, (0, -6, -9)), (0.7, (0, -5, -9)), (1, OFF)],
+    "head": [(0, (20, 0, 0)), (0.08, (-22, 8, 0)), (0.3, (-18, 0, 22)), (0.45, (-18, 0, -22)), (0.6, (-18, 0, 20)), (0.75, (-14, 0, -12)), (1, (0, 0, 0))],
+    "tube": [(0, TUCKED), (0.3, (-34, 0, 14)), (1, LOW)], "tube_move": [(0, TUCKED_MOVE), (0.3, (3, 2, -6)), (1, LOW_MOVE)],
+    "free": [(0, (1,)), (0.75, (1,)), (1, (0,))], "left": [(0, SHOULDER), (0.3, (-6, 14, 66)), (0.7, (-6, 14, 66)), (1, (-12, 14, 46))], **WIDE,
+})
 hurt = posed(0.14, {
     "torso": [(0, (8, -4, -12)), (1, (-2, 0, 0))], "move": [(0, (0, -2, -3)), (1, OFF)], "head": [(0, (-12, -8, 0)), (1, (0, 0, 0))],
     "tube": [(0, (10, 0, -8)), (1, LOW)], "tube_move": still(LOW_MOVE), **FEET,
@@ -306,7 +323,7 @@ def dying():
     }
     moves = {"torso": [(0, (0, 0, -1)), (0.25, (0, 0, -16)), (0.5, (0, 0, -19)), (0.78, (0, 6, -30)), (1, (0, 6, -34))]}
     seconds, n = 2.1, 25
-    moves["torso"] = posing.on_floor(parts[:-1], b.clip(seconds, keys, moves), "torso")
+    moves["torso"] = posing.on_floor(parts[:-2], b.clip(seconds, keys, moves), "torso")
     line = lambda keys, at: np.array([np.interp(at, [k[0] for k in keys], [k[1][i] for k in keys]) for i in range(3)])
     # The tube slips out of the hands, and rolls aside.
     falls = [(0, (*LOW, *TUBE)), (0.25, (-30, 0, 16, 20, 14, 26)), (0.45, (-4, 0, 30, 28, 12, 8)), (1, (0, 0, 40, 33, 10, 6))]
@@ -327,16 +344,29 @@ def dying():
     return held(b.clip(seconds, keys, moves), "tube", ways)
 
 
-clips = dict(stand=stand, walk=walk, run=run, startled=startled, brace=brace, lob=lob, wind_up=wind_up, swing=swing, hurt=hurt, die=dying())
+clips = dict(stand=stand, walk=walk, run=run, startled=startled, brace=brace, lob=lob, wind_up=wind_up, swing=swing, hurt=hurt, lower=lower, charge=charge, dazed=dazed, die=dying())
+for own in clips.values():
+    own["tracks"].append({"part": "grasp", "keys": [[0, [90, 0, 0]]]})
+
+
+def like_the_gun(x, y, z):
+    """About as large as what he has in his hand, for the pictures of this file alone."""
+    dx, dy, dz = x + 0.5 - TUBE[0], y - TUBE[1], z + 0.5 - TUBE[2]
+    return EDGE if abs(dx) < 1.6 and -5 <= dy < 8 and 0 < dz < 5 or np.hypot(dx, dz - 1) < 2 and 6 <= dy < LONG else 0
+
 
 if __name__ == "__main__":
     posing.save(b, Path(sys.argv[1]) / "npcs/rick", "rick", "Rick", parts, clips)
     print(posing.lowest(parts, clips))
     if len(sys.argv) > 2:
+        parts[-1] = Part("grasp", (8, 0, 34), (18, 30, 47), TUBE, "tube").fill(like_the_gun)
+        for own in clips.values():
+            own["tracks"].pop()
         posing.sheet.palette = list(b.PALETTE)
         views = [("stand", 0, v) for v in (0, 90, 180, 30)] + [("stand", 0, 215), ("startled", 0.35, 30)]
         views += [("walk", i / 6, 90) for i in range(3)] + [("run", i / 6, 90) for i in range(3)]
         views += [("brace", t, 330) for t in (0.4, 0.6, 1.0, 1.55)] + [("lob", 0.0, 330), ("lob", 0.4, 60)]
         views += [("wind_up", 0.9, 30), ("swing", 0.05, 60), ("swing", 0.2, 60), ("wind_up", 0.9, 90), ("swing", 0.2, 330), ("hurt", 0, 30)]
+        views += [("lower", t, 330) for t in (0.3, 0.8)] + [("charge", t, 30) for t in (0.1, 0.6)] + [("charge", 0.3, 90), ("dazed", 0.7, 330)]
         views += [("die", t, 60) for t in (0.3, 0.8, 1.2, 1.5, 1.7, 2.1)]
         posing.sheet(sys.argv[2], parts, clips, views, 3, 110)

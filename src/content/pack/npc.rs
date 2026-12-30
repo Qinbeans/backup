@@ -1141,8 +1141,8 @@ impl Npc {
         let bursts = |gun: &Weapon| gun.round(gun.magazine.round).bursts.is_some();
         let has_launcher = gun.as_ref().is_some_and(bursts);
         ensure!(
-            !has_launcher || launches.is_some() && self.attack.hits.is_none(),
-            "a launcher in its hand: it needs launches, and an attack without hits"
+            !has_launcher || (launches.is_some() || self.lobs()) && self.attack.hits.is_none(),
+            "a launcher in its hand: it needs launches or lobs, and an attack without hits"
         );
         let gun = gun.filter(|_| !has_launcher);
         let round = gun.map(|gun| gun.round(gun.magazine.round));

@@ -1468,7 +1468,7 @@ pub(super) mod tests {
             assert_eq!((again.rows(), &again.made), (locker.rows(), &locker.made));
             locker = again;
         }
-        assert_eq!((locker.rows(), locker.made.len()), (31, 6));
+        assert_eq!((locker.rows(), locker.made.len()), (31, 7));
 
         // Down there things are kept too, also by whoever comes home from a raid.
         let last = corner(30);
@@ -1482,7 +1482,7 @@ pub(super) mod tests {
             let mut things = again.stash.things();
             assert!(things.any(|(_, packed)| packed.place == place), "{place:?}");
         }
-        assert_eq!((again.rows(), again.made.len()), (31, 6));
+        assert_eq!((again.rows(), again.made.len()), (31, 7));
         fs::remove_dir_all(folder).unwrap();
     }
 

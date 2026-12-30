@@ -581,10 +581,10 @@ For these, and any later song:
 | Arena | The factory, a dead pump hall: see The factory below |
 | Weapons | Pistol, three shotguns, submachine gun (see Weapons), wrench |
 | Enemies | **Bandit**: three so far, two with a wrench and armour, one with a G9 and a backpack. **Raider**: three, with armour and SMG9s, one of them slow and heavily armoured. **Worker**, **UGV** (saw, ram, mast) and **Welder**: see The enemies below |
-| Bosses | **Breaker**: runs people down. **Gunner**: a machine gun with six barrels. **Raw Tank**: behind the bucket of a digger, with an MkGL, only in the Quarry. **Dean**: a sniper whom one hardly sees, only on the Moor. **The Engineer**: makes floors live, only in the Dam. See The enemies below |
+| Bosses | **Breaker**: runs people down. **Gunner**: an XRC with a drum and rounds that go through armour. **Raw Tank**: behind the bucket of a digger, with an MkGL, only in the Quarry. **Dean**: a sniper whom one hardly sees, only on the Moor. **The Engineer**: makes floors live, only in the Dam. See The enemies below |
 | Attachments | Red dots, holographic sights and a scope, whose dots are on the glass and not on the screen (see Optics) |
 | Items | Magazines, four kinds of round for 9 mm and for 12 gauge, bandage, splint, medkit, helmets, vests, backpack, secured containers |
-| Loot | Scrap, wiring, nuts and bolts, welding rods, and tools such as the wrench and the cordless drill: to sell, or to use at the workbench. Chemicals later |
+| Loot | Scrap, wiring, nuts and bolts, welding rods, car batteries, antennas, and tools such as the wrench and the cordless drill: to sell, or to use at the workbench. Chemicals later |
 | Papers | One drawn map of each map, and a few pages of the Moor, only to be read: see Papers below |
 
 ### Papers
@@ -712,7 +712,7 @@ All of them are people, but for the UGVs, which somebody built in the works. Eac
 | **UGV Mast** | A flat one with its lamp and camera at the height of one's hips, and a fork that shocks a little | When it sees one it stands still, its lamp blinks and a coil in it hums higher and higher. After 2.5 seconds it beeps, and every bandit within 25 metres goes to where one was. Get out of its sight before that, or hit its camera, which is high up and breaks of one hit. 20 seconds later it can do so again |
 | **Welder** | A mask and an apron of steel, a gas bottle on the back. Sprays fire up to 5.5 metres, for as long as one stands in it. Walls stop it | Slower than a walk: keep away. The steel stops most of a hit; the bottle takes four times as much |
 | **Breaker** | A boss with a sledgehammer. Stamps, bows his head and runs one down, from up to 22 metres away | A second's warning, and he hardly turns while he runs: step aside. Into a wall he stands dazed for 2.4 seconds. His back is bare, his chest a plate |
-| **Gunner** | A boss with six barrels. They are heard turning for 1.4 seconds, then come 18 shots, from up to 30 metres | Behind a wall before they fire. Then he needs 2.6 seconds, and he turns slowly. Helmet and coat stop a part of a hit, the box on his back nearly all of it |
+| **Gunner** | A boss with an XRC, a drum on it and 7.62 rounds that go through armour. He plants his feet and aims for 1.4 seconds, then come 30 shots, fifteen a second, from up to 30 metres | Behind a wall before they come. Then he needs 1.8 seconds, and he turns slowly. Helmet and coat stop a part of a hit, the box on his back nearly all of it |
 | **Raw Tank** | A boss, only in the Quarry. The bucket of a digger before him stops nearly all from the front, and from 15 to 60 metres off he lobs 40 mm rounds over it with an MkGL, 16 in all, also behind what one hides behind. Within 6.5 metres he slams the teeth of the bucket into the ground: a shock runs 9 metres along it, 32 degrees to each side, hurts a leg and throws the eye off the sights. Whoever is right before him gets a blow with the bucket, and whoever is beside or behind him within 3.6 metres his foot: a shock all around him, 4.8 metres far | The launcher goes up over the bucket for 1.1 seconds, with a clack, and the round flies for a while: do not stay where one was. The bucket goes up beside his head for as long, and he groans under it: get aside, away, behind something, up on anything, or jump. He lifts his foot for 0.8 seconds before he stamps, so step back or jump then, too. Nothing covers him while the bucket is up, and one sees his chest and his head over it until he has it out of the ground, 2.4 seconds later. His back is bare |
 | **Dean** | The boss of the Moor, a man of normal size. Follows one player out of sight, waits until they stand still, load, treat a wound or shoot, fires once, and is gone within a second and a half. Hardly ever misses, and nobody hears his rifle from afar | A low whistle that falls: he has seen you. A glint: get out of the open. The crack goes past from where he was. Do not run there, he is gone: cut him off, follow his prints, hit his legs. Good armour lives through the first shot, and not through many |
 | **The Engineer** | The boss of the Dam, in the turbine hall. A Saba with a drum: five slugs in a row, and the bolt is heard before them. When somebody stands on metal or wet floor he takes a copper rod from his belt and rams it into the ground: 1.6 seconds of rising hum and sparks, then all gratings, stairs, machines and puddles are live for 2.4 seconds | Get on dry tiles, or jump. After four times his drum is empty, and he needs 5 seconds for the next one. The coils on his back are his weak spot, and once they are broken there is no more current. Half a mask and the apron stop a part of a hit. He goes no further than 24 metres from his place |
@@ -743,8 +743,10 @@ All of them are people, but for the UGVs, which somebody built in the works. Eac
   Every heavy hit is announced for as long as before. What makes them hard is who comes with them and how far they get: the
   Breaker runs at whoever is 5 to 22 metres away, every 5 seconds, the Gunner fires from 30 metres, and Rick's shells come every 4.2 seconds.
 - **No bar shows how much a boss has left.** One sees it, as with everybody: they heave, limp and shake.
-- **They have the best to take,** each something of their own: the Breaker the largest pack there is, the Gunner a Mk7 with a drum, Rick a Shaft,
+- **They have the best to take,** each something of their own: the Breaker the largest pack there is, the Gunner his XRC with a drum of 7.62
+  that goes through armour, Rick the launcher and its rounds,
   and Raw Tank his MkGL with the rounds that he has left, and his guards' guns, a C11 among them, plates and helmets.
+- **What they fight with is what one finds on them** (asked for): the gun in a boss's hands is one from the pack, with everything that is on it.
 
 **Friendly fire** (decided): shots and flames hurt whoever is in the way.
 
@@ -965,13 +967,15 @@ Moor has in width, it has in height. The places are proposals.
   clouds drift, and which 16 of 24 chests and 5 of 9 cases are there.
 
 **Rick** (asked for on 2026-12-28) leads Solenya: a person of 3.3 metres in a sheepskin coat, with an apron of steel in front, a
-rack of shells on the back, and a mortar carried by hand. Three things to know, and all of them can be found out by looking:
+rack of shells on the back, and an MN40GL Mk2 in the hands. Three things to know, and all of them can be found out by looking:
 
 - **One hears Rick first:** a slow tune, hummed, far through the clouds. As long as it goes on, nobody there knows of you.
 - **The shells come down behind whatever you hide behind.** The tube goes up with a clank, there is a hollow thump, and 2.6
   seconds of whistling until one lands where you were last seen or heard, 9 to 75 metres away. Whoever keeps moving is
   somewhere else by then, and a roof or a rock above keeps them off. They hurt everybody near, Solenya too, so none is sent where its people are.
-- **Within 9 metres there are no shells,** only the tube itself, which hits hard and slowly. The apron stops nearly everything from the front. The rack
+- **Within 9 metres there are no shells.** Instead Rick rams (asked for): the shoulder goes down for 0.85 seconds, and then all of that weight
+  comes, for 8 metres at most. Whoever is hit sees double for a while, as after a blast. Rick turns slowly on the way, so step aside, and is dazed
+  for 2.6 seconds after running into a wall. Whoever is next to Rick also gets the launcher itself, which hits hard and slowly. The apron stops nearly everything from the front. The rack
   behind does not, and what hits it hurts twice as much.
 - **So a plan is:** wait for the clouds, come up through them, thin out the guards or get past them, and be behind Rick.
 - Rick stays within 18 metres of the camp, and the guards stay with Rick. Nobody comes for those who hold the camp when they are dead.
@@ -1360,13 +1364,17 @@ needs a level of crafting. The numbers are a proposal, to be balanced by playing
 | Locked cage | 8 | 15 scrap, 10 nuts and bolts, 4 wiring, 6 welding rods, 2 cordless drills | 310 |
 | Range | 3 | 4 scrap, 3 nuts and bolts, 1 wiring | the range opens |
 | Gunbench | 4 | 6 scrap, 4 nuts and bolts, 1 wrench | the gunbench opens |
+| Radio | 6 | 4 scrap, 3 wiring, 1 car battery, 1 antenna | the market opens |
 
-- **One after another.** Each part of the stash needs the one before. The range and the gunbench need none, and nothing needs them.
+- **One after another.** Each part of the stash needs the one before. The range, the gunbench and the radio need none, and nothing needs them.
 - **The level of crafting is Intelligence.** Whoever puts every point there has 4 after 100
   experience, 5 after 300, 6 after 600 and 8 after 1500. One that wants to be strong or quick too
   waits longer.
 - **Materials come from bodies.** Bandits have scrap, wiring, wrenches, and nuts and bolts. Only raiders
   have welding rods and drills, so the later upgrades need the later waves. No trader sells them.
+- **The radio takes two things of its own.** A car battery is in about one of thirty cars, one of nine vans and one of five
+  lorries, and one in five machines has one. An antenna is rare: one in five of the machines with a mast has it, one of thirteen
+  lorries and one of twenty vans.
 - **How many raids that is,** if every body is searched: in the factory about 4, 5, 7 and 9 for the four when one
   leaves after the second wave, and about 2, 3, 4 and 4 when one stays for the third. Dying on every
   third raid makes it half as many again. The range takes about as many as the first shelf, and both together
@@ -1388,13 +1396,17 @@ Decided: a place in the Workshop where a gun is put together at leisure, closed 
   done or nothing: no money goes for half a gun.
 - **Only what can be had is listed**: what is on the gun, what one has loose, and what is sold now. What is on
   other guns is never taken.
-- **What a part needs first is added**, what is in its way comes off, and the list says so beforehand.
+- **What a part needs first is added**, what is in its way comes off, and the list says so beforehand. The numbers before and
+  after are told with all of that.
 - **What is loose is used first**, and only the rest is bought, from whoever asks the least. What comes off goes to the stash. If there
   is no room for it, that is said and nothing is changed.
-- **Before it is built** there is a list of what is bought and for how much, what one had, and what goes to the stash.
+- **Before it is built** there is a list of what is bought and for how much, what one had, and what goes to the stash. Every name
+  is there as a whole, on two lines if it has to be, and the wheel moves a list that is longer than its room.
 - **Presets** are guns that are kept under a name, up to 24, and can be renamed and deleted. One click puts one on the bench: on the
   gun that is there if it is of that kind, or else on another of them, or on a new one. If something of it is not sold, too dear or not
   in the game any more, the bench says what, and builds nothing. They are kept with the stash on this computer.
+- **It works without a mouse too.** Up and down go along the guns, the presets and what can be done with them, down to Build, and Enter
+  does it. Left and right go along the places of the gun, and then up and down along what can be there. Escape goes one step back.
 - **Rounds are no business of the bench.** A preset only knows which magazine it is. One that is on the gun already stays with whatever is in
   it, of loose ones the fullest is taken, and one that is bought is sold with rounds in it, which are paid for and stay in it. One that comes off keeps its rounds.
 
@@ -1559,8 +1571,10 @@ are at the top: **Traders**, **Market** and **Character**. The rest is a proposa
   | MAGPIE | helmets, vests, backpacks | everything | 110% | 30% |
   | ACTUARY | insurance, which is WIP | nothing | | |
 
-- **Market** is players selling to each other. It is WIP until phase 6. Until
-  then the tab says NO CARRIER, which is the WIP screen in the terminal's own words.
+- **Market** is players selling to each other. Without a connection the tab says NO CARRIER.
+- **It takes a radio** (decided), which is made at the workbench with 6 points in Intelligence. Until then the tab says NO RADIO YET and
+  what one takes, and nothing can be bought or offered. Whoever has something on sale already still sees it under MY OFFERS, is paid
+  for it, and can have it back. Once it is made it stands on the desk beside the monitor, with its battery and antenna.
 - **Whether it fits into your stash** is not seen beside the list yet. Still to come.
 
 On screen in a raid: almost nothing. Stamina and injury icons fade in when they change;
