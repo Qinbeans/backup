@@ -696,6 +696,8 @@ An attachment with a `dot` is a sight that one looks through:
 - `"thermal": true` makes it show how warm things are, instead of light.
 - `ranges_to_m`, such as `400`, lets a scope be set for distances from 50 m up to that one, in steps of 50 m.
   Without it, it stays at 50 m.
+- `finds_range_to_m`, such as `600`, makes a scope measure how far off something is and set itself for that, four times a second. Further off, or
+  at the sky, it shows `---` and stays as it was. It goes without `ranges_to_m`.
 - A scope goes on a mount, not on the gun: the gun has the places `sight` and `scope`, and the mount brings the
   point `scope`.
 

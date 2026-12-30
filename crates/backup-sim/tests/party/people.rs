@@ -160,6 +160,7 @@ pub fn loadout(damage: u16) -> Loadout {
         check: 60,
         settings: 1,
         ranges: 1,
+        finds: 0,
     };
     Loadout {
         weapons: [Some(gun), None],

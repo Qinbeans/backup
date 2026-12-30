@@ -561,7 +561,8 @@ part in each place is what the launcher comes with.
 | Sight | MkGL sight | MkGL | tilts for the distance, to 400 m | 300 g |
 | | Red dot, Eyeotek holo, Maelstrom sparq, venim and hughie, Scalawag leap | MkGL | as on rifles. None of them tilts | |
 | | MN40GL sight | MN40GL Mk2 | two leaves that fold up, marks to 350 m | 90 g |
-| | C11 scope | C11 | 3x, says how far off something is, to 600 m. It sits to the left of the tube | 600 g (estimate) |
+| | C11 scope | C11 | 3x, set by hand for the distance, to 600 m. It sits to the left of the tube | 600 g (estimate) |
+| | C11 ranging scope | C11 | 3x, measures how far off something is, to 600 m, and sets itself. Time to aim +35%, and +10% with the other one | 1300 g (estimate) |
 | Handguard | MkGL grip | MkGL | the plain barrel with a grip under it | 250 g (estimate) |
 | | MkGL rails | MkGL | rails above, below and on both sides, for foregrips, the torch and lasers | 750 g (estimate) |
 | Rear | MkGL wire stock | MkGL | kick -44%, time to aim +15%, against none | 500 g (estimate) |

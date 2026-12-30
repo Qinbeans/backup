@@ -69,7 +69,7 @@
       "core:tripecon_reaper", "core:mkgl", "core:mn40gl", "core:c11", "core:c11_drum_magazine", "core:40mm_he",
       "core:40mm_dual", "core:40mm_buckshot", "core:35mm_he", "core:35mm_armour_piercing", "core:35mm_splinter",
       "core:mkgl_sight", "core:mkgl_grip", "core:mkgl_rails", "core:mkgl_wire_stock", "core:mkgl_buffer_tube",
-      "core:mn40gl_sight", "core:mn40gl_rail", "core:c11_scope", "core:canis_barrel", "core:canis_trigger",
+      "core:mn40gl_sight", "core:mn40gl_rail", "core:c11_scope", "core:c11_ranging_scope", "core:canis_barrel", "core:canis_trigger",
       "core:tight_link", "core:canis_bolt", "core:canis_handle", "core:canis_cheek", "core:mutton_chop",
       "core:mk7_barrel", "core:mk7_long_barrel", "core:mk7_7_62_barrel", "core:mk7_7_62_long_barrel",
       "core:mk7_handguard", "core:mk7_long_handguard", "core:mk7_stock", "core:mk7_grip", "core:mk7_trigger",

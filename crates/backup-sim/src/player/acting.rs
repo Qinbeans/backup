@@ -4,7 +4,7 @@
 use super::{BODY, Player, Shot, Strike};
 use crate::enemies::Enemy;
 use crate::explosives::Hand;
-use crate::level::Level;
+use crate::level::{Block, Level};
 use crate::protocol::{Command, Event};
 use crate::raid::ahead;
 use crate::utils::vec3::Vec3;
@@ -24,17 +24,32 @@ pub(crate) struct InTheWay {
     pub apart: f32,
     /// How far one steps out of them at once.
     pub most: f32,
+    pub high: f32,
 }
 
 impl InTheWay {
     /// All who are alive.
-    pub fn enemies(all: &[Option<Enemy>]) -> impl Iterator<Item = Self> + '_ {
+    pub fn enemies(all: &[Option<Enemy>]) -> impl Iterator<Item = Self> + Clone + '_ {
         let alive = all.iter().flatten().filter(|enemy| !enemy.is_dead());
         alive.map(|enemy| Self {
             at: enemy.position,
             apart: BODY.half_width + enemy.kind().body.half_width,
             most: f32::INFINITY,
+            high: enemy.kind().body.height,
         })
+    }
+
+    /// How far along this way they are, if they are on it.
+    fn on_the_way(&self, from: Vec3, way: Vec3) -> Option<f32> {
+        let to = self.at - from;
+        let flat = way.x * way.x + way.z * way.z;
+        let far = (to.x * way.x + to.z * way.z) / flat.max(0.01);
+        let off = Vec3::new(to.x - way.x * far, 0.0, to.z - way.z * far);
+        let over = way.y * far - to.y;
+        let is_met = far > 0.0
+            && off.length() <= self.apart - BODY.half_width
+            && (0.0..=self.high).contains(&over);
+        is_met.then_some(far)
     }
 
     /// Another player.
@@ -43,6 +58,7 @@ impl InTheWay {
             at: player.position,
             apart: BODY.half_width * 2.0,
             most: SQUEEZES,
+            high: BODY.height,
         }
     }
 }
@@ -87,7 +103,7 @@ impl Player {
         &mut self,
         level: &Level,
         command: &Command,
-        others: impl Iterator<Item = InTheWay>,
+        others: impl Iterator<Item = InTheWay> + Clone,
         events: &mut Vec<Event>,
     ) -> Acts {
         let mut command = *command;
@@ -120,9 +136,18 @@ impl Player {
         self.suffer();
         self.take_posture(level, command.posture);
         let jumps = self.run(command);
-        let wall = level.first_hit(self.eye(), ahead(command.yaw, command.pitch));
-        let room = (wall.at - self.eye()).length();
+        let (eye, way) = (self.eye(), ahead(command.yaw, command.pitch));
+        let wall = level.first_hit(eye, way);
+        let room = (wall.at - eye).length();
         self.hands.fit_into(room);
+        self.hands.find(|| {
+            let people = others
+                .clone()
+                .filter_map(|other| other.on_the_way(eye, way));
+            // What is hit in the sky is air.
+            let wall = (wall.block != Block::Air).then_some(room);
+            people.chain(wall).reduce(f32::min)
+        });
         self.gather_strength();
         let shot = self.hands.step(command, events);
         if let Some(breath) = self.hands.strained() {

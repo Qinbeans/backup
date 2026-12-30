@@ -6,7 +6,7 @@ use backup_sim::player::{Begins, Loading, Magazine, Mixed, Mode, Recoil, Round, 
 
 use super::*;
 
-const HE: Round = Round {
+pub const HE: Round = Round {
     kind: 3,
     pellets: 1,
     pattern: [0; 2],
@@ -33,7 +33,7 @@ const HE: Round = Round {
     }),
 };
 /// Six rounds: five in the drum beside the one before the barrel.
-const DRUM: Weapon = Weapon {
+pub const DRUM: Weapon = Weapon {
     aim_steps: 20,
     draw: 20,
     stow: 20,
@@ -60,6 +60,7 @@ const DRUM: Weapon = Weapon {
     check: 30,
     settings: 1,
     ranges: 1,
+    finds: 0,
     seen: 100,
     grip: 0,
     barrel: 0,
@@ -83,7 +84,7 @@ const FIRE: Command = Command {
     ..NOTHING
 };
 
-fn armed(weapons: [Option<Weapon>; 2], under: Option<Weapon>, loose: u16) -> Loadout {
+pub fn armed(weapons: [Option<Weapon>; 2], under: Option<Weapon>, loose: u16) -> Loadout {
     let mut loadout = Loadout {
         weapons,
         under: [under, None],
@@ -367,4 +368,34 @@ fn the_same_happens_twice() {
         raid.snapshot().checksum()
     };
     assert_eq!(run(), run());
+}
+
+/// Somebody, a wall behind them, and nothing at all in the sky.
+#[test]
+fn a_range_finder_measures_whoever_and_whatever_is_there() {
+    let finder = Weapon { finds: 600, ..DRUM };
+    let mut level = field();
+    level.has_sky = true;
+    level.fill([0, 1, 10], [120, 24, 11], Block::Concrete);
+    let sees = |enemy: Option<f32>, up: f32| {
+        let mut raid = Raid::new(level.clone(), 5, &armed([Some(finder), None], None, 6));
+        if let Some(away) = enemy {
+            let at = Vec3::new(30.0, 0.5, 30.0 - away);
+            raid = raid.with_enemy_at(target(), at, Turn(0x8000));
+        }
+        let aims = Command {
+            aiming: true,
+            pitch: Turn::from_degrees(up),
+            ..NOTHING
+        };
+        go(&mut raid, aims, 60);
+        let hands = raid.snapshot().players[0].hands;
+        (hands.range().unwrap(), hands.is_lost())
+    };
+    // The wall is 24.5 metres away.
+    let wall = sees(None, 0.0);
+    assert!(matches!(wall, (24 | 25, false)), "{wall:?}");
+    assert_eq!(sees(Some(12.0), 0.0), (12, false));
+    assert!(matches!(sees(Some(12.0), 12.0), (25, false)), "over them");
+    assert_eq!(sees(Some(12.0), 60.0), (50, true));
 }
