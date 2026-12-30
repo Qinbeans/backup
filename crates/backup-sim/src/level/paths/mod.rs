@@ -29,6 +29,8 @@ const STRAIGHT: u32 = 5;
 const ACROSS: u32 = 7;
 /// How far apart the places are at which a straight way is tried, in metres.
 const TRIED: f32 = 0.1;
+/// At so many of them in a row there may be no ground: that is a gap which one steps over.
+const GAPS: u32 = 2;
 /// Whoever goes past something leaves so much room beside it, in metres, as between two places
 /// that are tried an edge could be grazed.
 const BESIDE_IT: f32 = 0.05;
@@ -141,7 +143,8 @@ impl Paths {
             half_width,
             ..self.body
         };
-        fits_along(body, level, from, to)
+        // It can have ground at its side where the body itself has none.
+        fits_along(body, level, from, to) && self.is_clear(level, from, to)
     }
 
     /// The same, and nothing goes up or down on the way.
@@ -264,7 +267,7 @@ fn fits_along(body: Body, level: &Level, from: Vec3, to: Vec3) -> bool {
     let way = Vec3::new(to.x - from.x, 0.0, to.z - from.z);
     let tries = (way.length() / TRIED).ceil().max(1.0);
     let step = way * (1.0 / tries);
-    let mut at = from;
+    let (mut at, mut gaps) = (from, 0);
     for _ in 0..tries as u32 {
         let mut next = at + step;
         if body.is_stuck(level, next) {
@@ -276,13 +279,14 @@ fn fits_along(body: Body, level: &Level, from: Vec3, to: Vec3) -> bool {
                 return false;
             }
         }
-        let Some(ground) = body.ground(level, next) else {
-            return false;
-        };
-        at = ground;
+        match body.ground(level, next) {
+            Some(ground) => (at, gaps) = (ground, 0),
+            None if gaps < GAPS => (at, gaps) = (next, gaps + 1),
+            None => return false,
+        }
     }
     // Not above or below it.
-    (at.y - to.y).abs() < BLOCK_SIZE
+    gaps == 0 && (at.y - to.y).abs() < BLOCK_SIZE
 }
 
 /// The corners at most so far from the middle that are not nearer than that.
