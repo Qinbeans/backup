@@ -292,7 +292,7 @@ fn beside(pen: &mut Pen, known: &Known, screen: Screen, money: u32) {
         _ => (format!("SELL {price}"), true),
     };
     let (words, can) = match offer.closed {
-        Some(takes) => (format!("CHARISMA {takes}"), false),
+        Some(takes) => (format!("CHA {takes}"), false),
         None => (words, can),
     };
     if screen == Screen::Market(Trade::Sell) {
