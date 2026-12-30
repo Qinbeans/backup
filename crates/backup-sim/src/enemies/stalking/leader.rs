@@ -1,6 +1,6 @@
 //! Somebody large whom others guard. Their shells come down behind whatever one hides behind, so
 //! that nobody stays there. They need open sky, somebody who was seen or heard lately, and room:
-//! whoever gets close is only struck at.
+//! whoever gets close is rammed or struck at.
 
 use super::guard::WARY;
 use super::{BLOCK_SIZE, Enemy, Mood, Role, Whom};
@@ -94,7 +94,10 @@ impl Enemy {
                 }
             }
             Mood::Searching | Mood::Hunting => {
-                if self.stalk.sees && away <= self.kind.attack.reach {
+                if self.stalk.sees && self.charges(around, whom) {
+                    events.push(self.did(Did::WoundUp));
+                    self.become_(Mood::Lowering);
+                } else if self.stalk.sees && away <= self.kind.attack.reach {
                     self.turn_to(whom.position);
                     if self.is_facing(whom.position) {
                         events.push(self.did(Did::WoundUp));
@@ -127,6 +130,25 @@ impl Enemy {
                     self.lob(lobs, around, rng, events);
                     self.rests = lobs.every;
                     self.become_(Mood::Lobbing);
+                }
+            }
+            Mood::Lowering | Mood::Charging | Mood::Dazed => {
+                let Some(charge) = self.kind.attack.charge else {
+                    self.become_(Mood::Searching);
+                    return None;
+                };
+                match self.mood {
+                    Mood::Charging => return self.charge(&charge, around, whom, events),
+                    Mood::Lowering => {
+                        self.turn_to(whom.position);
+                        if self.since >= charge.wind_up {
+                            events.push(self.did(Did::Charged));
+                            self.rests = charge.every;
+                            self.become_(Mood::Charging);
+                        }
+                    }
+                    _ if self.since >= charge.dazed => self.become_(Mood::Searching),
+                    _ => {}
                 }
             }
             Mood::Lobbing if self.since >= STEADIES => self.become_(Mood::Searching),

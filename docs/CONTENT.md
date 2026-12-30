@@ -160,7 +160,7 @@ And in its `attack`:
 | `hits`, `shots`, `between_ms` | For one that shoots: how many of 100 hit, how many come at once, and the time between them |
 | `reload_ms` | For one that shoots and does not hunt: how long it stands there each time its magazine is empty, with the clip `reload`. The bolt is heard before each time it fires. Without this it takes no time |
 | `sprays` | Fire. It goes `reach` metres, `degrees` to each side, for `lasts_ms`, and does the `damage` every `every_ms` to whoever stands in it. It follows at `turns_per_second`. Walls stop it |
-| `charges` | Running somebody down: `from` and `to` how far away, at what `speed`, for `lasts_ms` at most, after `wind_up_ms`. It turns only `turns_per_second` degrees meanwhile, does its own `damage`, and is `dazed_ms` against a wall. `every_ms` it can again. `stride` is as in `moves` |
+| `charges` | Running somebody down: `from` and `to` how far away, at what `speed`, for `lasts_ms` at most, after `wind_up_ms`. It turns only `turns_per_second` degrees meanwhile, does its own `damage`, and is `dazed_ms` against a wall. `every_ms` it can again. Whoever it hits sees double for a moment. With `lobs` it does so when somebody is too close for a shell, and needs the clips `lower`, `charge` and `dazed`. `stride` is as in `moves` |
 | `quakes` | A shock along the ground, for one with `air`: it begins `within` so many metres, after `wind_up_ms`, and runs up to `reach` metres at `speed`, `degrees` to each side. It hurts the legs of everybody on the ground there with its own `damage`, goes up slopes, and neither through walls nor up on things. It stands there for `lasts_ms`, and `every_ms` it can again. Not together with `charges` or `hunts` |
 | `stamps` | The same, for one that `quakes`, to all sides around it, and without air: for whoever is beside or behind it, `within` so many metres |
 | `current` | Current through the floor, for one with `air`, which are its coils then: after `wind_up_ms` everything of metal, every grating and every wet floor within `reach` metres is live for `lasts_ms`, and hurts the legs of everybody who stands on it every `beats_ms` with its own `damage`. Other floors are safe, and so is being in the air. `every_ms` it can again, as soon as somebody stands on such a floor, seen or not. Uses the clips and sounds `brace` and `quake`. Not together with `quakes`, `charges` or `hunts` |
@@ -168,7 +168,19 @@ And in its `attack`:
 
 - **Clips:** every rig has `stand`, `walk`, `run`, `startled`, `hurt` and `die`. One that hits has `wind_up` and
   `swing`, one that shoots `aim` and `shoot`, one that sprays all three of `wind_up`, `spray` and `swing`, one that charges also
-  `brace`, `charge` and `dazed`, one that lobs also `brace` and `lob`, one that quakes `brace` and `quake`, and one that stamps `rear` and `stamp`.
+  `brace`, `charge` and `dazed`, one that lobs also `brace` and `lob`, one that quakes `brace` and `quake`, one that stamps `rear` and `stamp`, and one that `mends` the clip `mend` (`art/models/mending/mend.py`)
+  and the sound `mend`.
+
+**`mends`**, for one who falls back and treats itself once it is badly hurt. It runs to the nearest place where no player sees
+it, kneels down, and its guards go for whoever is after it:
+
+| Field | Meaning |
+| --- | --- |
+| `below` | It does so once its torso has less than this left, in percent of all it has |
+| `times` | How often in a raid. One that was spoilt counts too |
+| `takes_ms`, `gets` | How long it kneels, and how much its torso gets back at the end of it, in percent of all it has |
+| `spoils` | As much damage in that time spoils it, and it fights on. So does a grenade beside it |
+| `speed`, `within` | How fast it runs there, in metres a second, and how far away that is at most |
 
 **`throws`**, for one who has grenades in its `inventory`. It throws them only at somebody whom it has seen and who then stays
 behind something:

@@ -316,6 +316,12 @@ impl Health {
         }
     }
 
+    /// Give a limb back some of what it had, which was so much.
+    pub(crate) fn mend(&mut self, limb: Limb, points: u16, full: u16) {
+        let left = &mut self.left[limb as usize];
+        *left = left.saturating_add(points).min(full).max(*left);
+    }
+
     /// Everything about it as numbers, to compare it by.
     pub(crate) fn numbers(&self) -> impl Iterator<Item = u32> + '_ {
         let left = self.left.iter().map(|left| u32::from(*left));

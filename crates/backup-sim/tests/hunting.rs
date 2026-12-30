@@ -61,6 +61,7 @@ fn kind(role: Role) -> Kind {
         air: 0,
         keeps: 0,
         wits: Wits::default(),
+        mends: None,
         stalks: Some(Stalks {
             role,
             notices: 120,
@@ -454,7 +455,7 @@ fn a_hunt_is_the_same_everywhere() {
     );
     assert_eq!(
         now.checksum(),
-        0x1a37_7c03_b2b0_caa9,
+        0x2772_aa43_c814_e549,
         "{:#018x}",
         now.checksum()
     );

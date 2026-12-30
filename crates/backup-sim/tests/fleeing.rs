@@ -51,6 +51,7 @@ fn deer() -> Kind {
         air: 0,
         keeps: 0,
         wits: Wits::default(),
+        mends: None,
         attack: Attack {
             reach: 1.0,
             wind_up: 1,

@@ -56,6 +56,7 @@ fn bandit() -> Kind {
         air: 0,
         keeps: 0,
         wits: Wits::default(),
+        mends: None,
         attack: Attack {
             reach: 1.2,
             wind_up: 30,

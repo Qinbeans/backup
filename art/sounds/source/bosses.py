@@ -2,7 +2,7 @@
 import numpy as np
 
 import injuries
-from npcs import band, breath, clank, flesh, voice
+from npcs import band, breath, clank, flesh, hiss, rustle, voice
 from synth import R, Bench
 
 BARREL = ((250, 1.0), (610, 0.7), (1450, 0.22))                        # the throat of somebody that large
@@ -252,7 +252,17 @@ def grunt(seed):
     return slower(injuries.grunt(seed), 1.32)
 
 
-BOTH = {"clank": (clank, 3, 0.60), "flesh": (flesh, 3, 0.50), "heave": (heave, 4, 0.45), "grunt": (grunt, 5, 0.55)}
+def mend(seed):
+    """Down on a knee, a strip of tape torn off, something sprayed on it, and out comes the breath."""
+    b = Bench(3.8, seed)
+    ground(b, 0, 0.6).add(0.05, slower(injuries.grunt(seed), 1.32), 0.6).add(0.5, rustle(seed), 0.8)
+    for at in (b.vary(1.05, 0.05), b.vary(1.62, 0.05)):
+        b.add(at, b.scrape(b.vary(0.34, 0.1), 1500, 8000, 95, 0.75), 1.0).add(at + 0.36, b.clack(1900, 0.008, 0.1), 0.5)
+    b.add(2.2, hiss(b, b.vary(0.5, 0.1), 3000, 9000), 0.55)
+    return b.add(2.85, slower(injuries.heave(seed), 1.2), 0.7).y
+
+
+BOTH = {"clank": (clank, 3, 0.60), "flesh": (flesh, 3, 0.50), "heave": (heave, 4, 0.45), "grunt": (grunt, 5, 0.55), "mend": (mend, 2, 0.85)}
 # How many of each, and how loud at most.
 SOUNDS = {
     "breaker": BOTH | {"breathe": (breaker_breathe, 4, 0.50), "notice": (breaker_notice, 2, 0.90), "brace": (breaker_brace, 2, 0.95), "wind_up": (breaker_wind_up, 2, 0.80), "swing": (breaker_swing, 3, 0.80), "hit": (breaker_hit, 2, 0.95), "crash": (breaker_crash, 2, 0.95), "hurt": (breaker_hurt, 4, 0.60), "die": (breaker_die, 1, 0.95)},

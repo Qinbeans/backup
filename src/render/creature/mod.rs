@@ -179,7 +179,7 @@ impl Creature {
 
     pub fn follow(&mut self, did: Did) {
         match did {
-            Did::Swung | Did::Sprayed => self.has_struck = true,
+            Did::Swung | Did::Rammed | Did::Sprayed => self.has_struck = true,
             Did::Fired | Did::Launched => {
                 self.has_struck = true;
                 self.shots += 1;
@@ -196,6 +196,7 @@ impl Creature {
             | Did::Pinned
             | Did::Threw
             | Did::Scared
+            | Did::Knelt
             | Did::Called
             | Did::Quaked
             | Did::Stamped => {}

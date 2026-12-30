@@ -15,6 +15,9 @@ const STAGGER: f32 = 4.0;
 const SEARCH: &str = "search";
 
 const THROW: &str = "throw";
+const MEND: &str = "mend";
+/// The shoulder down, to ram somebody.
+const LOWER: &str = "lower";
 
 const CLIPS: [&str; 6] = ["stand", "walk", "run", "startled", "hurt", "die"];
 
@@ -27,6 +30,8 @@ pub fn check(shape: &Shape, npc: &Npc) -> Result<()> {
         _ => &["wind_up", "swing"],
     };
     let charge: &[&str] = match npc.charges() {
+        // Whoever lobs braces for that.
+        true if npc.lobs() => &[LOWER, "charge", "dazed"],
         true => &["brace", "charge", "dazed"],
         false => &[],
     };
@@ -46,10 +51,18 @@ pub fn check(shape: &Shape, npc: &Npc) -> Result<()> {
     let loads: &[&str] = if npc.reloads() { &["reload"] } else { &[] };
     let throws: &[&str] = if npc.throws() { &[THROW] } else { &[] };
     let clips = clips.chain(quakes).chain(stamps);
-    let clips = clips.chain(loads).chain(throws);
+    let mends: &[&str] = if npc.mends() { &[MEND] } else { &[] };
+    let clips = clips.chain(loads).chain(throws).chain(mends);
     clips
         .into_iter()
         .try_for_each(|name| shape.clip(name).map(drop))
+}
+
+/// How much faster than it was made that clip goes, for it to end when the wound is treated.
+fn mending(shape: &Shape, enemy: &Enemy) -> f32 {
+    let takes = enemy.kind().mends.map_or(1, |mends| mends.takes);
+    let seconds = shape.clip(MEND).map_or(0.0, |clip| clip.seconds());
+    seconds / (f32::from(takes) * STEP)
 }
 
 /// The same for throwing a grenade. In the first second of that clip the arm goes back, however long it
@@ -115,6 +128,10 @@ pub fn of(
         // Down on its heels with its head low, if it can, and else with an arm before it.
         Mood::Ducking if shape.clip("duck").is_ok() => ("duck", since),
         Mood::Ducking => ("hurt", 0.0),
+        Mood::FallingBack => ("run", walked),
+        // Down and up again, however long it takes for it.
+        Mood::Mending => (MEND, since * mending(shape, enemy)),
+        Mood::Lowering => (LOWER, since),
         Mood::Lobbing => ("lob", since),
         Mood::Quaking => ("quake", since),
         Mood::Loading => ("reload", since),

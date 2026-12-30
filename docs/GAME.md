@@ -581,7 +581,7 @@ For these, and any later song:
 | Arena | The factory, a dead pump hall: see The factory below |
 | Weapons | Pistol, three shotguns, submachine gun (see Weapons), wrench |
 | Enemies | **Bandit**: three so far, two with a wrench and armour, one with a G9 and a backpack. **Raider**: three, with armour and SMG9s, one of them slow and heavily armoured. **Worker**, **UGV** (saw, ram, mast) and **Welder**: see The enemies below |
-| Bosses | **Breaker**: runs people down. **Gunner**: a machine gun with six barrels. **Raw Tank**: behind the bucket of a digger, with a rock drill, only in the Quarry. **Dean**: a sniper whom one hardly sees, only on the Moor. **The Engineer**: makes floors live, only in the Dam. See The enemies below |
+| Bosses | **Breaker**: runs people down. **Gunner**: an XRC with a drum and rounds that go through armour. **Raw Tank**: behind the bucket of a digger, with a rock drill, only in the Quarry. **Dean**: a sniper whom one hardly sees, only on the Moor. **The Engineer**: makes floors live, only in the Dam. See The enemies below |
 | Attachments | Red dots, holographic sights and a scope, whose dots are on the glass and not on the screen (see Optics) |
 | Items | Magazines, four kinds of round for 9 mm and for 12 gauge, bandage, splint, medkit, helmets, vests, backpack, secured containers |
 | Loot | Scrap, wiring, nuts and bolts, welding rods, car batteries, antennas, and tools such as the wrench and the cordless drill: to sell, or to use at the workbench. Chemicals later |
@@ -712,7 +712,7 @@ All of them are people, but for the UGVs, which somebody built in the works. Eac
 | **UGV Mast** | A flat one with its lamp and camera at the height of one's hips, and a fork that shocks a little | When it sees one it stands still, its lamp blinks and a coil in it hums higher and higher. After 2.5 seconds it beeps, and every bandit within 25 metres goes to where one was. Get out of its sight before that, or hit its camera, which is high up and breaks of one hit. 20 seconds later it can do so again |
 | **Welder** | A mask and an apron of steel, a gas bottle on the back. Sprays fire up to 5.5 metres, for as long as one stands in it. Walls stop it | Slower than a walk: keep away. The steel stops most of a hit; the bottle takes four times as much |
 | **Breaker** | A boss with a sledgehammer. Stamps, bows his head and runs one down, from up to 22 metres away | A second's warning, and he hardly turns while he runs: step aside. Into a wall he stands dazed for 2.4 seconds. His back is bare, his chest a plate |
-| **Gunner** | A boss with six barrels. They are heard turning for 1.4 seconds, then come 18 shots, from up to 30 metres | Behind a wall before they fire. Then he needs 2.6 seconds, and he turns slowly. Helmet and coat stop a part of a hit, the box on his back nearly all of it |
+| **Gunner** | A boss with an XRC, a drum on it and 7.62 rounds that go through armour. He plants his feet and aims for 1.4 seconds, then come 30 shots, fifteen a second, from up to 30 metres | Behind a wall before they come. Then he needs 1.8 seconds, and he turns slowly. Helmet and coat stop a part of a hit, the box on his back nearly all of it |
 | **Raw Tank** | A boss, only in the Quarry. The bucket of a digger before him stops nearly all from the front. Within 6.5 metres he puts it aside and rams a rock drill into the ground: a shock runs 9 metres along it, 32 degrees to each side, hurts a leg and throws the eye off the sights. Whoever is right before him gets the bucket, and whoever is beside or behind him within 3.6 metres his foot: a shock all around him, 4.8 metres far | Air rushes and the drill hammers for 1.1 seconds first. Get aside, away, behind something, up on anything, or jump. He lifts his foot for 0.8 seconds before he stamps, so step back or jump then, too. Until he has the drill out again, 2.4 seconds later, nothing covers him. The red tank on his back takes twice as much, also from the side. After 700 it breaks: it hisses, he cannot drill any more, and strikes and turns slower |
 | **Dean** | The boss of the Moor, a man of normal size. Follows one player out of sight, waits until they stand still, load, treat a wound or shoot, fires once, and is gone within a second and a half. Hardly ever misses, and nobody hears his rifle from afar | A low whistle that falls: he has seen you. A glint: get out of the open. The crack goes past from where he was. Do not run there, he is gone: cut him off, follow his prints, hit his legs. Good armour lives through the first shot, and not through many |
 | **The Engineer** | The boss of the Dam, in the turbine hall. A Saba with a drum: five slugs in a row, and the bolt is heard before them. When somebody stands on metal or wet floor he takes a copper rod from his belt and rams it into the ground: 1.6 seconds of rising hum and sparks, then all gratings, stairs, machines and puddles are live for 2.4 seconds | Get on dry tiles, or jump. After four times his drum is empty, and he needs 5 seconds for the next one. The coils on his back are his weak spot, and once they are broken there is no more current. Half a mask and the apron stop a part of a hit. He goes no further than 24 metres from his place |
@@ -733,14 +733,21 @@ All of them are people, but for the UGVs, which somebody built in the works. Eac
 - **All but Dean have guards,** four each. The Breaker's fight from close by, with a Saba, a Giselle, a HYNA and a Mk4, the Gunner's from further
   off, with a Mk4, a Mk7, a HYNA and a Giselle, and Rick's have a Shaft, a K47 and a K74. They stay near him, get behind something, go round to the sides, and
   run at whoever loads or treats a wound.
+- **A boss who is badly hurt falls back,** once his torso has less than 40 percent left. He runs out of sight, goes down on one
+  knee and treats himself for four or five seconds, which one hears, while his guards go for whoever is after him. That gives him
+  back a quarter to a half of his torso. As much damage as a few good hits do in that time spoils it, and a grenade drives him out.
+  Each does it once, the Breaker twice, and Dean never: he is gone after his shot anyway.
 - **They come only where they fit,** and from where there is a way to the player.
 - **Twice as strong since 0.8.0** (asked for): Breaker, Gunner and Rick take twice as much on every limb, and give twice the
   experience. What their plates stop is a share of each hit and stays the same, so where those are they take twice as many shots, too.
   Every heavy hit is announced for as long as before. What makes them hard is who comes with them and how far they get: the
   Breaker runs at whoever is 5 to 22 metres away, every 5 seconds, the Gunner fires from 30 metres, and Rick's shells come every 4.2 seconds.
 - **No bar shows how much a boss has left.** One sees it, as with everybody: they heave, limp and shake.
-- **They have the best to take,** each something of their own: the Breaker the largest pack there is, the Gunner a Mk7 with a drum, Rick a Shaft,
+- **They have the best to take,** each something of their own: the Breaker the largest pack there is, the Gunner his XRC with a drum of 7.62
+  that goes through armour, Rick the launcher and its rounds,
   and Raw Tank his guards' guns, plates and helmets.
+
+- **What they fight with is what one finds on them** (asked for): the gun in a boss's hands is one from the pack, with everything that is on it.
 
 **Friendly fire** (decided): shots and flames hurt whoever is in the way.
 
@@ -961,13 +968,15 @@ Moor has in width, it has in height. The places are proposals.
   clouds drift, and which 16 of 24 chests and 5 of 9 cases are there.
 
 **Rick** (asked for on 2026-12-28) leads Solenya: a person of 3.3 metres in a sheepskin coat, with an apron of steel in front, a
-rack of shells on the back, and a mortar carried by hand. Three things to know, and all of them can be found out by looking:
+rack of shells on the back, and an MN40GL Mk2 in the hands. Three things to know, and all of them can be found out by looking:
 
 - **One hears Rick first:** a slow tune, hummed, far through the clouds. As long as it goes on, nobody there knows of you.
 - **The shells come down behind whatever you hide behind.** The tube goes up with a clank, there is a hollow thump, and 2.6
   seconds of whistling until one lands where you were last seen or heard, 9 to 75 metres away. Whoever keeps moving is
   somewhere else by then, and a roof or a rock above keeps them off. They hurt everybody near, Solenya too, so none is sent where its people are.
-- **Within 9 metres there are no shells,** only the tube itself, which hits hard and slowly. The apron stops nearly everything from the front. The rack
+- **Within 9 metres there are no shells.** Instead Rick rams (asked for): the shoulder goes down for 0.85 seconds, and then all of that weight
+  comes, for 8 metres at most. Whoever is hit sees double for a while, as after a blast. Rick turns slowly on the way, so step aside, and is dazed
+  for 2.6 seconds after running into a wall. Whoever is next to Rick also gets the launcher itself, which hits hard and slowly. The apron stops nearly everything from the front. The rack
   behind does not, and what hits it hurts twice as much.
 - **So a plan is:** wait for the clouds, come up through them, thin out the guards or get past them, and be behind Rick.
 - Rick stays within 18 metres of the camp, and the guards stay with Rick. Nobody comes for those who hold the camp when they are dead.
