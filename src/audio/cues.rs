@@ -1040,6 +1040,7 @@ mod tests {
             };
             let has = [gun, other].map(|name| in_folder(&format!("weapons/{name}/sounds")));
             let (cases, steps) = (in_folder("sounds/cases"), in_folder("sounds/steps"));
+            let blasts = in_folder("sounds/blasts");
             assert!(names(&heard).contains(&"draw") && names(&heard).contains(&"look_over"));
             let ends = |with| names(&heard).iter().any(|name| name.ends_with(with));
             assert!(ends("_walk") && ends("_run") && ends("_land"), "{heard:?}");
@@ -1048,6 +1049,7 @@ mod tests {
                     Source::Gun(weapon) => &has[usize::from(weapon)],
                     Source::Cases => &cases,
                     Source::Steps => &steps,
+                    Source::Blast => &blasts,
                     source => panic!("nobody else is there: {source:?}"),
                 };
                 // Not every gun has a charging handle and a selector.

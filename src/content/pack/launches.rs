@@ -137,4 +137,16 @@ mod tests {
         let said = npc.rules(&npc.shape().unwrap()).map(|_| ()).unwrap_err();
         assert!(format!("{said:#}").contains("a launcher in its hand"));
     }
+
+    /// Nothing has to be pumped on them, however good somebody's hands are.
+    #[test]
+    fn a_drum_and_a_single_barrel_have_no_pump() {
+        for (folder, holds) in [("weapons/mkgl", 5), ("weapons/mn40gl", 0)] {
+            let weapon = crate::content::kit::Gun::new(folder).rules().unwrap();
+            assert!(weapon.has_drum(), "{folder}: {:?}", weapon.loading);
+            assert_eq!(weapon.magazine.holds, holds, "{folder}");
+            let handled = backup_sim::character::Stats::default().handle(weapon);
+            assert!(handled.has_drum(), "{folder}");
+        }
+    }
 }

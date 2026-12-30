@@ -129,7 +129,7 @@ impl Effects {
                     Why::Reloading => "Reloading",
                     Why::Full => "Full",
                     Why::NoSpare => "No spare magazine",
-                    Why::NoGrenades => "No grenades",
+                    Why::NoGrenades => "No grenades in your vest or backpack",
                     Why::NoShells => "No shells",
                     Why::NoLauncher => "No launcher under this gun",
                     Why::NothingToSet => "Nothing to set on this sight",
@@ -183,8 +183,8 @@ impl Effects {
             }
             Event::Cooks { .. } => self.say("The lever is off"),
             Event::Unpinned { .. } => self.say("The pin is back in"),
-            Event::Pinned { .. }
-            | Event::Thrown { .. }
+            Event::Pinned { kind } => self.say(words::grenade(kind)),
+            Event::Thrown { .. }
             | Event::Bounced { .. }
             | Event::Exploded { .. }
             | Event::Enemy { .. }

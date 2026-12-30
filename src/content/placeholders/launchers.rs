@@ -109,12 +109,12 @@ pub(super) const THINGS: &[Thing] = &[
         "items/mkgl_grip",
     ),
     part(
-        "placeholder:mkgl_rail_handguard",
-        ["MkGL rail handguard", "Hg"],
+        "placeholder:mkgl_rails",
+        ["MkGL rails", "Hg"],
         750,
         [106, 100, 79],
         2,
-        "items/mkgl_rail_handguard",
+        "items/mkgl_rails",
     ),
     part(
         "placeholder:mkgl_wire_stock",
@@ -150,7 +150,7 @@ pub(super) const THINGS: &[Thing] = &[
     ),
     part(
         "placeholder:mn40gl_rail",
-        ["MN40GL Mk2, for rails", "MN40"],
+        ["MN40GL rail", "MN40"],
         1340,
         [58, 60, 62],
         2,

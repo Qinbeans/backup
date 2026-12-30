@@ -542,7 +542,11 @@ impl Weapon {
                 };
                 let loading = Loading::Shells {
                     each: changed(stage(0), changes.shell_ms),
-                    pump: steps(stage(1)),
+                    // One without a pump says 0, and stays so.
+                    pump: match stage(1) {
+                        0 => 0,
+                        ms => steps(ms),
+                    },
                 };
                 (magazine, loading)
             }

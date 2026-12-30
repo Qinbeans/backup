@@ -26,7 +26,7 @@
       "core:maelstrom_hughie",
       "core:scalawag_leap"
     ],
-    "handguard": ["core:mkgl_grip", "core:mkgl_rail_handguard"],
+    "handguard": ["core:mkgl_grip", "core:mkgl_rails"],
     "adapter": ["core:mkgl_wire_stock", "core:mkgl_buffer_tube"],
     "stock": ["core:mk4_stock", "core:novacain_stock", "core:giselle_stock", "core:mission_thirst_stock"],
     "left": ["core:shurfire_torch"],

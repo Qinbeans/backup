@@ -304,6 +304,7 @@ impl Screen {
             Self::Keys => "keys",
             Self::Binds(Group::Moving) => "keys_moving",
             Self::Binds(Group::Guns) => "keys_guns",
+            Self::Binds(Group::Explosives) => "keys_explosives",
             Self::Binds(Group::Other) => "keys_other",
             Self::RangeLoading => "range_loading",
             Self::RangePaused => "range_paused",

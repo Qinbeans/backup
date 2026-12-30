@@ -64,23 +64,23 @@ pub fn sound_page() -> Page {
 
 impl Setting {
     /// The ones on the page of settings itself.
-    pub const SEEN: [Self; 8] = [
+    pub const SEEN: [Self; 7] = [
         Self::FieldOfView,
         Self::Sensitivity,
         Self::Wobble,
         Self::Swim,
         Self::Bob,
-        Self::Shake,
         Self::Aiming,
         Self::Leaning,
     ];
-    pub const SHOWN: [Self; 6] = [
+    pub const SHOWN: [Self; 7] = [
         Self::Borderless,
         Self::Monitor,
         Self::FrameLimit,
         Self::Fps,
         Self::Compass,
         Self::CompassPanel,
+        Self::Shake,
     ];
     pub const HEARD: [Self; 3] = [Self::Master, Self::Music, Self::Sfx];
 

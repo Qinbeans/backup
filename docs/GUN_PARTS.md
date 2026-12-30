@@ -559,10 +559,10 @@ part in each place is what the launcher comes with.
 | | MN40GL sight | MN40GL Mk2 | two leaves that fold up, marks to 350 m | 90 g |
 | | C11 scope | C11 | 3x, says how far off something is, to 600 m. It sits to the left of the tube | 600 g (estimate) |
 | Handguard | MkGL grip | MkGL | the plain barrel with a grip under it | 250 g (estimate) |
-| | MkGL rail handguard | MkGL | rails above, below and on both sides, for foregrips, the torch and lasers | 750 g (estimate) |
+| | MkGL rails | MkGL | rails above, below and on both sides, for foregrips, the torch and lasers | 750 g (estimate) |
 | Rear | MkGL wire stock | MkGL | kick -44%, time to aim +15%, against none | 500 g (estimate) |
 | | MkGL buffer tube | MkGL | hardly anything. It takes the stocks of the Mk4, NovaCain and Giselle, and the Mission Thirst stock | 330 g (estimate) |
-| Handguard | MN40GL Mk2, for rails | Mk4, Mk7 | the launcher without its stock, with a trigger of its own. Time to aim +28%, time to draw +25%, kick -10% | 1340 g |
+| Handguard | MN40GL rail | Mk4, Mk7 | the launcher without its stock, with a trigger of its own. Time to aim +28%, time to draw +25%, kick -10% | 1340 g |
 
 - **The buffer tube is for the same stocks as that of the AR-15s,** by the same rule. Without a stock on it, it can be fired, and that is no pleasure.
 - **The drum of the C11** is a magazine with three rounds. The other two are loaded one round at a time.

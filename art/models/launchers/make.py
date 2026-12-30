@@ -128,7 +128,7 @@ def mkgl_grip():
     return ribs(s, 4, (145, 165), (33, 42), RUBBER_EDGE, 3), dict(handguard=GUARD, support=(0, 155, 50))
 
 
-def mkgl_rail_handguard():
+def mkgl_rails():
     """A shell around the barrel, full of slots, with a rail on each side. The barrel stands out ahead of it."""
     start, end, half = 107, 190, 13
     ring = lambda far: (abs(X) < far) & (abs(Z - BORE) < far) & (abs(X) + abs(Z - BORE) < far * 1.45)
@@ -491,7 +491,7 @@ def main(pack):
     }, dict(barrel="body", stock="body", trigger="body"), single_clips())
     items = pack / "items"
     for name, (solid, points) in (("mkgl_sight", tilting_sight(TOP)), ("mkgl_wire_stock", mkgl_wire_stock()), ("mkgl_buffer_tube", mkgl_buffer_tube()),
-                                   ("mkgl_grip", mkgl_grip()), ("mkgl_rail_handguard", mkgl_rail_handguard()),
+                                   ("mkgl_grip", mkgl_grip()), ("mkgl_rails", mkgl_rails()),
                                     ("c11_scope", c11_scope()), ("mn40gl_sight", ladder_sight()), ("mn40gl_rail", mn40gl_rail())):
         write_part(items / name, name, solid, points)
 
