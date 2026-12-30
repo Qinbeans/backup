@@ -38,7 +38,7 @@
   "air": {"part": "tank", "holds": 700, "torn": "torn"},
   "flinches": 80,
   "staggers": 260,
-  "moves": {"half_width": 0.45, "height": 2.45, "roams": 0.95, "hunts": 1.75, "turns_per_second": 95, "strides": [0.672, 0.784]},
+  "moves": {"half_width": 0.45, "height": 2.45, "roams": 0.95, "hunts": 2.0, "turns_per_second": 95, "strides": [0.672, 0.784]},
   "senses": {"eyes": 2.18, "sees": 30, "hears": 18, "startled_ms": 900, "tracks": true},
   "attack": {
     "reach": 2.2,

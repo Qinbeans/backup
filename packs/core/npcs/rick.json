@@ -9,16 +9,16 @@
   "voxel": 0.038,
   "inventory": [
     {"item": "core:level_iv_plate", "loot": 100},
-    {"item": "core:rucksack", "loot": 60},
+    {"item": "core:rucksack", "loot": 100},
     {"item": "core:medkit", "loot": 100},
-    {"item": "core:medkit", "loot": 60},
-    {"item": "core:7_62x39_armour_piercing", "loot": 100, "count": [20, 40]},
-    {"item": "core:9x39_armour_piercing", "loot": 100, "count": [15, 30]},
-    {"item": "core:shaft", "loot": 20},
-    {"item": "core:shaft_30_round_magazine", "loot": 80},
-    {"item": "core:k9_can", "loot": 35},
-    {"item": "core:eyeotek_holo", "loot": 25},
-    {"item": "core:pickles", "loot": 35}
+    {"item": "core:medkit", "loot": 100},
+    {"item": "core:shaft", "fitted": {"rail": "core:quiet_rail_cover", "sight": "core:eyeotek_holo"}, "loot": 100},
+    {"item": "core:shaft_30_round_magazine", "loot": 100},
+    {"item": "core:shaft_30_round_magazine", "loot": 100},
+    {"item": "core:9x39_armour_piercing", "loot": 100, "count": [30, 30]},
+    {"item": "core:7_62x39_armour_piercing", "loot": 100, "count": [30, 30]},
+    {"item": "core:k9_can", "loot": 100},
+    {"item": "core:pickles", "loot": 100}
   ],
   "health": {"head": 480, "torso": 1800, "left_arm": 460, "right_arm": 460, "left_leg": 530, "right_leg": 530},
   "limbs": {
@@ -45,7 +45,7 @@
     "damage": 46,
     "limbs": {"torso": 3, "arms": 2, "head": 1},
     "penetration": 22,
-    "lobs": {"from": 9, "to": 75, "wind_up_ms": 1600, "flies_ms": 2600, "every_ms": 5500, "wide": 5, "damage": 46, "aside": 2.2}
+    "lobs": {"from": 9, "to": 75, "wind_up_ms": 1600, "flies_ms": 2600, "every_ms": 4200, "wide": 5, "damage": 46, "aside": 1.5}
   },
   "hunts": {"as": "leader", "notices_ms": 2600, "hears_shots": 2.5, "keeps": 18}
 }
