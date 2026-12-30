@@ -41,9 +41,17 @@ def body():
         s.put(cross(2.8, beside(way, 6, 8), 47.5, 57), BLACK).put(cross(1.8, beside(way, 6, 8.8), 47.5, 57), STEEL_EDGE)
     for y, z in (((21, 48), (47, 49)), ((21, 23), (47, 60)), ((45, 47), (47, 60))):
         s.put(box(2.4, y, z), main)
+    # Its back is round: narrower towards the end, with a seam that curves down to the lower, and that runs up to the hinge.
+    s.put((Y < 5) & (Z > 73) & (Z < 91) & (abs(X) > 5 + (Y - REAR) * 0.24), 0)
+    s.paint((abs((Y - 12) ** 2 + (Z - 90) ** 2 - 289) < 19) & (Y < 12) & (Z > 73) & (Z < 88) & (abs(X) > 4), dark)
+    s.put(side(5, (-16, 78), (2, 78), (2, 59), (-3, 60), (-9, 63), (-16, 68)), main)
+    pin(s, -4, 67, BLACK, 5.8, 2.8)
+    # An opening for a sling, and a thin bridge above that, below the charging handle.
+    s.put(side(5, (REAR, 87), (-9, 86.4), (-13, 85), (-16, 83), (-16, 74), (REAR, 74)), main)
+    s.put(((Y + 10.2) ** 2 / 14 + (Z - 80.6) ** 2 / 8.5 < 1) & (abs(X) < 9), 0)
     # What the stock clamps to.
-    s.put(box(5, (-14, 0), (60, 78)), main).put(box(5.6, (-17, -14), (64, 85)), BLACK)
-    s.put(box(3, (-19, -17), (64, 86)), BLACK).put(box(4, (-20, -18), (64, 86)), BLACK).put(box(5, (-21, -19), (64, 86)) & ((Z - 64.5) % 4 < 2), 0)
+    s.put(box(5, (-17, -16), (67, 84)), BLACK)
+    s.put(box(3, (-19, -17), (66, 85)), BLACK).put(box(4, (-20, -18), (66, 85)), BLACK).put(box(5, (-21, -19), (66, 85)) & ((Z - 64.5) % 4 < 2), 0)
     return s.wear([main], edge, 0.16, 71).wear([BLACK], BLACK_EDGE, 0.2, 72)
 
 
@@ -143,14 +151,20 @@ def mk7_long_handguard():
 
 def mk7_stock():
     """Folds to the left, and slides. A thick tube, and around it what goes against the shoulder."""
-    s = clamp(Solid(), BLACK, STEEL_EDGE)
-    s.put(tube(4.4, (-84, -24), 82), BLACK).paint(tube(4.6, (-80, -30), 82) & (Z < 79) & every(9, 3), GROOVE)
-    s.put(side(4.8, (-52, 92), (-56, 72), (-86, 58), (-92, 46), (-99, 46), (-99, 93)), COYOTE)
-    s.put(side(9, (-66, 74), (-88, 66), (-90, 60), (-92, 74)), 0)
-    s.put(box(5.4, (-94, -54), (88, 94)) & (abs(X) + (Z - 88) < 9.6), COYOTE).put(side(2.4, (-58, 72), (-64, 72), (-72, 62), (-66, 62)), BLACK)
-    s.paint((abs(X) > 3) & outline((-60, 86), (-90, 86), (-90, 84), (-60, 84)), COYOTE_DARK)
-    s.put(cross(2.4, (3, 6), -90, 80) | cross(2.4, (-6, -3), -90, 80), STEEL_EDGE)
-    return butt(s, -99, (44, 94)).wear([COYOTE], COYOTE_EDGE, 0.16, 74)
+    # Slimmer than the clamps of other stocks, and no higher than the rail.
+    s = Solid().put(box(5.4, (-24, -18), (66, 85)), BLACK).put(box(4, (-21, -17), (60, 95)), 0)
+    for z in (71, 80):
+        s.put(cross(1.5, (5, 6.6), -21, z), STEEL_EDGE)
+    s.put(((X + 5) ** 2 + (Y + 23.5) ** 2 < 5) & (Z > 66) & (Z < 85), STEEL_EDGE)
+    s.put(tube(5, (-84, -23), 77), COYOTE).paint(tube(5.2, (-25, -23), 77), BLACK).put(box(2.6, (-50, -30), (70, 74)), COYOTE)
+    s.paint((abs(X) > 3) & outline((-34, 80), (-28, 80), (-28, 74), (-34, 74)), COYOTE_DARK)
+    s.put(side(4.8, (-50, 88), (-50, 71), (-55, 67), (-82, 62), (-88, 52), (-92, 41), (-99, 41), (-99, 88)), COYOTE)
+    s.put(box(5.6, (-96, -52), (74, 89)) & (abs(X) + abs(Z - 80) * 0.7 < 9.4), COYOTE)
+    # A slot for the sling before the butt, and the lever that lets it slide.
+    s.put(side(9, (-93, 66), (-90, 66), (-92, 50), (-94, 50)), 0)
+    s.put(side(5.8, (-58, 73), (-63, 74), (-80, 67), (-80, 65), (-62, 69)), BLACK)
+    s.paint((abs(X) > 3) & outline((-56, 76), (-94, 76), (-94, 75), (-56, 75)), COYOTE_DARK)
+    return butt(s, -99, (39, 89)).wear([COYOTE], COYOTE_EDGE, 0.16, 74)
 
 
 def magazine():
