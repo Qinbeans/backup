@@ -107,9 +107,7 @@ impl Keeper {
         };
         let who = match launcher {
             Some(launcher) => Who::signed_in(launcher),
-            None if here && address::is_here(address) => {
-                Who::here(folder.join(account::FILE), address)
-            }
+            None if here && address::is_here(address) => Who::here(folder.join(account::FILE)),
             None => return Self::default(),
         };
         Self::start(address, folder, who).unwrap_or_else(|error| {
@@ -545,7 +543,7 @@ mod tests {
             }
             _ => None,
         });
-        let who = Who::here(folder.join(account::FILE), &address);
+        let who = Who::here(folder.join(account::FILE));
         let keeper = Keeper::start(&address, &folder, who).unwrap();
         let online = keeper.online();
         assert!(online.may_deal().is_err() && !online.is_settled());

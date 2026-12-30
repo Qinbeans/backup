@@ -93,7 +93,7 @@ impl Waiting {
     /// The one that has no end, and whether a game is still in it.
     pub fn open(&self) -> Result<Option<(Open, bool)>> {
         let path = self.0.join(OPEN);
-        let Some(open) = file::read(&path)? else {
+        let Some(open) = file::look(&path, Ok)? else {
             return Ok(None);
         };
         let since = fs::metadata(&path)?.modified()?.elapsed();

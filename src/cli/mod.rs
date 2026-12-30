@@ -22,7 +22,7 @@ use crate::render::shaders::ScreenShader;
 use crate::splash;
 use crate::stage::Stage;
 use crate::storage::character::Sheet;
-use crate::storage::file::Advice;
+use crate::storage::file::{Advice, Unreadable};
 use crate::storage::moving;
 use crate::storage::settings::Store;
 use crate::storage::stash::Locker;
@@ -370,7 +370,7 @@ impl Cli {
         // Whoever has signed in has other things than whoever has not.
         let is_online = keeper.online().is_there();
         let sheet = match (self.experience, self.stash) {
-            (None, Owned::Saved) => Sheet::open(is_online),
+            (None, Owned::Saved) => Sheet::open(is_online)?,
             (experience, _) => Sheet::unsaved(experience.unwrap_or(0)),
         };
         let stage = self.begin((&app, screen), store, sheet, keeper.online());
@@ -395,7 +395,7 @@ impl Cli {
     /// the command line has asked for.
     fn advised(&self, error: Error) -> Error {
         let is_asked_for = self.is_raid() || self.screen == Opening::Range;
-        if is_asked_for || error.downcast_ref::<Advice>().is_some() {
+        if is_asked_for || error.is::<Advice>() || error.is::<Unreadable>() {
             return error;
         }
         error.context(BROKEN)
@@ -585,7 +585,7 @@ mod tests {
         std::fs::remove_file(&path).unwrap();
         std::fs::create_dir(&path).unwrap();
         let shut = Locker::at(path).unwrap_err();
-        assert!(told(&[], shut).starts_with("What you own cannot be read"));
+        assert!(told(&[], shut).starts_with("Your stash cannot be read"));
         std::fs::remove_dir_all(folder).unwrap();
     }
 

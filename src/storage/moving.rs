@@ -2,19 +2,13 @@
 //! played before finds everything again in the new one.
 
 use std::fs;
-use std::io::{self, ErrorKind};
-use std::path::{Path, PathBuf};
-use std::thread;
-use std::time::{Duration, Instant};
+use std::path::PathBuf;
 
 use anyhow::{Context, Result, anyhow};
 
 use super::file;
 use crate::config::paths::{self, Kept};
 use crate::logging::events;
-
-/// For how long somebody else may hold on to a file.
-const WAITS: Duration = Duration::from_secs(1);
 
 /// Move what is still in the old folders. To be called before anything is read. If it fails, all of
 /// it stays in the old folder and is used there, until the next start. It is only an error if a part
@@ -59,7 +53,7 @@ fn bring(kept: &Kept) -> Result<usize> {
                 return Ok(false);
             }
             fs::create_dir_all(&kept.now)?;
-            put(&from, &to).map(|()| true)
+            file::patiently(|| fs::rename(&from, &to)).map(|()| true)
         };
         match bring() {
             Ok(true) => moved.push((from, to)),
@@ -68,7 +62,7 @@ fn bring(kept: &Kept) -> Result<usize> {
             Err(_) if !from.exists() && to.exists() => {}
             Err(error) => {
                 for (from, to) in moved.iter().rev() {
-                    let back = put(to, from);
+                    let back = file::patiently(|| fs::rename(to, from));
                     let back = back.with_context(|| format!("putting back {}", from.display()));
                     if let Err(error) = back {
                         file::failed(&error);
@@ -82,26 +76,10 @@ fn bring(kept: &Kept) -> Result<usize> {
     Ok(moved.len())
 }
 
-/// On Windows, whatever looks for viruses may have a file open for a moment, and then it cannot be
-/// moved.
-fn put(from: &Path, to: &Path) -> io::Result<()> {
-    let since = Instant::now();
-    // Windows says either that or that somebody else is using it, which has no name here.
-    let is_held = |error: &io::Error| {
-        error.kind() == ErrorKind::PermissionDenied || error.raw_os_error() == Some(32)
-    };
-    loop {
-        match fs::rename(from, to) {
-            Err(error) if cfg!(windows) && is_held(&error) && since.elapsed() < WAITS => {
-                thread::sleep(Duration::from_millis(50));
-            }
-            done => return done,
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use uuid::Uuid;
 
     use super::*;
