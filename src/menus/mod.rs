@@ -10,6 +10,7 @@ mod messages;
 mod needs;
 pub mod pages;
 mod party;
+mod places;
 mod portrait;
 mod radar;
 mod region;

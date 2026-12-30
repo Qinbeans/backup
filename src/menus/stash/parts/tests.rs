@@ -5,6 +5,8 @@ use super::super::drag::Drag;
 use super::super::layout;
 use super::*;
 use crate::content::placeholders;
+use crate::menus::fits::{self, Fits};
+use crate::menus::places;
 
 const WIDTH: f32 = 427.0;
 
@@ -465,7 +467,7 @@ fn points_stay_at_their_parts_when_a_gun_is_turned() {
 fn what_is_on_a_helmet_or_in_a_carrier_comes_off_in_the_same_window() {
     for (kind, name, part) in [
         ("combat_helmet", "Goggles", "hoot_31"),
-        ("plate_carrier", "Front", "level_iv_plate"),
+        ("plate_carrier", "Front plate", "level_iv_plate"),
     ] {
         let mut locker = Locker::unsaved().unwrap();
         let Locker {
@@ -578,4 +580,35 @@ fn magazines_that_are_alike_are_one_row() {
         }
     }
     assert!(!seen.is_empty());
+}
+
+/// The card of a part, the window of a gun and the card of a place all name it alike, and no two
+/// places share a name.
+#[test]
+fn a_place_has_one_name_everywhere() {
+    let locker = Locker::with_everything().unwrap();
+    let all = &locker.catalogue;
+    let mut names = std::collections::BTreeMap::new();
+    for (gun, packed) in locker.stash.things() {
+        if !placeholders::is_gun(&packed.item.kind) {
+            continue;
+        }
+        let shown = list::places(&locker, gun).unwrap();
+        let host = placeholders::looks(&packed.item.kind).name;
+        for (at, mount) in (0u8..).zip(&all.kind(&packed.item).unwrap().mounts) {
+            let title = places::title(&mount.name);
+            let other = names.insert(title.clone(), mount.name.clone());
+            assert!(other.is_none_or(|other| other == mount.name), "{title}");
+            let (card, _) = fits::for_place(&locker, gun, at, true).unwrap();
+            assert_eq!(card, format!("{title} of the {host}"));
+            let shown = shown.iter().find(|spot| spot.at == at);
+            assert!(shown.is_none_or(|spot| spot.name == title), "{title}");
+            for kind in &mount.takes {
+                let fits = Fits::of(&locker, &all.new_item(kind)).unwrap();
+                let name = format!("({})", places::called(&mount.name));
+                assert!(fits.hosts().contains(&name), "{kind}: {}", fits.hosts());
+            }
+        }
+    }
+    assert!(names.contains_key("Lower rail"), "{names:?}");
 }

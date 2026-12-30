@@ -13,6 +13,7 @@ use crate::content::placeholders::looks;
 use crate::content::traders;
 use crate::loot::Deed;
 use crate::menus::fits;
+use crate::menus::places;
 use crate::storage::stash::Locker;
 
 /// Where a part would come from.
@@ -88,8 +89,7 @@ pub fn places(locker: &Locker, gun: Id) -> Result<Vec<Spot>> {
     let mounts = (0..).zip(kind.into_iter().flat_map(|kind| &kind.mounts));
     let is_there = |at| locker.stash.has_place(gun, at, &locker.catalogue);
     let spot = |(at, mount): (u8, &Mount)| {
-        let mut name = mount.name.replace('_', " ");
-        name[..1].make_ascii_uppercase();
+        let name = places::title(&mount.name);
         let [x, y, z] = points
             .get(&mount.name)
             .copied()

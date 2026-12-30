@@ -7,6 +7,7 @@ use crate::content::pack::calibre_name;
 use crate::content::placeholders::{self, looks};
 use crate::content::traders::{self, MONEY};
 use crate::menus::needs::{Needs, one_of};
+use crate::menus::places;
 use crate::menus::stash::Tone;
 use crate::storage::stash::Locker;
 
@@ -35,14 +36,11 @@ pub struct Fits {
     needs: Option<Needs>,
 }
 
-/// What a place is called. Those on a rail are all alike.
+/// What a place is called. A plate goes to either side.
 fn place(name: &str) -> String {
     match name {
-        "left" | "right" | "under" | "side" => "rail".into(),
-        "front" | "back" => "plate".into(),
-        "goggles" => "front".into(),
-        "canted" => "canted sight".into(),
-        _ => name.replace('_', " "),
+        "front" | "back" => "front or back plate".into(),
+        _ => places::called(name),
     }
 }
 
@@ -330,13 +328,7 @@ pub fn for_place(locker: &Locker, gun: Id, at: u8, in_raid: bool) -> Option<(Str
     let catalogue = &locker.catalogue;
     let host = &locker.stash.get(gun)?.item;
     let mount = catalogue.kind(host)?.mounts.get(usize::from(at))?;
-    let mut name = match mount.name.as_str() {
-        "under" => "lower rail".into(),
-        "canted" => "canted sight".into(),
-        side @ ("left" | "right" | "side") => format!("{side} rail"),
-        name => name.replace('_', " "),
-    };
-    name[..1].make_ascii_uppercase();
+    let name = places::title(&mount.name);
     let name = format!("{name} of the {}", looks(&host.kind).name);
 
     let named = |ids: Vec<Id>| {

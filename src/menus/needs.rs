@@ -4,6 +4,7 @@
 use backup_sim::stash::{Id, Item, Kind, Place};
 
 use super::fits::LONGEST;
+use super::places;
 use crate::content::placeholders::looks;
 use crate::storage::stash::Locker;
 
@@ -34,7 +35,7 @@ pub fn one_of(kinds: &[String], gun: &Kind) -> String {
     let mut mounts = gun.mounts.iter();
     let whole = mounts.find(|mount| kinds.len() > 1 && mount.takes == kinds);
     if let Some(mount) = whole {
-        return format!("any {}", mount.name.replace('_', " "));
+        return format!("any {}", places::called(&mount.name));
     }
     // Something to aim with is at two places.
     let scopes = gun.mounts.iter().find(|mount| mount.name == "scope");
