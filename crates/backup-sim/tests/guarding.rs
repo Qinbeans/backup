@@ -192,6 +192,7 @@ fn loadout() -> Loadout {
                 muffled: false,
                 slows: 1_300,
                 traces: [0; 2],
+                bursts: None,
             }),
             None,
             None,

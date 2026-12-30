@@ -101,6 +101,7 @@ fn loadout() -> Loadout {
         muffled: false,
         slows: 0,
         traces: [0; 2],
+        bursts: None,
     };
     let magazine = magazine(200);
     let gun = Weapon {

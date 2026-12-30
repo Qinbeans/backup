@@ -10,6 +10,7 @@ mod friends;
 mod grenades;
 mod hit_boxes;
 mod kind;
+mod launchers;
 mod night;
 mod players;
 mod senses;
@@ -29,11 +30,13 @@ pub(crate) use friends::Friends;
 pub use grenades::{Throws, Wits};
 pub use hit_boxes::{Guard, HitBox, HitBoxes};
 pub use kind::{Attack, Kind, Load, PATTERN};
+pub use launchers::Launches;
 pub(crate) use night::Night;
 pub use spray::Spray;
 pub use stalking::{Lobs, Role, Stalks, Trail};
 
 use grenades::Wary;
+use launchers::Levels;
 use stalking::Stalk;
 
 use crate::health::{Health, Limb, Wound};
@@ -98,6 +101,7 @@ pub struct Enemy {
     velocity: Vec3,
     /// What it knows of grenades.
     wary: Wary,
+    levels: Levels,
     /// Only for whoever hunts.
     stalk: Stalk,
 }
@@ -132,6 +136,7 @@ impl Enemy {
             players: Some(0),
             velocity: Vec3::default(),
             wary: Wary::default(),
+            levels: Levels::default(),
             stalk: Stalk::new(0, kind.stalks.map_or(0, |stalks| stalks.holds)),
         }
         .at_post()
@@ -403,6 +408,7 @@ impl Enemy {
             players,
             velocity,
             wary,
+            levels,
             stalk,
         } = self;
         let floats = [position, goal, next, velocity].into_iter();
@@ -422,9 +428,10 @@ impl Enemy {
             .chain(injuries.numbers())
             .chain(self.kind.stalks.iter().flat_map(|_| stalk.numbers()))
             .chain(wary.numbers())
+            .chain(levels.numbers())
             .chain((self.kind.attack.holds > 0).then_some(u32::from(*left)))
             .chain((*before > 0 && !is_flood).then_some(u32::from(*before)))
     }
 }
 
-wire!(struct Enemy { kind, number, before, is_flood, position, lifted, facing, steps, health, injuries, mood, since, goal, next, knows, flinching, fired, since_shot, rests, reeled, foe, held, struck_by, players, velocity } but { left, wary, stalk });
+wire!(struct Enemy { kind, number, before, is_flood, position, lifted, facing, steps, health, injuries, mood, since, goal, next, knows, flinching, fired, since_shot, rests, reeled, foe, held, struck_by, players, velocity } but { left, wary, levels, stalk });

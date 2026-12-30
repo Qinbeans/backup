@@ -28,6 +28,7 @@ pub const BALL: Round = Round {
     muffled: false,
     slows: 0,
     traces: [0; 2],
+    bursts: None,
 };
 pub const PISTOL: Weapon = Weapon {
     aim_steps: 10,

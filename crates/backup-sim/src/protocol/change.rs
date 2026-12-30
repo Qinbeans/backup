@@ -18,6 +18,8 @@ pub enum Change {
     Carry {
         place: u8,
         carried: Option<(Weapon, Loaded)>,
+        /// The launcher under it.
+        under: Option<Weapon>,
     },
     /// They have so many grenades of each kind with them, by their numbers.
     Grenades([u8; GRENADES]),

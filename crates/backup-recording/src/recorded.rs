@@ -207,12 +207,17 @@ impl Recorded {
         });
     }
 
-    /// The weapon with the name that it is known by.
-    pub fn carry(&mut self, place: u8, carried: Option<(Gun, Weapon, Loaded)>) {
+    /// The weapon with the name that it is known by, and the launcher under it.
+    pub fn carry(
+        &mut self,
+        place: u8,
+        carried: Option<(Gun, Weapon, Loaded)>,
+        under: Option<Weapon>,
+    ) {
         let armed = carried
             .as_ref()
             .map(|(_, weapon, loaded)| (*weapon, *loaded));
-        self.raid.carry(place, armed);
+        self.raid.carry(place, armed, under);
         let carried = carried.map(|(gun, _, loaded)| (gun, loaded));
         self.note(&Call::Carry { place, carried });
     }

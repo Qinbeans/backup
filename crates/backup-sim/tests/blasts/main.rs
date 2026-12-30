@@ -1,5 +1,7 @@
 //! Grenades, what goes off, and what that does to whom.
 
+mod launchers;
+
 use backup_sim::STEP_RATE;
 use backup_sim::enemies::{Attack, HitBox, HitBoxes, Kind, Mood, Throws, Wits};
 use backup_sim::explosives::{Burst, GRENADES, Grenade, Grenades, Splinters};
@@ -483,6 +485,7 @@ fn an_enemy_runs_from_one_and_most_get_away() {
         let wits = Wits {
             evades,
             throws: None,
+            launches: None,
         };
         let mut raid = Raid::new(level.clone(), 5, &with([1, 0, 0])).with_enemy_at(
             walker(wits),
@@ -522,6 +525,7 @@ fn thrower() -> Kind {
             every: 30,
             percent: 50,
         }),
+        launches: None,
     })
 }
 

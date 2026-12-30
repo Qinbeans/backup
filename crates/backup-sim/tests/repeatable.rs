@@ -38,6 +38,7 @@ const BALL: Round = Round {
     muffled: false,
     slows: 1_300,
     traces: [0; 2],
+    bursts: None,
 };
 
 /// One with a fuse, and one that goes off where it hits something. Neither hurts much, so that the raid
@@ -330,10 +331,7 @@ fn is_the_same_in_every_build() {
     });
     assert_eq!(
         (sums.last(), hits),
-        (
-            Some(&3_887_315_185_782_105_917),
-            17_794_327_017_340_034_345
-        )
+        (Some(&3_887_315_185_782_105_917), 17_794_327_017_340_034_345)
     );
 }
 

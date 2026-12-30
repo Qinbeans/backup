@@ -166,6 +166,10 @@ pub enum Event {
         kind: u8,
         is_far: bool,
     },
+    /// The launcher under the gun is what is fired now, or the gun itself again.
+    Beneath {
+        is_under: bool,
+    },
     /// This kind is thrown next, and so many of it are left.
     GrenadeChosen {
         kind: u8,
@@ -225,6 +229,9 @@ pub enum Did {
     /// It pulls the pin of a grenade, the warning, and throws it.
     Pinned,
     Threw,
+    /// It raises a launcher at somebody, the warning, and fires it.
+    Levelled,
+    Launched,
     /// It has seen one lie near it, and runs.
     Scared,
 }
@@ -268,6 +275,8 @@ pub enum Why {
     NoShells,
     /// There is no grenade.
     NoGrenades,
+    /// There is no launcher under it.
+    NoLauncher,
     /// There is nothing about its sight that can be changed.
     NothingToSet,
     /// Its stock does not fold, or there is none.
@@ -291,14 +300,14 @@ pub enum Pace {
     Runs,
 }
 
-wire!(enum Event { Footstep { surface, pace }, Jumped, Landed { surface, speed }, Bumped { speed }, Fired { weapon, kick, last, noise, muffled }, Struck { hit }, Ejected, Swung, Knocked { hit }, DryFired, Handled { stage }, Checked { magazine }, Counted { magazine }, ChamberSeen { round, spent }, ModeChanged { mode }, Refused { why }, Enemy { who, at, did }, Lobbed { who, from, to, flies }, Burst { who, at }, Wounded { who, at, wound, weak, how }, Crossfire { who, by, at, wound }, SightSet { setting }, Ranged { metres }, Hurt { by, from, how, wound }, Hobbled { wound }, Fell { wound }, Treated, WaveComes { number }, PortalOpened, PortalCloses, PortalClosed, FloodComes, Escaped, Pinned { kind }, Unpinned { kind }, Cooks { kind }, Thrown { kind, is_far }, GrenadeChosen { kind, left }, Bounced { what, at, speed }, Exploded { by, what, at }, Traced { round, from, to } });
+wire!(enum Event { Footstep { surface, pace }, Jumped, Landed { surface, speed }, Bumped { speed }, Fired { weapon, kick, last, noise, muffled }, Struck { hit }, Ejected, Swung, Knocked { hit }, DryFired, Handled { stage }, Checked { magazine }, Counted { magazine }, ChamberSeen { round, spent }, ModeChanged { mode }, Refused { why }, Enemy { who, at, did }, Lobbed { who, from, to, flies }, Burst { who, at }, Wounded { who, at, wound, weak, how }, Crossfire { who, by, at, wound }, SightSet { setting }, Ranged { metres }, Hurt { by, from, how, wound }, Hobbled { wound }, Fell { wound }, Treated, WaveComes { number }, PortalOpened, PortalCloses, PortalClosed, FloodComes, Escaped, Pinned { kind }, Unpinned { kind }, Cooks { kind }, Thrown { kind, is_far }, GrenadeChosen { kind, left }, Beneath { is_under }, Bounced { what, at, speed }, Exploded { by, what, at }, Traced { round, from, to } });
 wire!(
     enum By {
         Enemy(who),
         Player(who),
     }
 );
-wire!(enum Did { Noticed, Stepped { surface }, WoundUp, Swung, Fired, Sprayed, Braced, Charged, Crashed, Died, Signalled, Called, Pinned, Threw, Scared });
+wire!(enum Did { Noticed, Stepped { surface }, WoundUp, Swung, Fired, Sprayed, Braced, Charged, Crashed, Died, Signalled, Called, Pinned, Threw, Levelled, Launched, Scared });
 wire!(
     enum Harm {
         Blow,
@@ -323,6 +332,7 @@ wire!(
         NoSpare,
         NoShells,
         NoGrenades,
+        NoLauncher,
         NothingToSet,
         NothingToFold,
         Lying,

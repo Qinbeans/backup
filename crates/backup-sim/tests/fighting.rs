@@ -119,6 +119,7 @@ fn loadout(damage: u16) -> Loadout {
                 muffled: false,
                 slows: 0,
                 traces: [0; 2],
+                bursts: None,
             }),
             None,
             None,

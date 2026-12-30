@@ -1,4 +1,5 @@
 use super::Magazine;
+use crate::explosives::Bursting;
 use crate::wire::wire;
 
 /// What the rules have to know about a weapon. Times are in steps, and angles in the steps
@@ -194,7 +195,13 @@ impl Weapon {
 
     /// Whether its pump or its bolt is worked by hand to bring up the next round.
     pub(super) fn is_worked(&self) -> bool {
-        matches!(self.loading, Loading::Shells { .. }) || self.has_bolt()
+        matches!(self.loading, Loading::Shells { pump, .. } if pump > 0) || self.has_bolt()
+    }
+
+    /// Whether the round that is loaded is ready to fire at once, as in a drum or a single barrel. What
+    /// was fired stays in there.
+    pub fn has_drum(&self) -> bool {
+        matches!(self.loading, Loading::Shells { pump: 0, .. })
     }
 
     /// Whether it is a bolt that is worked after each shot.
@@ -362,10 +369,12 @@ pub struct Round {
     pub slows: u16,
     /// From where to where one sees it fly, in metres. Both are 0 if it is no tracer.
     pub traces: [u16; 2],
+    /// If it goes off where it hits.
+    pub bursts: Option<Bursting>,
 }
 
 impl Round {
-    const NUMBERS: usize = 8;
+    const NUMBERS: usize = 12;
 
     fn numbers(self) -> [u32; Self::NUMBERS] {
         let Self {
@@ -380,7 +389,9 @@ impl Round {
             muffled,
             slows,
             traces: [lights, burns_out],
+            bursts,
         } = self;
+        let [blast, splinters, each, wakes] = bursts.map_or([0; 4], Bursting::numbers);
         [
             u32::from_le_bytes([1, kind, pellets, penetration]),
             u32::from(aside) << 16 | u32::from(up),
@@ -390,6 +401,10 @@ impl Round {
             u32::from(muffled) << 8 | u32::from(noise),
             slows.into(),
             u32::from(lights) << 16 | u32::from(burns_out),
+            blast,
+            splinters,
+            each,
+            wakes,
         ]
     }
 }
@@ -434,7 +449,8 @@ pub enum Loading {
         slide_forward: u16,
     },
     /// Shells of its magazine's kind go into the tube one by one. The pump, worked by hand,
-    /// brings up the first, and each one after a shot unless the gun does so by itself.
+    /// brings up the first, and each one after a shot unless the gun does so by itself. Without a pump
+    /// they lie in a drum, or straight in the barrel. The tube holds one less than fits then.
     Shells { each: u16, pump: u16 },
 }
 
@@ -457,7 +473,7 @@ wire!(struct Canted { aim_steps, spread });
 wire!(struct Magnifier { aim, spread });
 wire!(struct Again { between_shots, recoil, spread });
 wire!(struct Fold { takes, aim, draw, recoil, spread });
-wire!(struct Round { kind, pellets, pattern, damage, penetration, kick, speed, noise, muffled, slows, traces });
+wire!(struct Round { kind, pellets, pattern, damage, penetration, kick, speed, noise, muffled, slows, traces, bursts });
 wire!(
     enum Mode {
         Safe,

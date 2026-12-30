@@ -235,6 +235,7 @@ impl Enemy {
                 | Mood::Lobbing
                 | Mood::Calling
                 | Mood::Throwing
+                | Mood::Levelling
         )
     }
 

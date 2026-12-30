@@ -56,6 +56,8 @@ impl Begin {
         } = self;
         let Loadout {
             weapons: _,
+            // It is known by what is on the gun.
+            under: _,
             grenades,
             begins,
             dials,
@@ -132,6 +134,7 @@ impl Begin {
         }
         let loadout = Loadout {
             weapons: [None; 2],
+            under: [None; 2],
             begins,
             dials: [from.array()?, from.array()?],
             magazines: Magazines::new(read_magazines(from)?),

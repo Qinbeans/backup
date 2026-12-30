@@ -52,7 +52,11 @@ pub(crate) fn step(
         if hits || one.left == 0 {
             let (at, burst, by, mut rng) = (one.at, one.burst, one.by, one.rng);
             let what = one.what;
+            let is_dud = one.is_dud();
             *place = None;
+            if is_dud {
+                continue;
+            }
             let near = Near { enemies, players };
             go_off(level, at, (what, &burst), by, &mut rng, near, events);
         }
@@ -90,10 +94,11 @@ impl Live {
         if let Some((near, whom)) = self.meets(ahead, far.min(wall.max(0.0)), enemies, players) {
             self.at += ahead * near;
             self.flown += near;
+            self.strike(whom, ahead, enemies, players, events);
             if is_awake {
-                self.strike(whom, ahead, enemies, players, events);
                 return true;
             }
+            self.fails();
             self.velocity = self.velocity * -DROPS;
             return false;
         }
@@ -111,6 +116,7 @@ impl Live {
         if is_awake {
             return true;
         }
+        self.fails();
         self.bounce(hit.normal);
         let speed = way.dot(hit.normal).abs() / STEP;
         if speed > HEARD {
@@ -190,7 +196,7 @@ impl Live {
         players: &mut Party,
         events: &mut Events,
     ) {
-        let [damage, penetration] = self.direct;
+        let [damage, penetration] = self.hits_with();
         if damage == 0 {
             return;
         }

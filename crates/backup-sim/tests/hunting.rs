@@ -303,6 +303,7 @@ fn torch() -> Weapon {
         muffled: false,
         slows: 0,
         traces: [0; 2],
+        bursts: None,
     };
     Weapon {
         aim_steps: 10,

@@ -2,7 +2,7 @@
 //! enemies, and at the end whoever comes next.
 
 use super::past::Seen;
-use super::{Raid, shooting, striking, throwing};
+use super::{Raid, launching, shooting, striking, throwing};
 use crate::enemies::{Around, Foe, Friends, Night, Whom};
 use crate::explosives::{self, Danger};
 use crate::party::{MOST_PLAYERS, Party};
@@ -109,6 +109,10 @@ impl Raid {
         if let Some((shot, pointed)) = acts.shot {
             let (fired, volley) = shooting::fire(self.seed, who, shot, eye, &pointed);
             events.tell(who, fired);
+            if let Some(one) = launching::launched(&self.level, who, &shot.round, &volley) {
+                explosives::put(live, one);
+                return;
+            }
             let place = shooting::launch(flying, who, volley);
             if let (Some(past), Some(place)) = (&mut self.past, place) {
                 past.fired(place, who);

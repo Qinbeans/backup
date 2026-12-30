@@ -9,7 +9,7 @@ use crate::wire::wire;
 pub const GRENADES: usize = 8;
 
 /// What the rules have to know about one kind. Times are in steps.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Grenade {
     /// Its number among them.
     pub kind: u8,

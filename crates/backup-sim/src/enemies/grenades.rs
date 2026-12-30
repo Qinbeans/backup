@@ -2,6 +2,7 @@
 //! throw one themselves at a player who stays hidden for long. That is seen and heard before it comes.
 
 use super::behaviour::Around;
+use super::launchers::Launches;
 use super::{Enemy, Mood, Whom};
 use crate::explosives::{Danger, Grenade, Live};
 use crate::level::Level;
@@ -17,6 +18,7 @@ pub struct Wits {
     /// Whether it runs from what is about to go off.
     pub evades: bool,
     pub throws: Option<Throws>,
+    pub launches: Option<Launches>,
 }
 
 /// How somebody throws grenades.
@@ -112,7 +114,7 @@ fn is_open(level: &Level, from: Vec3, to: Vec3) -> bool {
 }
 
 /// Where something ends up that is thrown like this: the first that it hits.
-fn comes_down(level: &Level, from: Vec3, velocity: Vec3) -> Vec3 {
+pub(super) fn comes_down(level: &Level, from: Vec3, velocity: Vec3) -> Vec3 {
     let (mut at, mut velocity) = (from, velocity);
     for _ in 0..80 {
         velocity.y -= FALLS * PIECE;
@@ -164,7 +166,10 @@ impl Enemy {
             return false;
         }
         // Whoever has pulled a pin throws that one first.
-        if matches!(self.mood, Mood::Throwing | Mood::Recovering) {
+        if matches!(
+            self.mood,
+            Mood::Throwing | Mood::Levelling | Mood::Recovering
+        ) {
             return false;
         }
         let Some(danger) = self.danger(around) else {
@@ -338,5 +343,5 @@ impl Enemy {
     }
 }
 
-wire!(struct Wits { evades, throws });
+wire!(struct Wits { evades, throws, launches });
 wire!(struct Throws { grenade, carries, from, to, after, wind_up, every, percent });

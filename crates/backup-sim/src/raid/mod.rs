@@ -2,6 +2,7 @@
 
 mod changing;
 mod elites;
+mod launching;
 mod past;
 mod portal;
 mod roamers;

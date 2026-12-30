@@ -90,6 +90,8 @@ pub enum Mood {
     Calling,
     /// About to throw a grenade.
     Throwing,
+    /// About to fire a launcher.
+    Levelling,
 }
 
 /// Where it is and what time it is.
@@ -175,8 +177,10 @@ impl Enemy {
             return None;
         }
         let whom = self.choose(around, &mut rng, events);
-        if self.throws_at(around, &whom, &mut rng, events) {
-            self.velocity = Vec3::ZERO;
+        if self.throws_at(around, &whom, &mut rng, events)
+            || self.launches_at(around, &whom, events)
+        {
+            self.velocity = (self.position - before) * (1.0 / STEP);
             return None;
         }
         let blow = match self.kind.stalks {
@@ -358,7 +362,12 @@ impl Enemy {
             }
             Mood::Calling => self.call(around, whom, sees, events),
             // Only whoever hunts does this.
-            Mood::Searching | Mood::Stalking | Mood::Lobbing | Mood::Throwing | Mood::Dead => {}
+            Mood::Searching
+            | Mood::Stalking
+            | Mood::Lobbing
+            | Mood::Throwing
+            | Mood::Levelling
+            | Mood::Dead => {}
         }
         None
     }
@@ -723,5 +732,6 @@ wire!(
         Lobbing,
         Calling,
         Throwing,
+        Levelling,
     }
 );

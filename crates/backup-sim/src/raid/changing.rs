@@ -60,8 +60,13 @@ impl Raid {
     }
 
     /// See [`Change::Carry`].
-    pub fn carry(&mut self, place: u8, carried: Option<(Weapon, Loaded)>) {
-        self.change(0, &Change::Carry { place, carried });
+    pub fn carry(&mut self, place: u8, carried: Option<(Weapon, Loaded)>, under: Option<Weapon>) {
+        let change = Change::Carry {
+            place,
+            carried,
+            under,
+        };
+        self.change(0, &change);
     }
 
     /// See [`Change::Burden`].
