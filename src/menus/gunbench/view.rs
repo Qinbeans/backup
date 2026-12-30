@@ -7,7 +7,7 @@ use super::plan::guns;
 use super::{GUNS, Gunbench, INSET, LEFT, LINE, PRESETS, Spot, gun_of};
 use crate::content::placeholders::looks;
 use crate::content::traders::MONEY;
-use crate::menus::boxes::{Area, Boxes};
+use crate::menus::boxes::{Area, Boxes, Fill};
 use crate::menus::stash::Words;
 use crate::menus::stash::inspect::{BACK, Closeup, EDGE, FAINT, NAME, PLAIN};
 use crate::menus::stash::panel::{Panel, Sketch, small};
@@ -145,8 +145,9 @@ impl View {
             };
             both(on, area, (&line.words, &line.end), (ink, FAINT));
         }
+        // The window of the gun is over all other boxes.
         for (area, color) in bar.into_iter().flatten().zip([LIT, EDGE]) {
-            self.boxes.fill(area, color);
+            on.fill(area, color);
         }
     }
 
