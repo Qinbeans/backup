@@ -405,7 +405,7 @@ impl Enemy {
         }
         let to = whom.chest - self.muzzle();
         let friends = &around.friends;
-        let met = friends.first(self.muzzle(), to.normalized(), to.length());
+        let met = friends.first(self, self.muzzle(), to.normalized(), to.length());
         met.is_some_and(|(who, ..)| !whom.is_number(who) && !friends.is_against(self, who))
     }
 

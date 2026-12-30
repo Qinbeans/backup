@@ -108,10 +108,12 @@ pub fn level(map: &str) -> Level {
     one.get_or_init(build).clone()
 }
 
-/// Where they fight: on the bottom of the pit, in the camp, or anywhere on the map.
+/// Where they fight: on the bottom of the pit, in the turbine hall, in the camp, or anywhere on the map.
 fn is_there(map: &str, level: &Level, at: Vec3) -> bool {
     let middle = Vec3::new(160.0, 12.0, 160.0);
+    let hall = Vec3::new(63.5, 3.5, 36.0);
     match (map, level.guarded) {
+        ("dam", _) => (at - hall).length() < 22.0 && at.z > 31.0 && at.z < 41.0,
         ("quarry", _) => (at - middle).length() < 45.0 && (at.y - middle.y).abs() < 1.1,
         (_, Some((camp, _))) => (at - camp).length() < 60.0,
         _ => true,

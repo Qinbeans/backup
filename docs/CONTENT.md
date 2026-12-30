@@ -161,6 +161,7 @@ And in its `attack`:
 | `charges` | Running somebody down: `from` and `to` how far away, at what `speed`, for `lasts_ms` at most, after `wind_up_ms`. It turns only `turns_per_second` degrees meanwhile, does its own `damage`, and is `dazed_ms` against a wall. `every_ms` it can again. `stride` is as in `moves` |
 | `quakes` | A shock along the ground, for one with `air`: it begins `within` so many metres, after `wind_up_ms`, and runs up to `reach` metres at `speed`, `degrees` to each side. It hurts the legs of everybody on the ground there with its own `damage`, goes up slopes, and neither through walls nor up on things. It stands there for `lasts_ms`, and `every_ms` it can again. Not together with `charges` or `hunts` |
 | `stamps` | The same, for one that `quakes`, to all sides around it, and without air: for whoever is beside or behind it, `within` so many metres |
+| `current` | Current through the floor, for one with `air`, which are its coils then: after `wind_up_ms` everything of metal, every grating and every wet floor within `reach` metres is live for `lasts_ms`, and hurts the legs of everybody who stands on it every `beats_ms` with its own `damage`. Other floors are safe, and so is being in the air. `every_ms` it can again, as soon as somebody stands on such a floor, seen or not. Uses the clips and sounds `brace` and `quake`. Not together with `quakes`, `charges` or `hunts` |
 | `lobs` | Shells in a high arc, for one whose `hunts.as` is `leader`: `from` and `to` how far away, after `wind_up_ms`, in the air for `flies_ms`, `every_ms` at most. They hurt whoever is less than `wide` metres from where one lands, up to `damage`, and land up to `aside` metres from where they were meant to |
 
 - **Clips:** every rig has `stand`, `walk`, `run`, `startled`, `hurt` and `die`. One that hits has `wind_up` and
@@ -263,7 +264,9 @@ The boss of a map, with those who guard them, is said by `boss`:
   with a later wave, that is far off too. So somebody who walks about, and `hunts`, is `"comes": [0, 10]`.
 - `place` is where they stay: `"guarded"` for the place that the level has for that (`Level::guarded`), or three numbers in
   metres, as in `"place": [160, 12, 160]`. They appear within 12 metres of it, out of sight of all players and 15 metres from
-  them, or else come from elsewhere and go there. For that their own `hunts.as` has to be `leader`. Without `place` they come for
+  them, or else come from elsewhere and go there. For that their own `hunts.as` has to be `leader`, or they have `moves.keeps`: so many
+  metres from there they go for somebody, and then back. Those with them stand before one like that, do not get out of the way when hit, shoot past him,
+  and all run at whoever has left him with less than a third. Without `place` they come for
   the players.
 - No wave waits for a boss who has a `place`, or is there from the beginning. For the others it does, as for everybody in it.
 - `with` can be left out. It is up to 8, as evenly from `of` as it goes, and all of these `hunts` as `guard`: they appear around
@@ -319,6 +322,11 @@ Whoever roams needs `hunts` in its file, and anybody else may have it too:
   With `tracks` in its `senses` an elite learns every 20 seconds about where the player is. Nobody comes in the place of a dead one.
   A `guard` stays around its place, or around the `leader` it came with, and shoots from cover. Neither goes further from there than `keeps` metres.
   A `leader` needs `attack.lobs` and no gun.
+  A `stalker` follows one player, the one who is alone if there are several: far off, out of sight, and fast where nobody sees it. It aims once they stand
+  still in the open, load, treat a wound or shoot, and only from where it is out of sight after a few steps and has a way on from there. After
+  `leaves_after` shots it is gone at the speed of `flees`, in metres a second, and does not shoot for half a minute. It keeps away from whoever comes near, and
+  fights if there is nothing to get behind. Others can hurt it, but always leave it a third. It gets better once nobody has hit it for 45 seconds;
+  what it wears does not. Its sounds also need `crack`, which is heard near whoever a round of it passes.
 - `notices_ms` is how long it takes to be sure that somebody is there who walks upright 100 metres away. Less from nearby and for who runs,
   more for who crouches, lies or keeps still.
 - `hears_shots` is how many times as far off as others it hears a shot, and after `leaves_after` shots it goes somewhere

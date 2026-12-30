@@ -5,7 +5,7 @@
     "who": "core:engineer",
     "with": {"of": ["core:engineer_guard_saba", "core:engineer_guard_mk4", "core:engineer_guard_giselle", "core:engineer_guard_mk7"], "count": 4},
     "comes": [5, 10],
-    "place": [60.5, 3.5, 36.5]
+    "place": [61, 3.5, 36.5]
   },
   "waves": [
     {

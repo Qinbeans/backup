@@ -385,8 +385,17 @@ fn nobody_but_a_player_brings_him_down() {
     }
     let (mut hurt, mut killed) = (0, 0);
     let mut least = [u16::MAX; 2];
-    for _ in 0..STEP_RATE * 600 {
+    for step in 0..STEP_RATE * 600 {
         raid.wear(PROOF, [Armour::default(); 2]);
+        if step % (STEP_RATE * 3) == 0 {
+            // However well he gets away from them, he is right among them again.
+            let mut others = raid.state().enemies[1..].iter().flatten();
+            let other = others.rfind(|one| !one.is_dead());
+            if let Some(at) = other.and_then(|one| ways.anywhere_near(one.position, 9.0, &mut rng))
+            {
+                raid.put_enemy(0, at);
+            }
+        }
         for event in raid.step(&Command::default()) {
             if let Event::Crossfire { who, by, wound, .. } = event {
                 hurt += u32::from(who == 0);

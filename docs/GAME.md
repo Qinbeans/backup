@@ -579,7 +579,7 @@ For these, and any later song:
 | Arena | The factory, a dead pump hall: see The factory below |
 | Weapons | Pistol, three shotguns, submachine gun (see Weapons), wrench |
 | Enemies | **Bandit**: three so far, two with a wrench and armour, one with a G9 and a backpack. **Raider**: three, with armour and SMG9s, one of them slow and heavily armoured. **Worker**, **UGV** (saw, ram, mast) and **Welder**: see The enemies below |
-| Bosses | **Breaker**: runs people down. **Gunner**: a machine gun with six barrels. **Raw Tank**: behind the bucket of a digger, with a rock drill, only in the Quarry. See The enemies below |
+| Bosses | **Breaker**: runs people down. **Gunner**: a machine gun with six barrels. **Raw Tank**: behind the bucket of a digger, with a rock drill, only in the Quarry. **Dean**: a sniper whom one hardly sees, only on the Moor. **The Engineer**: makes floors live, only in the Dam. See The enemies below |
 | Attachments | Red dots, holographic sights and a scope, whose dots are on the glass and not on the screen (see Optics) |
 | Items | Magazines, four kinds of round for 9 mm and for 12 gauge, bandage, splint, medkit, helmets, vests, backpack, secured containers |
 | Loot | Scrap, wiring, nuts and bolts, welding rods, and tools such as the wrench and the cordless drill: to sell, or to use at the workbench. Chemicals later |
@@ -661,11 +661,11 @@ Waves 1 to 3 have only bandits and raiders. From the fourth on there is one new 
 | 3, hard | 5 bandits, 2 raiders | 4, 12 s | 5 bandits, 3 raiders | 5, 10 s | 5 bandits, 4 raiders | 5, 10 s |
 | 4 | **8 workers**, 2 bandits | 4, 9 s | **4 UGVs**, 4 bandits | 3, 10 s | **8 workers**, 1 raider | 4, 9 s |
 | 5 | **4 UGVs**, 5 bandits | 3, 9 s | **9 workers**, 1 raider | 4, 9 s | **4 UGVs**, 2 bandits, 3 raiders | 4, 9 s |
-| 6, hard | **the breaker**, 8 workers, 3 UGVs, 3 raiders | 6, 8 s | **the gunner**, 7 UGVs, 4 bandits, 3 raiders | 6, 8 s | **the breaker**, 5 bandits, 3 UGVs, 3 raiders | 6, 8 s |
+| 6, hard | **the breaker**, 8 workers, 3 UGVs, 3 raiders | 6, 8 s | **the gunner**, 7 UGVs, 4 bandits, 3 raiders | 6, 8 s | 5 bandits, 3 UGVs, 3 raiders | 6, 8 s |
 | 7 | **1 welder**, 6 workers, 2 bandits | 4, 7 s | **1 welder**, 4 UGVs, 2 raiders | 3, 7 s | **1 welder**, 7 workers, 3 raiders | 5, 7 s |
 | 8 | 5 UGVs, 5 bandits, 3 raiders | 6, 6 s | 9 workers, 3 raiders | 5, 6 s | 6 UGVs, 4 bandits, 1 welder, 2 raiders | 5, 6 s |
 | 9, hard | 2 welders, 9 workers, 3 raiders, 3 UGVs | 7, 6 s | 2 welders, 6 UGVs, 5 bandits, 4 raiders | 7, 6 s | 2 welders, 7 workers, 4 raiders, 3 UGVs | 7, 6 s |
-| 10 | **the gunner**, 2 welders, 9 workers, 4 UGVs, 3 raiders | 8, 6 s | **the breaker**, 1 welder, 6 workers, 6 UGVs, 5 raiders | 8, 6 s | **the gunner** and the breaker, 1 welder, 5 workers, 5 UGVs, 5 raiders | 8, 6 s |
+| 10 | **the gunner**, 2 welders, 9 workers, 4 UGVs, 3 raiders | 8, 6 s | **the breaker**, 1 welder, 6 workers, 6 UGVs, 5 raiders | 8, 6 s | 1 welder, 5 workers, 5 UGVs, 5 raiders | 8, 6 s |
 | The flood | Bandits and raiders, by chance, without end | 1, 5 s, and never more than 8 | The same | 1, 5 s, and never more than 8 | The same | 1, 5 s, and never more than 8 |
 
 - **A wave lasts 5 minutes at most.** Fought well it takes one to three. Whoever is left then stays
@@ -710,6 +710,9 @@ All of them are people, but for the UGVs, which somebody built in the works. Eac
 | **Breaker** | A boss with a sledgehammer. Stamps, bows his head and runs one down | A second's warning, and he hardly turns while he runs: step aside. Into a wall he stands dazed for 2.4 seconds. His back is bare, his chest a plate |
 | **Gunner** | A boss with six barrels. They are heard turning for 1.4 seconds, then come 18 shots | Behind a wall before they fire. Then he needs 2.6 seconds, and he turns slowly. Helmet and coat stop a part of a hit, the box on his back nearly all of it |
 | **Raw Tank** | A boss, only in the Quarry. The bucket of a digger before him stops nearly all from the front. Within 6.5 metres he puts it aside and rams a rock drill into the ground: a shock runs 9 metres along it, 32 degrees to each side, hurts a leg and throws the eye off the sights. Whoever is right before him gets the bucket, and whoever is beside or behind him within 3.6 metres his foot: a shock all around him, 4.8 metres far | Air rushes and the drill hammers for 1.1 seconds first. Get aside, away, behind something, up on anything, or jump. He lifts his foot for 0.8 seconds before he stamps, so step back or jump then, too. Until he has the drill out again, 2.4 seconds later, nothing covers him. The red tank on his back takes twice as much, also from the side. After 700 it breaks: it hisses, he cannot drill any more, and strikes and turns slower |
+| **Dean** | The boss of the Moor, a man of normal size. Follows one player out of sight, waits until they stand still, load, treat a wound or shoot, fires once, and is gone within a second and a half. Hardly ever misses, and nobody hears his rifle from afar | A low whistle that falls: he has seen you. A glint: get out of the open. The crack goes past from where he was. Do not run there, he is gone: cut him off, follow his prints, hit his legs. Good armour lives through the first shot, and not through many |
+| **The Engineer** | The boss of the Dam, in the turbine hall. Fires slugs, five in a row. When somebody stands on metal or wet floor he rams a rod into the ground: 1.6 seconds of rising hum and sparks, then all gratings, stairs, machines and puddles are live for 2.4 seconds | Get on dry tiles, or jump. The coils on his back are his weak spot, and once they are broken there is no more current. Half a mask and the apron stop a part of a hit. He goes no further than 24 metres from his place |
+| **The Engineer's workers** | Four, with welded plates and visors, and the guns of elites. They stand between him and you, and do not hide when hit | Thin them out from afar. Once he has less than a third left all of them run at you |
 
 - **Bosses are as large as the map allows.** The player is 1.8 metres. In the Forest a boss is 3.45, nearly
   twice that; at 3.6 he gets to little more than half of the places. The factory's doors are 2.5 metres high, so there he
@@ -830,6 +833,8 @@ had run.
   opened the light stays on, so that one knows it again, and others see it too.
 - **Enemies come from both ends of the road, along the beaches and from below**, at least 17 metres away and out of
   sight. The way out opens near the player, as everywhere.
+- **The Engineer** comes with the fifth wave to the turbine hall, with four workers, and once more with the tenth if he was killed. No wave waits for him: whoever
+  keeps out of the hall is left alone by him. The catwalks are the best places to shoot from, and the worst to stay on. Water stands on the floor in four places.
 - **Below there is no daylight.** It gets a few metres down the stairs, and then there are only the lamps.
 
 ### The Moor
@@ -865,6 +870,10 @@ looked at from another.
   further than 90 metres away and out of sight makes room for somebody nearer. While the ways out are open, nobody new comes.
 - **Three to five ways out open at once**, decided, for a minute as everywhere else, at least 220 metres from each other. To find one
   in that time is part of the challenge. At least one of them is near enough to walk to, if one sets out at once. Each stands under the open sky and has a light above it that is seen over the ridges.
+- **Dean** is the boss of the Moor: always there from the first second, at least 280 metres away, all alone and all over the land. If he was killed, another
+  one comes with the fifth and with the tenth wave, far off, and nobody is told. Snipers and hunters leave him alone. Bandits and raiders
+  fight him, but only players bring him down. Whoever leaves him alone for 45 seconds after a hit gives him time to treat his wounds; what he wears stays broken.
+  He wears the colours of the land and no orange. With several players he picks the one who is alone.
 - **Snipers** (7 of them) stand on the heights with a HUNTX and its large scope. They need a while to notice somebody: longer from far away, much longer if
   one crouches, lies or keeps still, and less if one runs. Beyond a certain distance they do not see at all who lies. Then their
   glass glints, for as long as they aim. The first shot from a place mostly misses, whoever
@@ -886,11 +895,11 @@ looked at from another.
 | 3 | 10 | 7 bandits, 5 raiders | 4, 8 | 12 s |
 | 4 | 12 | 10 workers, 4 raiders | 5, 9 | 11 s |
 | 5 | 14 | 7 UGVs, 5 raiders, 4 bandits | 5, 9 | 10 s |
-| 6 | 16 | The breaker, 7 bandits, 4 UGVs, 6 raiders | 6, 10 | 9 s |
+| 6 | 16 | 7 bandits, 4 UGVs, 6 raiders | 6, 10 | 9 s |
 | 7 | 18 | 1 welder, 10 workers, 7 raiders, 2 hunters | 7, 11 | 8 s |
 | 8 | 20 | 9 UGVs, 6 bandits, 1 welder, 6 raiders | 8, 12 | 7 s |
 | 9 | 22 | 2 welders, 7 raiders, 9 workers, 4 UGVs, 2 hunters | 9, 13 | 5 s |
-| 10 | 25 | The gunner and the breaker, 10 raiders, 7 UGVs, 7 workers, 1 welder | 10, 14 | 4 s |
+| 10 | 25 | 10 raiders, 7 UGVs, 7 workers, 1 welder | 10, 14 | 4 s |
 
 If all of them have come and there are still kills to make, they come once more.
 

@@ -5,7 +5,7 @@
   "experience": 1500,
   "model": "engineer/engineer.rig.json",
   "sounds": "engineer/sounds",
-  "voxel": 0.0262,
+  "voxel": 0.0245,
   "inventory": [
     {"item": "core:saba", "loot": 100},
     {"item": "core:saba_drum_magazine_slug", "loot": 100},
@@ -23,7 +23,7 @@
   ],
   "health": {
     "head": 600,
-    "torso": 2200,
+    "torso": 1800,
     "left_arm": 460,
     "right_arm": 460,
     "left_leg": 560,
@@ -44,29 +44,29 @@
   "flinches": 80,
   "staggers": 260,
   "moves": {
-    "half_width": 0.42,
-    "height": 2.25,
+    "half_width": 0.4,
+    "height": 1.95,
     "roams": 0.95,
     "hunts": 1.7,
     "turns_per_second": 95,
-    "strides": [0.655, 0.76],
+    "strides": [0.6125, 0.7105],
     "keeps": 24
   },
-  "senses": {"eyes": 2.04, "sees": 40, "hears": 18, "startled_ms": 800, "tracks": true},
+  "senses": {"eyes": 1.9, "sees": 40, "hears": 18, "startled_ms": 800, "tracks": true},
   "attack": {
     "reach": 24,
     "wind_up_ms": 1400,
     "recover_ms": 2200,
-    "damage": 30,
+    "damage": 22,
     "penetration": 30,
-    "hits": 56,
+    "hits": 46,
     "shots": 5,
     "between_ms": 260,
     "current": {
       "reach": 45,
       "wind_up_ms": 1600,
       "lasts_ms": 2400,
-      "every_ms": 9000,
+      "every_ms": 12000,
       "beats_ms": 400,
       "damage": 11
     }

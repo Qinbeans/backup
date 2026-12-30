@@ -1905,10 +1905,15 @@ impl Playing {
             let Some(enemy) = enemy.as_ref().filter(|enemy| !enemy.is_dead()) else {
                 continue;
             };
-            if let Some(at) = creature.leaks(enemy) {
-                self.flames.vent(at, enemy.middle(), delta);
-            }
             let attack = enemy.kind().attack;
+            match (creature.leaks(enemy), attack.current) {
+                (Some(at), None) => self.flames.vent(at, enemy.middle(), delta),
+                // What is left in his coils.
+                (Some(at), Some(_)) => {
+                    (0..self.flames.clouds(delta * 0.1)).for_each(|_| self.flames.spark(at))
+                }
+                _ => {}
+            }
             if let Some(current) = attack.current {
                 // As a warning there are few of them, and then all that is live around the one who plays spits.
                 let much = match enemy.mood {

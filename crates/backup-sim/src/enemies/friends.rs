@@ -38,11 +38,22 @@ pub(crate) struct Struck {
 }
 
 impl Friends<'_> {
-    /// Who is first on the way from here, no further than this, and where.
-    pub fn first(&self, from: Vec3, direction: Vec3, within: f32) -> Option<(usize, f32, &HitBox)> {
+    /// Who is first on the way of a shot from here, no further than this, and where. Somebody who keeps to a place and
+    /// those who stand before them shoot past each other.
+    pub fn first(
+        &self,
+        shooter: &Enemy,
+        from: Vec3,
+        direction: Vec3,
+        within: f32,
+    ) -> Option<(usize, f32, &HitBox)> {
         let all = self.all.iter().enumerate();
         let met = all.filter_map(|(who, friend)| {
-            let (near, part) = friend.as_ref()?.first_hit(from, direction)?;
+            let friend = friend.as_ref()?;
+            if friend.shoots_past(shooter) {
+                return None;
+            }
+            let (near, part) = friend.first_hit(from, direction)?;
             (near < within).then_some((who, near, part))
         });
         met.min_by(|a, b| a.1.total_cmp(&b.1))
@@ -59,7 +70,7 @@ impl Friends<'_> {
         direction: Vec3,
         within: f32,
     ) -> bool {
-        let friend = self.first(from, direction, within);
+        let friend = self.first(shooter, from, direction, within);
         let friend = friend.map(|(who, near, part)| (near, Part::Enemy(who, *part)));
         let within = friend.as_ref().map_or(within, |(near, _)| *near);
         let player = self.first_player(whom, from, direction, within);
@@ -106,7 +117,7 @@ impl Friends<'_> {
     /// Hit whoever is in between, if somebody is. `way` is all of it, to whom this was meant for.
     pub fn is_in_the_way(&mut self, shooter: &Enemy, whom: &Whom, from: Vec3, way: Vec3) -> bool {
         let (direction, within) = (way.normalized(), way.length());
-        let met = self.first(from, direction, within);
+        let met = self.first(shooter, from, direction, within);
         let is_caught = met.is_some_and(|(who, ..)| !whom.is_number(who))
             || self.first_player(whom, from, direction, within).is_some();
         is_caught && self.hit(shooter, whom, from, direction, within)
@@ -121,6 +132,10 @@ impl Whom {
 }
 
 impl Enemy {
+    fn shoots_past(&self, other: &Self) -> bool {
+        self.stalk.is_with(&other.stalk) && (self.kind.keeps > 0 || other.kind.keeps > 0)
+    }
+
     /// A shell that burst there hits somebody else as hard as this.
     pub(super) fn blasts(&self, who: usize, other: &Self, burst: Vec3, damage: u16) -> Struck {
         let parts = || other.kind.boxes.iter();
