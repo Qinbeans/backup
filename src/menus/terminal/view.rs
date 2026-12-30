@@ -85,7 +85,7 @@ impl View {
         self.above.clear();
     }
 
-    /// `help` is what the chosen trader has for the player's guns. `time`, in seconds, makes things
+    /// `help` is what the chosen trader asks for, or has for the player's guns. `time`, in seconds, makes things
     /// blink and roll.
     pub fn show(
         &mut self,
@@ -141,7 +141,9 @@ impl View {
             tabs(&mut pen, pages, money);
             match pages.screen() {
                 _ if closely.is_open() => closely.show(&mut pen, pages, counter),
-                Screen::Terminal(Tab::Traders) => people::show(&mut pen, pages, help),
+                Screen::Terminal(Tab::Traders) => {
+                    people::show(&mut pen, pages, character.stats().charms(), help);
+                }
                 Screen::Terminal(Tab::Market) => market::show(&mut pen, pages, counter),
                 screen if screen.is_list() => {
                     desk::show(&mut pen, pages, counter, closely.known(), money);

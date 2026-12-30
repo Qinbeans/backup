@@ -222,8 +222,9 @@ fn list(pen: &mut Pen, pages: &Pages, counter: &Counter, is_buying: bool) {
                 pen.frame(mark, GREEN);
             }
         }
-        // What fits nothing that the player has is there, but does not call out.
-        let (mut name, mut price) = match is_buying && offer.is_useless() {
+        // What is closed or fits nothing that the player has is there, but does not call out.
+        let is_dim = offer.closed.is_some() || is_buying && offer.is_useless();
+        let (mut name, mut price) = match is_dim {
             true => (DIM, DIM),
             false => (GREEN, AMBER),
         };
@@ -237,16 +238,14 @@ fn list(pen: &mut Pen, pages: &Pages, counter: &Counter, is_buying: bool) {
             pen.fill(lit, GREEN);
             (name, price) = (DARK, DARK);
         }
-        let cost = offer.price.to_string();
-        let room = room(offer);
-        pen.type_out(&offer.label(room), layout::NAME, y + 1.0, name);
-        pen.write_to(&cost, layout::PRICE, y + 1.0, price);
+        pen.type_out(&offer.label(room(offer)), layout::NAME, y + 1.0, name);
+        pen.write_to(&offer.cost(), layout::PRICE, y + 1.0, price);
     }
 }
 
 /// How wide a name can be beside its price.
 pub fn room(offer: &Offer) -> f32 {
-    layout::PRICE - layout::NAME - width(&offer.price.to_string()) - 3.0
+    layout::PRICE - layout::NAME - width(&offer.cost()) - 3.0
 }
 
 fn beside(pen: &mut Pen, known: &Known, screen: Screen, money: u32) {
@@ -273,6 +272,10 @@ fn beside(pen: &mut Pen, known: &Known, screen: Screen, money: u32) {
         Screen::Market(Trade::Sell) => ("OFFER IT".into(), true),
         Screen::Market(Trade::Own) => ("TAKE BACK".into(), !offer.is_sold()),
         _ => (format!("SELL {price}"), true),
+    };
+    let (words, can) = match offer.closed {
+        Some(takes) => (format!("CHARISMA {takes}"), false),
+        None => (words, can),
     };
     if screen == Screen::Market(Trade::Sell) {
         pen.frame(layout::ASKED, FAINT);

@@ -150,7 +150,10 @@ pub fn show(pen: &mut Pen, known: &Known, compared: Option<&Compared>) {
         pen.write("NOTHING IS KNOWN ABOUT IT", LEFT, NAME.1, AMBER);
         return;
     };
-    let price = format!("{} {MONEY}", offer.price);
+    let price = match offer.closed {
+        Some(takes) => format!("CHARISMA {takes}"),
+        None => format!("{} {MONEY}", offer.price),
+    };
     let places = Places::new(details, compared);
     if let Some(shape) = &details.shape {
         let top = NAME.1;

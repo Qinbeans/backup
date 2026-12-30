@@ -1,4 +1,4 @@
-use backup_sim::character::Character;
+use backup_sim::character::{Character, Record, Stats};
 use backup_sim::stash::Item;
 
 use super::*;
@@ -6,10 +6,17 @@ use crate::online::things::things;
 
 const GUN: &str = "placeholder:xrc";
 
-/// Somebody with money, a gunbench, and one such gun.
+/// Somebody to whom traders sell everything.
+fn trusted() -> Character {
+    let stats = Stats::new([3, 3, 3, 3, 3, Stats::MOST]).unwrap();
+    Character::restore(stats, 100_000, Record::default()).unwrap()
+}
+
+/// Somebody with money, a gunbench, and one such gun, to whom traders sell everything.
 fn somebody() -> (Locker, Id) {
     let mut locker = Locker::unsaved().unwrap();
     locker.money = 100_000;
+    locker.charisma = Stats::MOST;
     locker.made.insert("core:gunbench".into());
     let before = locker.stash.next();
     let trader = crate::trade::cheapest(GUN, &locker);
@@ -65,7 +72,7 @@ fn what_is_built_is_paid_once_and_can_be_done_again_there() {
         assert_eq!(here.money, locker.money - total);
         assert_eq!(plan::design(&here, gun).unwrap(), design, "{part}");
         let after = things(&here, |_| true);
-        let done = deal.settle(&after, &mut there, &mut Character::default());
+        let done = deal.settle(&after, &mut there, &mut trusted());
         assert_eq!(done, Ok(()), "{part}");
         assert_eq!(there.money, here.money);
     }
@@ -82,9 +89,7 @@ fn nothing_is_built_for_less_or_without_a_bench() {
         .build(&mut here)
         .unwrap();
     let after = things(&here, |_| true);
-    let ask = |deal: &Deal, mut locker: Locker| {
-        deal.settle(&after, &mut locker, &mut Character::default())
-    };
+    let ask = |deal: &Deal, mut locker: Locker| deal.settle(&after, &mut locker, &mut trusted());
     let Deal::Build { buys } = &deal else {
         panic!("nothing is bought")
     };

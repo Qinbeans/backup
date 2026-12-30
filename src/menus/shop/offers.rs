@@ -14,6 +14,7 @@ use crate::menus::stash::{Details, Shown};
 use crate::online::things::Thing;
 use crate::storage::stash::Locker;
 use crate::trade::market::{Listed, MOST_PRICE, Stands};
+use crate::trade::{Wants, Why, may};
 
 /// One row of the list.
 #[derive(Clone, Debug, PartialEq)]
@@ -26,6 +27,8 @@ pub struct Offer {
     /// How many there are of it to sell.
     pub many: u16,
     pub price: u32,
+    /// The charisma that it takes to deal in it, if they have less.
+    pub closed: Option<u8>,
     /// What it holds, or what is on it.
     pub holds: String,
     /// In a few letters, what it goes on. Nothing if that is nothing at all.
@@ -74,6 +77,14 @@ impl Offer {
         }
         let end = format!("{tail}{many}");
         format!("{}{end}", cut(name, room - width(&end) - 1.0))
+    }
+
+    /// What is beside its name on the list: the price, or what it takes before that matters.
+    pub fn cost(&self) -> String {
+        match self.closed {
+            Some(takes) => format!("CHA {takes}"),
+            None => self.price.to_string(),
+        }
     }
 
     /// Whether somebody has bought it from the player.
@@ -228,6 +239,7 @@ fn offer(item: &Item, parts: usize, price: u32, locker: &Locker) -> Offer {
         name,
         many: 1,
         price,
+        closed: None,
         holds,
         fits: fits.as_ref().map(Fits::short),
         takers: takers.to_vec(),
@@ -245,7 +257,15 @@ fn offer(item: &Item, parts: usize, price: u32, locker: &Locker) -> Offer {
     }
 }
 
-/// What a trader has for sale, by type and then in their own order.
+/// The charisma that a trader asks for before they deal in one of these, if the player has less.
+fn closed(wants: Wants, kind: &str, trader: &Trader, locker: &Locker) -> Option<u8> {
+    match may(wants, kind, trader, locker) {
+        Err(Why::Charisma(takes)) => Some(takes),
+        _ => None,
+    }
+}
+
+/// What a trader has for sale, by type and then in their own order. What is still closed is there too.
 pub(super) fn buying(trader: &Trader, locker: &Locker) -> Vec<Offer> {
     let catalogue = &locker.catalogue;
     let offers = trader.sells.iter().map(|&kind| {
@@ -256,6 +276,10 @@ pub(super) fn buying(trader: &Trader, locker: &Locker) -> Vec<Offer> {
         let mut offer = offer(&item, 0, price, locker);
         if let Some(magazine) = magazine {
             offer.holds = loaded(catalogue.new_item(magazine).count, 0);
+        }
+        offer.closed = closed(Wants::Buy, kind, trader, locker);
+        if offer.closed.is_some() {
+            offer.notes.push(("Price", price.to_string()));
         }
         Offer {
             picture: Shown::new_of(kind),
@@ -336,12 +360,16 @@ pub(super) fn to_offer(locker: &Locker) -> Vec<Offer> {
 
 /// What a trader takes of what lies in the stash. Things that are the same are one row.
 pub(super) fn selling(trader: &Trader, locker: &Locker) -> Vec<Offer> {
-    lying(locker, |id, item| {
+    let mut offers = lying(locker, |id, item| {
         let price = paid(locker.stash.value(id, &locker.catalogue), trader.pays);
         // Nothing is given away.
         let takes = price > 0 && trader.takes.contains(item.kind.as_str());
         takes.then_some(price)
-    })
+    });
+    for offer in &mut offers {
+        offer.closed = closed(Wants::Sell, &offer.kind, trader, locker);
+    }
+    offers
 }
 
 /// What lies in the stash and has a price.

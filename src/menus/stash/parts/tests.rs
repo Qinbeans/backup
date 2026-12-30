@@ -1,3 +1,4 @@
+use backup_sim::character::Stats;
 use backup_sim::stash::{Grid, Place, Slot};
 
 use super::super::context::Choice;
@@ -14,6 +15,8 @@ const WIDTH: f32 = 427.0;
 /// Somebody who wears a Mk4 as it is sold, and has these parts beside it.
 fn with(parts: &[&str]) -> (Locker, Id) {
     let mut locker = Locker::with_a_pistol().unwrap();
+    // Traders sell them everything.
+    locker.charisma = Stats::MOST;
     let all = locker.catalogue.clone();
     locker.stash = Stash::new(placeholders::STASH_SIZE);
     let mut add = |kind: &str| {

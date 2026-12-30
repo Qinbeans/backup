@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow, ensure};
+use backup_sim::character::Stats;
 use backup_sim::health::{Health, Region};
 use backup_sim::player::{KINDS, Loaded, Magazine, Weapon};
 use backup_sim::stash::{
@@ -24,7 +25,8 @@ use crate::content::looks::Looks;
 use crate::content::outfit::Outfit;
 use crate::content::pack::{self, Protection, SIDES};
 use crate::content::placeholders::{self, Loads, MOST_ROWS, STASH_SIZE};
-use crate::content::{recipes, traders};
+use crate::content::recipes;
+use crate::trade;
 
 /// What things were called in stashes saved before the guns had their names, and before there was a
 /// DTT for each gun.
@@ -264,6 +266,9 @@ pub struct Locker {
     pub was_helped: bool,
     /// What can be built again at the gunbench. It is only kept here, and nobody else knows of it.
     pub presets: Vec<Preset>,
+    /// How much charisma they have, which decides what traders sell them. Their character keeps it: here it
+    /// is only as it was told last.
+    pub charisma: u8,
     /// What has not been looked at yet, on a body that is searched.
     pub unknown: BTreeSet<Id>,
     path: Option<PathBuf>,
@@ -323,6 +328,7 @@ impl Locker {
             made: BTreeSet::new(),
             was_helped: false,
             presets: Vec::new(),
+            charisma: Stats::FIRST,
             unknown: BTreeSet::new(),
             path: None,
             home: None,
@@ -353,10 +359,11 @@ impl Locker {
         Ok(locker)
     }
 
-    /// Something of everything, and it is kept nowhere.
+    /// Something of everything and all the charisma there is, and it is kept nowhere.
     pub fn with_everything() -> Result<Self> {
         let mut locker = Self::unsaved()?;
         locker.stash = placeholders::everything(&locker.catalogue)?;
+        locker.charisma = Stats::MOST;
         Ok(locker)
     }
 
@@ -671,6 +678,7 @@ impl Locker {
             made: BTreeSet::new(),
             was_helped: false,
             presets: Vec::new(),
+            charisma: Stats::FIRST,
             unknown: BTreeSet::new(),
             path: None,
             home: self.path.clone(),
@@ -751,7 +759,7 @@ impl Locker {
         let mut things = self.stash.things();
         let has_gun = things.any(|(id, p)| placeholders::is_gun(&p.item.kind) && is_whole(id));
         drop(things);
-        let price = traders::cheapest_gun(&self.catalogue)?;
+        let price = trade::cheapest_gun(self);
         let can_buy = price.is_some_and(|price| self.money >= price);
         if self.was_helped || has_gun || can_buy {
             return Ok(false);
@@ -1339,7 +1347,7 @@ pub(super) mod tests {
         assert!(!locker.help_out().unwrap(), "there is a gun");
 
         // Rich enough to buy one, or not.
-        let price = traders::cheapest_gun(&locker.catalogue).unwrap().unwrap();
+        let price = trade::cheapest_gun(&locker).unwrap();
         locker.stash = Stash::new(STASH_SIZE);
         locker.money = price;
         assert!(!locker.help_out().unwrap());

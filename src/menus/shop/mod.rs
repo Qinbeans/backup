@@ -1,7 +1,7 @@
 //! Dealing with a trader: what is on the list to buy or to sell, what happens when one of it
 //! is chosen, and what is said then. Nothing here draws or plays anything.
 
-use backup_sim::stash::{Id, Place, Slot};
+use backup_sim::stash::{Id, Item, Place, Slot};
 
 mod market;
 mod offers;
@@ -15,7 +15,7 @@ use crate::content::traders::{self, Trader};
 use crate::logging::events;
 use crate::online::things::At;
 use crate::storage::stash::Locker;
-use crate::trade::{self, Deal};
+use crate::trade::{self, Deal, Wants, Why, may};
 pub use market::NOBODY;
 use market::Stall;
 pub use offers::{Offer, short};
@@ -283,17 +283,25 @@ impl Counter {
         }
     }
 
-    /// How many things a trader has for the guns that the player wears.
+    /// What it takes until a trader deals with the player, or else how many things they have for the guns
+    /// that the player wears.
     pub fn help(&mut self, trader: usize, locker: &Locker) -> &[String] {
         if !self.help.iter().any(|(one, _)| *one == trader) {
-            let sells = traders::all().get(trader).map_or(&[][..], |one| &one.sells);
+            let who = traders::all().get(trader);
+            let closed = who.filter(|who| who.charisma > locker.charisma);
+            let closed = closed.map(|who| format!("Deals with you at charisma {}", who.charisma));
+            let sold: Vec<Item> = who.map_or_else(Vec::new, |who| {
+                let sells = who.sells.iter();
+                let sold = sells.filter(|kind| may(Wants::Buy, kind, who, locker).is_ok());
+                sold.map(|kind| locker.catalogue.new_item(kind)).collect()
+            });
             let lines = worn(locker).into_iter().filter_map(|(gun, name)| {
-                let goes =
-                    |kind: &&&str| fits::goes_on(locker, &locker.catalogue.new_item(kind), gun);
-                let count = sells.iter().filter(goes).count();
+                let goes = |item: &&Item| fits::goes_on(locker, item, gun);
+                let count = sold.iter().filter(goes).count();
                 (count > 0).then(|| format!("{count} of these things go on your {name}"))
             });
-            self.help.push((trader, lines.collect()));
+            self.help
+                .push((trader, closed.into_iter().chain(lines).collect()));
         }
         let found = self.help.iter().find(|(one, _)| *one == trader);
         found.map_or(&[], |(_, lines)| lines)
@@ -309,6 +317,9 @@ impl Counter {
         let offer = self.offers.get(row)?.clone();
         let all = all && !buys && offer.many > 1;
         self.at = row;
+        if let Some(takes) = offer.closed {
+            return Some(self.refuse(&Why::Charisma(takes).says()));
+        }
         let has_slid = self.slid.take() == Some(row);
         let asked = Asked { row, all };
         let asks = has_slid || (offer.asks_twice && self.asked != Some(asked));
