@@ -1,0 +1,39 @@
+{
+  "extends": "core:elite_raider",
+  "_": "One of those who come with the Breaker. See raw_tank_guard_mk4.json.",
+  "id": "breaker_guard_hyna",
+  "name": "Breaker's guard",
+  "experience": 300,
+  "tint": [1.0, 0.8, 0.7],
+  "shown": ["scarf_green"],
+  "wears": [
+    {"item": "core:heavy_helmet", "part": "heavy_helmet", "loot": 100},
+    {"item": "core:assault_carrier", "part": "assault_carrier", "fitted": {"front": "core:level_iv_plate", "back": "core:level_iv_plate"}, "loot": 100},
+    {"item": "core:rucksack", "part": "rucksack", "loot": 100},
+    {"item": "core:dark_gloves", "part": "gloves", "loot": 100}
+  ],
+  "equipped": {
+    "item": "core:hyna",
+    "fitted": {"sight": "core:maelstrom_hughie", "barrel": "core:dna_300_barrel", "muzzle": "core:jaymack_brake_30", "silencer": "core:sandbag_can", "stock": "core:midwife_stock", "grip": "core:kung_foo_grip", "trigger": "core:dtt_hyna", "bolt": "core:second_cut_bolt", "charging_handle": "core:klaw_handle", "right": "core:lazer_box", "under": "core:slanted_foregrip"},
+    "loot": 100
+  },
+  "inventory": [
+    {"item": "core:stanag_magazine_300_blk_copper", "pattern": ["core:300_blk_copper"], "loot": 100},
+    {"item": "core:stanag_magazine_300_blk_copper", "pattern": ["core:300_blk_copper"], "loot": 100},
+    {"item": "core:300_blk_copper", "loot": 100, "count": [20, 20]},
+    {"item": "core:medkit", "loot": 100},
+    {"item": "core:bandage", "loot": 100}
+  ],
+  "health": {"head": 60, "torso": 220, "left_arm": 90, "right_arm": 90, "left_leg": 90, "right_leg": 90},
+  "moves": {"hunts": 3.4},
+  "attack": {
+    "reach": 36,
+    "wind_up_ms": 1120,
+    "recover_ms": 979,
+    "damage": 26,
+    "hits": 72,
+    "shots": 2,
+    "between_ms": 240
+  },
+  "hunts": {"as": "guard", "notices_ms": 1700, "hears_shots": 4, "leaves_after": 6, "keeps": 26}
+}

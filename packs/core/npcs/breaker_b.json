@@ -8,16 +8,15 @@
   "voxel": 0.0405,
   "inventory": [
     {"item": "core:level_iv_plate", "loot": 100},
-    {"item": "core:rucksack", "loot": 60},
-    {"item": "core:expedition_pack", "loot": 5},
+    {"item": "core:expedition_pack", "loot": 100},
     {"item": "core:medkit", "loot": 100},
-    {"item": "core:medkit", "loot": 60},
-    {"item": "core:slug", "loot": 100, "count": [8, 16]},
-    {"item": "core:00_buck", "loot": 100, "count": [10, 20]},
+    {"item": "core:medkit", "loot": 100},
+    {"item": "core:slug", "loot": 100, "count": [16, 16]},
+    {"item": "core:00_buck", "loot": 100, "count": [20, 20]},
+    {"item": "core:titanic_brake", "loot": 100},
+    {"item": "core:shurfire_hush", "loot": 100},
     {"item": "core:scrap", "loot": 100},
-    {"item": "core:scrap", "loot": 80},
-    {"item": "core:titanic_brake", "loot": 25},
-    {"item": "core:shurfire_hush", "loot": 20}
+    {"item": "core:scrap", "loot": 100}
   ],
   "health": {
     "head": 640,

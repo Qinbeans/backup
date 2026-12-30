@@ -45,10 +45,10 @@
   "moves": {"hunts": 3.4},
   "attack": {
     "reach": 60,
-    "wind_up_ms": 1500,
-    "recover_ms": 1200,
+    "wind_up_ms": 900,
+    "recover_ms": 720,
     "damage": 26,
-    "hits": 72,
+    "hits": 80,
     "shots": 3,
     "between_ms": 130
   },
