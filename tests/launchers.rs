@@ -104,7 +104,8 @@ fn no_launcher_beats_a_boss_with_one_shot() {
         for (gun, round, speed) in WHAT {
             let (rounds, seconds) = beats(kind, gun, round, speed);
             println!("{id} {round}: {rounds} rounds, {seconds:.0} s");
-            assert!((2..100).contains(&rounds), "{id} {round}: {rounds}");
+            // Bullets take long: Rick's apron stops most of them.
+            assert!((2..150).contains(&rounds), "{id} {round}: {rounds}");
         }
     };
     std::thread::scope(|all| {
