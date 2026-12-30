@@ -4,6 +4,7 @@ use anyhow::Result;
 use backup_sim::stash::{Id, Place, Size};
 use beam::{Camera3D, Manager, Mesh3D, Scene, Vector3};
 
+use super::flat;
 use super::layout::{Area, TILE};
 use crate::config::constants::PICTURE_HEIGHT;
 use crate::content::kit::Gun;
@@ -239,7 +240,8 @@ impl Pictures {
             let at = match made.iter().position(same) {
                 Some(at) => at,
                 None => {
-                    let side = side(&thing, size, self.pixel)?;
+                    let is_part = locker.catalogue.is_fitted(&packed.item);
+                    let side = side(&thing, is_part, size, self.pixel)?;
                     made.push((thing.clone(), kind, side));
                     made.len() - 1
                 }
@@ -285,11 +287,15 @@ impl Pictures {
 }
 
 /// A thing with what is on it, as large as fits on its tiles.
-fn side(thing: &Shown, size: Size, pixel: f32) -> Result<MeshArrays> {
+fn side(thing: &Shown, is_part: bool, size: Size, pixel: f32) -> Result<MeshArrays> {
     let edge = thing.edge();
     let half = |tiles: u8| (f32::from(tiles) * TILE / 2.0 - edge) * pixel;
     let room = [half(size.wide), half(size.high)];
-    let side = thing.model()?.arrays(room, Fit::Sideways, FINE);
+    let mut model = thing.model()?;
+    if is_part && matches!(thing, Shown::Model(..)) {
+        model = flat::seen(model);
+    }
+    let side = model.arrays(room, Fit::Sideways, FINE);
     Ok(side.facing_sideways())
 }
 
