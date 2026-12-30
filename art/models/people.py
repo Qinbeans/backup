@@ -185,7 +185,24 @@ def unarmed(b, die):
         "arm_left": [(0, (52, 6, 0)), (1, (22, 14, 0))], "forearm_left": [(0, (96, 0, -30)), (1, (48, 0, 0))],
         "arm_right": [(0, (-12, -30, 0)), (1, (24, -10, 0))], "forearm_right": [(0, (46, 0, 0)), (1, (40, 0, 0))],
     })
-    return dict(stand=stand, walk=walk, run=run, startled=startled, wind_up=wind_up, swing=swing, aim=aim, shoot=shoot, hurt=hurt, die=die)
+    # Both arms come up before his face.
+    duck = he.posed(0.35, ducked(he), {
+        "arm_left": [(0, (22, 14, 0)), (0.5, (62, 4, 0)), (1, (56, 4, 0))], "forearm_left": [(0, (48, 0, 0)), (0.5, (104, 0, -24)), (1, (100, 0, -24))],
+        "arm_right": [(0, (24, -10, 0)), (0.5, (62, -6, 0)), (1, (58, -6, 0))], "forearm_right": [(0, (40, 0, 0)), (0.5, (92, 0, 16)), (1, (90, 0, 16))],
+    })
+    return dict(stand=stand, walk=walk, run=run, startled=startled, wind_up=wind_up, swing=swing, aim=aim, shoot=shoot, hurt=hurt, duck=duck, die=die)
+
+
+def ducked(he):
+    """Down on his heels in a moment, his head between his shoulders and his eyes ahead."""
+    side, far = he.how.wide
+    return {
+        "torso": [(0, (he.how.lean[0], 0, 0)), (0.4, (-30, 0, -6)), (1, (-26, 0, -6))],
+        "move": [(0, (0, 0, -0.8)), (0.4, (0, -2.5, -13.8)), (1, (0, -2.5, -13))],
+        "head": [(0, (0, 0, 0)), (0.4, (6, 0, 6)), (1, (14, 0, 6))],
+        "foot_left": [(0, (-side, far, 0)), (0.4, (-side, far + 4, 0)), (1, (-side, far + 4, 0))],
+        "foot_right": [(0, (side, -far, 0)), (0.4, (side + 0.5, -far - 2, -12)), (1, (side + 0.5, -far - 2, -12))],
+    }
 
 
 def struck(he):
@@ -248,4 +265,6 @@ def armed(b, bearing, arms, seen_from, die):
         "head": [(at, (5, 0, 10 + side * 0.4)) for at, side in turns], **he.feet(6.0),
     }, arms([(0, half)]), True, 36)
     hurt = he.posed(0.14, struck(he), arms([(0, (low[0], low[1] - 1, low[2], low[3] - 14, low[4] + 8)), (1, low)], 3))
-    return dict(stand=stand, walk=walk, run=run, startled=startled, wind_up=aim, swing=swing, aim=aim, shoot=shoot, search=search, hurt=hurt, die=die)
+    # The gun stays before him, as he carries it.
+    duck = he.posed(0.35, ducked(he), arms([(0, low), (1, low)], 4))
+    return dict(stand=stand, walk=walk, run=run, startled=startled, wind_up=aim, swing=swing, aim=aim, shoot=shoot, search=search, hurt=hurt, duck=duck, die=die)

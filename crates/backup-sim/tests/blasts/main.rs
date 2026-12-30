@@ -581,3 +581,50 @@ fn whoever_dies_with_the_pin_out_drops_it() {
     assert!(raid.snapshot().live.iter().any(Option::is_some));
     assert_ne!(Mood::Throwing, Mood::Hunting);
 }
+
+/// Steps in a row in which somebody who saw the player neither moved, turned nor attacked.
+fn longest_still(raid: &mut Raid, steps: u32) -> u32 {
+    let (mut now, mut longest) = (0, 0);
+    for _ in 0..steps {
+        let before = raid.snapshot().enemies[0].unwrap();
+        raid.step(&NOTHING);
+        let after = raid.snapshot().enemies[0].unwrap();
+        let is_same = after.position == before.position
+            && after.facing == before.facing
+            && matches!(after.mood, Mood::Hunting | Mood::Ducking);
+        now = if is_same && !after.is_dead() {
+            now + 1
+        } else {
+            0
+        };
+        longest = longest.max(now);
+    }
+    longest
+}
+
+#[test]
+fn whoever_got_away_from_one_does_not_just_stand_there() {
+    let wits = Wits {
+        evades: true,
+        ..Wits::default()
+    };
+    let mut level = field();
+    // Something to get behind.
+    level.fill([54, 1, 20], [66, 5, 21], Block::Concrete);
+    for (x, z) in [(30.0, 12.0), (30.0, 9.0), (28.0, 7.0), (33.0, 5.0)] {
+        let at = Vec3::new(x, 0.5, z);
+        let mut raid = Raid::new(level.clone(), 5, &with([1, 0, 0])).with_enemy_at(
+            walker(wits),
+            at,
+            Turn(0x8000),
+        );
+        let tap = Command {
+            throw: true,
+            ..pitched(20.0)
+        };
+        go(&mut raid, tap, 6);
+        let longest = longest_still(&mut raid, 420);
+        println!("{x} {z}: {longest}");
+        assert!(longest < 125, "it did nothing for {longest} steps");
+    }
+}

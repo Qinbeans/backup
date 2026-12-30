@@ -102,6 +102,9 @@ pub fn of(
         // Its launcher up, as others aim, or as high as an arm goes.
         Mood::Levelling if shape.clip("aim").is_ok() => ("aim", since),
         Mood::Levelling => ("wind_up", since),
+        // Down on its heels with its head low, if it can, and else with an arm before it.
+        Mood::Ducking if shape.clip("duck").is_ok() => ("duck", since),
+        Mood::Ducking => ("hurt", 0.0),
         Mood::Lobbing => ("lob", since),
         Mood::Charging => ("charge", walked),
         Mood::Dazed => ("dazed", since),

@@ -45,6 +45,8 @@ pub(super) struct Wary {
     /// Steps since it has seen one near it, and whether it runs already.
     noticed: u16,
     runs: bool,
+    /// Steps since it got away from it as far as it can. 0 while it still runs.
+    stays: u16,
     /// Where it wanted to go before.
     back: Vec3,
     /// How many it has thrown.
@@ -66,9 +68,16 @@ const FASTER: f32 = 1.45;
 const NOTICES: f32 = 1.0;
 const FELT: f32 = 4.5;
 /// How far somebody looks for something to get behind, in metres.
-const LOOKS: [f32; 2] = [7.0, 3.5];
+const LOOKS: [f32; 3] = [7.0, 3.5, 2.0];
 /// Something between them and it is worth as much as so many metres.
 const COVER: f32 = 7.0;
+/// Nobody runs for less than this, in the same measure.
+const BETTER: f32 = 0.5;
+/// For how many steps it does not come out again, at most, and how often it looks for a better place.
+const WAITS: u16 = 120;
+const LOOKS_ON: u16 = 20;
+/// How long it stays down before it does something else, in steps.
+const DUCKS: u16 = 25;
 /// Whoever moves further than this, in metres, does not hide.
 const STAYS: f32 = 2.5;
 /// How fast one can be thrown at most, in metres a second.
@@ -90,6 +99,7 @@ impl Wary {
         let Self {
             noticed,
             runs,
+            stays,
             back,
             thrown,
             pulled,
@@ -101,7 +111,10 @@ impl Wary {
         let floats = floats.flat_map(|v| [v.x, v.y, v.z]).map(f32::to_bits);
         let small = [
             u32::from(noticed) << 16 | u32::from(hidden),
-            u32::from(thrown) << 2 | u32::from(pulled) << 1 | u32::from(runs),
+            u32::from(stays) << 16
+                | u32::from(thrown) << 2
+                | u32::from(pulled) << 1
+                | u32::from(runs),
         ];
         floats.chain(small)
     }
@@ -172,60 +185,143 @@ impl Enemy {
         ) {
             return false;
         }
-        let Some(danger) = self.danger(around) else {
-            self.wary.noticed = 0;
-            if self.wary.runs {
-                // Nobody comes out before it has gone off.
-                let is_there = around.dangers.iter().any(|danger| {
-                    (danger.at - self.position).length() < danger.wide + NOTICES + LOOKS[0]
-                });
-                if is_there {
-                    return true;
-                }
-                self.wary.runs = false;
-                self.goal = self.wary.back;
-                self.become_(Mood::Hunting);
-            }
-            return false;
+        let exposed = self.danger(around);
+        self.wary.noticed = match exposed {
+            Some(_) => self.wary.noticed.saturating_add(1),
+            None => 0,
         };
-        self.wary.noticed = self.wary.noticed.saturating_add(1);
-        if self.wary.noticed < REACTS {
-            return self.wary.runs;
-        }
+        let is_sure = self.wary.noticed >= REACTS;
         if !self.wary.runs {
+            let Some(danger) = exposed.filter(|_| is_sure) else {
+                return false;
+            };
             events.push(self.did(Did::Scared));
             (self.wary.runs, self.wary.back) = (true, self.goal);
-            self.become_(Mood::Hunting);
-            self.goal = self.shelter(around, &danger);
-        } else if self.since % 45 == 0 {
-            self.goal = self.shelter(around, &danger);
+            self.gets_away(around, &danger);
+        } else if self.wary.stays > 0 {
+            if !self.is_near_one(around) {
+                self.calms_down();
+                return false;
+            }
+            self.wary.stays = self.wary.stays.saturating_add(1);
+            // Whoever has waited for long enough only runs from what lies at their feet.
+            let far = if self.holds_on() { f32::MAX } else { FELT };
+            let is_time = is_sure && self.wary.stays % LOOKS_ON == 0;
+            let danger = exposed.filter(|danger| {
+                let away = (danger.at - self.position).length();
+                is_time && away < far
+            });
+            if let Some(danger) = danger {
+                self.gets_away(around, &danger);
+            }
+        } else {
+            match exposed {
+                Some(danger) if self.since % 45 == 0 => self.gets_away(around, &danger),
+                None if !self.is_near_one(around) => self.wary.stays = 1,
+                _ => {}
+            }
         }
-        self.go(around, self.kind.hunts * FASTER, events);
+        if self.wary.stays > 0 {
+            return false;
+        }
+        if self.go(around, self.kind.hunts * FASTER, events) {
+            self.wary.stays = 1;
+        }
         true
     }
 
-    /// The best place near by to get away from it.
-    fn shelter(&self, around: &Around, danger: &Danger) -> Vec3 {
-        let mut best = (f32::MIN, self.position);
+    /// Whether it stays where it got to. It turns, ducks and shoots there, but does not walk.
+    pub(super) fn holds_on(&self) -> bool {
+        self.wary.runs && (1..=WAITS).contains(&self.wary.stays)
+    }
+
+    /// Whether one lies so near that it would be hurt without cover.
+    fn is_near_one(&self, around: &Around) -> bool {
+        let mut all = around.dangers.iter();
+        all.any(|danger| (danger.at - self.position).length() < danger.wide + NOTICES)
+    }
+
+    fn calms_down(&mut self) {
+        (self.wary.runs, self.wary.stays) = (false, 0);
+        if self.knows == 0 {
+            self.goal = self.wary.back;
+        }
+    }
+
+    /// Run to a better place, or get down where it is if there is none.
+    fn gets_away(&mut self, around: &Around, danger: &Danger) {
+        let Some(place) = self.shelter(around, danger) else {
+            self.wary.stays = self.wary.stays.max(1);
+            return;
+        };
+        self.goal = place;
+        self.wary.stays = 0;
+        self.become_(Mood::Hunting);
+    }
+
+    /// Stay down behind something and look out for whom it is after, unless it can attack them from
+    /// there. Returns whether it is busy with that.
+    pub(super) fn ducks(&mut self, around: &mut Around, whom: &Whom) -> bool {
+        if !self.holds_on() {
+            if self.mood == Mood::Ducking {
+                self.become_(Mood::Hunting);
+            }
+            return false;
+        }
+        let is_down = self.mood == Mood::Ducking;
+        let is_free = matches!(
+            self.mood,
+            Mood::Hunting | Mood::Searching | Mood::Stalking | Mood::Startled
+        );
+        if !is_down && !is_free {
+            return false;
+        }
+        let is_near = (whom.position - self.position).length() <= self.kind.attack.reach;
+        let attacks =
+            is_near && !whom.is_dead && self.sees(around, whom) && !self.is_blocked(around, whom);
+        if attacks {
+            if is_down && self.since < DUCKS {
+                self.turn_to(whom.position);
+                return true;
+            }
+            if is_down {
+                self.become_(Mood::Hunting);
+            }
+            return false;
+        }
+        if !is_down {
+            self.become_(Mood::Ducking);
+        }
+        self.turn_to(whom.position);
+        true
+    }
+
+    /// The best place near by to get away from it, if that is any better than here.
+    fn shelter(&self, around: &Around, danger: &Danger) -> Option<Vec3> {
         let from = danger.at + Vec3::new(0.0, 0.15, 0.0);
-        for far in LOOKS {
+        let far = |place: Vec3| (place - danger.at).length().min(danger.wide * 1.2);
+        let covered = |place: Vec3| {
+            let chest = place + Vec3::new(0.0, 1.0, 0.0);
+            let is_covered = !is_open(around.level, from, chest);
+            if is_covered { COVER } else { 0.0 }
+        };
+        let own = far(self.position) + covered(self.position) + BETTER;
+        let mut best = (own, None);
+        for away in LOOKS {
             for i in 0..12u16 {
                 let (sin, cos) = Turn(i * 5461).sin_cos();
-                let there = self.position + Vec3::new(sin, 0.0, -cos) * far;
+                let there = self.position + Vec3::new(sin, 0.0, -cos) * away;
                 let Some(place) = around.paths.stands(there, 1.2) else {
                     continue;
                 };
-                let chest = place + Vec3::new(0.0, 1.0, 0.0);
-                let is_covered = !is_open(around.level, from, chest);
-                let away = (place - danger.at).length().min(danger.wide * 1.2);
                 // It is no use if the way there leads past it.
                 let way = (place - self.position).normalized();
                 let past = (danger.at - self.position).normalized().dot(way).max(0.0);
-                let worth = away + if is_covered { COVER } else { 0.0 }
+                let worth = far(place) + covered(place)
                     - past * 8.0
                     - (place - self.position).length() * 0.2;
                 if worth > best.0 {
-                    best = (worth, place);
+                    best = (worth, Some(place));
                 }
             }
         }

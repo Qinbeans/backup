@@ -92,6 +92,8 @@ pub enum Mood {
     Throwing,
     /// About to fire a launcher.
     Levelling,
+    /// Down behind something, until a grenade near by has gone off.
+    Ducking,
 }
 
 /// Where it is and what time it is.
@@ -179,6 +181,7 @@ impl Enemy {
         let whom = self.choose(around, &mut rng, events);
         if self.throws_at(around, &whom, &mut rng, events)
             || self.launches_at(around, &whom, events)
+            || self.ducks(around, &whom)
         {
             self.velocity = (self.position - before) * (1.0 / STEP);
             return None;
@@ -367,6 +370,7 @@ impl Enemy {
             | Mood::Lobbing
             | Mood::Throwing
             | Mood::Levelling
+            | Mood::Ducking
             | Mood::Dead => {}
         }
         None
@@ -619,6 +623,10 @@ impl Enemy {
     pub(super) fn go(&mut self, around: &mut Around, speed: f32, events: &mut Events) -> bool {
         let flat = |v: Vec3| Vec3::new(v.x, 0.0, v.z);
         let left = self.goal - self.position;
+        if self.holds_on() {
+            self.turn_to(self.goal);
+            return false;
+        }
         if flat(left).length() < THERE && left.y.abs() < BLOCK_SIZE {
             return true;
         }
@@ -733,5 +741,6 @@ wire!(
         Calling,
         Throwing,
         Levelling,
+        Ducking,
     }
 );

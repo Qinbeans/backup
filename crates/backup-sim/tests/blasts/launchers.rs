@@ -299,6 +299,10 @@ fn an_enemy_fires_none_at_somebody_who_is_near() {
         let mut raid = Raid::new(field(), 5, &with([0; 3])).with_enemy_at(kind, at, Turn(0x8000));
         let mut far = 8.0;
         for _ in 0..600 {
+            // Then there is nobody left to get away from.
+            if raid.is_over() {
+                break;
+            }
             for event in raid.step(&NOTHING) {
                 let is = matches!(
                     event,

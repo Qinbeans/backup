@@ -44,7 +44,7 @@ const NEAR: f32 = 3.0;
 /// How steeply an arc begins, as metres up for each one ahead.
 const STEEP: [f32; 4] = [0.7, 1.0, 0.45, 1.5];
 /// How far somebody looks for a place further off, in metres.
-const BACK: f32 = 7.0;
+const BACK: [f32; 2] = [7.0, 3.5];
 
 impl Levels {
     pub fn numbers(&self) -> impl Iterator<Item = u32> + use<> {
@@ -95,7 +95,7 @@ impl Enemy {
         }
         let far = (whom.position - self.position).length();
         if far < launches.from {
-            return launches.backs_off && self.backs_off(around, whom, events);
+            return launches.backs_off && !self.holds_on() && self.backs_off(around, whom, events);
         }
         // It takes no look at every step.
         if self.levels.waits > 0
@@ -143,23 +143,24 @@ impl Enemy {
 
     /// Get away from somebody who is too near.
     fn backs_off(&mut self, around: &mut Around, whom: &Whom, events: &mut Events) -> bool {
-        if self.since % 40 == 0 {
+        let is_towards =
+            (self.goal - whom.position).length() < (self.position - whom.position).length();
+        if self.since % 40 == 0 || is_towards {
             let away = self.position - whom.position;
             let away = Vec3::new(away.x, 0.0, away.z).normalized();
             let aside = Vec3::new(-away.z, 0.0, away.x);
             let ways = [away, away + aside, away - aside, aside, aside * -1.0];
-            let free = ways.into_iter().find_map(|way| {
-                around
-                    .paths
-                    .stands(self.position + way.normalized() * BACK, 1.5)
-            });
+            let mut places = BACK
+                .into_iter()
+                .flat_map(|far| ways.map(|way| way.normalized() * far));
+            let free = places.find_map(|way| around.paths.stands(self.position + way, 1.5));
             match free {
                 Some(place) => self.goal = place,
                 None => return false,
             }
         }
-        self.go(around, self.kind.hunts, events);
-        true
+        // Whoever cannot get any further away fights as others do.
+        !self.go(around, self.kind.hunts, events)
     }
 
     /// How it has to leave so that it comes down there, if nothing is in the way.
