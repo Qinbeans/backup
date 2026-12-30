@@ -127,7 +127,7 @@ fn finer(cloud: &[Part], rng: &mut Rng) -> Vec<Part> {
 
 impl Pieces {
     pub fn new(camera: &Camera3D, shader: &WorldShader, manager: &Manager) -> Result<Self> {
-        let mut rng = Rng::new(0x5_0_1d);
+        let mut rng = Rng::new(0x501d);
         let shapes: Vec<_> = (0..SHAPES).map(|_| cloud(&mut rng)).collect();
         let fine: Vec<_> = shapes.iter().map(|shape| finer(shape, &mut rng)).collect();
         let node = |name: String, key: String, parts: &[Part], voxel| {
@@ -310,10 +310,10 @@ impl Piece {
         let hit = level.first_hit_within(self.at, ahead, far + 0.03);
         let free = (hit.at - self.at).length();
         if free >= far + 0.02 {
-            self.at = self.at + ahead * far;
+            self.at += ahead * far;
             return;
         }
-        self.at = self.at + ahead * (free - 0.03).max(0.0);
+        self.at += ahead * (free - 0.03).max(0.0);
         let into = hit.normal * self.speed.dot(hit.normal);
         match self.what {
             // It spreads along what it meets.

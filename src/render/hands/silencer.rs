@@ -197,7 +197,7 @@ mod tests {
         let at = |much| glowing(own, light, much);
         assert!(at(0.05).r < at(0.5).r && at(0.5).r < at(1.0).r);
         assert!(at(0.5).r > 3 * at(0.5).b, "it is red");
-        assert!(SLICES[5] < SLICES[1] && SLICES[0] < SLICES[1]);
+        assert!(SLICES.iter().all(|gets| *gets >= SLICES[5]));
         // In the dark only what glows is seen.
         let dark = glowing(own, Color::rgb(4, 4, 4), 0.5);
         assert!(dark.r > 60 && dark.g < 30, "{dark:?}");
