@@ -707,7 +707,7 @@ mod tests {
     fn the_key_that_shows_the_details_of_a_thing_does_not_end_the_search() {
         let mut search = Search::new(Locker::dressed(), Stats::default(), 1);
         search.drag.in_raid = true;
-        let (gun, _) = layout::slot(Slot::FirstWeapon);
+        let (gun, _) = layout::slot(Slot::Helmet);
         let mut press = |pointer| {
             let input = Input {
                 pointer,

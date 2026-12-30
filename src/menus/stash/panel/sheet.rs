@@ -10,14 +10,15 @@ use crate::menus::fits::{self, Fits, goes_now};
 use crate::menus::needs::Needs;
 use crate::menus::stash::details::{Details, Number, Shape, Tone};
 use crate::menus::stash::drag::Subject;
-use crate::menus::stash::parts::{Change, changes, tone};
+use crate::menus::stash::parts::{Change, changes, tone, with};
 use crate::menus::stash::pictures::Shown;
 use crate::storage::stash::Locker;
 
 /// So many numbers stand before everything else.
 pub const FIRST: usize = 6;
-/// So wide all that something goes on may be, in lines of the panel.
-const HOSTS: usize = 2;
+/// So many lines all that something goes on may take, and in a narrow column.
+const HOSTS: (usize, usize) = (2, 4);
+const NARROW: f32 = 90.0;
 
 /// They come last, and are left out first.
 const LEAST: [&str; 2] = ["Dot", "Chamber"];
@@ -44,6 +45,8 @@ pub struct Sheet {
     pub shape: Option<Shape>,
     /// The shape of what it is held against.
     pub other: Option<Vec<f32>>,
+    /// The shape of the gun as it would be with this on it.
+    pub then: Option<Vec<f32>>,
     pub about: String,
     /// Whether it can be looked at closely.
     pub has_picture: bool,
@@ -105,15 +108,16 @@ fn host(
 
 /// As many names as there is room for.
 fn listed(words: String, names: &[&str], room: f32) -> String {
+    let most = if room < NARROW { HOSTS.1 } else { HOSTS.0 };
     let all = format!("{words} {}", names.join(", "));
-    if small::lines(&all, room).len() <= HOSTS {
+    if small::lines(&all, room).len() <= most {
         return all;
     }
     let some = (1..names.len()).rev().map(|many| {
         let left = names.len() - many;
         format!("{words} {} and {left} more", names[..many].join(", "))
     });
-    let mut some = some.filter(|some| small::lines(some, room).len() <= HOSTS);
+    let mut some = some.filter(|some| small::lines(some, room).len() <= most);
     some.next().unwrap_or(words)
 }
 
@@ -152,7 +156,34 @@ fn answers(locker: &Locker, item: &Item, itself: Option<Id>, takers: &[Id], mean
     rows.collect()
 }
 
+/// What matters least comes last.
+fn sorted(mut rows: Vec<Row>) -> Vec<Row> {
+    rows.sort_by_key(|row| match row {
+        Row::Number(_, value, _) if value.is_empty() => 2,
+        Row::Number(what, ..) => i32::from(LEAST.contains(what)),
+        _ => 0,
+    });
+    rows
+}
+
 impl Sheet {
+    /// Of a gun in its window, by itself and as it is now.
+    pub fn of_gun(locker: &Locker, gun: Id) -> Result<Option<Self>> {
+        let Some(details) = Details::of(locker, gun)? else {
+            return Ok(None);
+        };
+        let numbers = &details.numbers;
+        let rest = numbers.iter().skip(FIRST).map(number).collect();
+        Ok(Some(Self {
+            name: details.name,
+            first: numbers.iter().take(FIRST).map(number).collect(),
+            rest: sorted(rest),
+            shape: details.shape,
+            about: details.about,
+            ..Self::default()
+        }))
+    }
+
     /// `room` is how wide the lines are.
     pub fn of(
         locker: &Locker,
@@ -203,15 +234,26 @@ impl Sheet {
             sheet.first.extend(numbers.iter().take(FIRST).map(number));
             sheet.rest = numbers.iter().skip(FIRST).map(number).collect();
         } else if let Some((gun, at, is_ready)) = host {
-            sheet.fits = answers(locker, &item, itself, takers, gun);
+            // In its window one knows which gun is meant, and others only take room.
+            let is_known = against.is_some_and(|(on, _)| on == gun);
+            let asked = if is_known { &[][..] } else { takers };
+            sheet.fits = answers(locker, &item, itself, asked, gun);
             if is_ready && locker.catalogue.is_fitted(&item) {
                 let name = |id: Id| locker.stash.get(id).map(|p| looks(&p.item.kind).name);
                 let there = locker.stash.fitted(gun).find(|(place, ..)| *place == at);
                 let there = there.and_then(|(_, id, _)| name(id));
                 let gun_name = name(gun).unwrap_or_default();
-                let mut rows = changed(changes(locker, gun, at, Some(&item))?);
+                let both = with(locker, gun, at, Some(&item))?;
+                let mut rows = both
+                    .as_ref()
+                    .map_or_else(Vec::new, |(now, then)| changed(changes(now, then)));
                 rows.truncate(FIRST);
+                let shape = both.and_then(|(_, then)| then.shape);
+                sheet.then = shape.map(|shape| shape.shares);
                 let over = match there {
+                    _ if rows.is_empty() && is_known => "Changes no number".into(),
+                    Some(there) if is_known => format!("Instead of {there}:"),
+                    None if is_known => "With it on:".into(),
                     _ if rows.is_empty() => format!("Changes no number of your {gun_name}"),
                     Some(there) => format!("Your {gun_name}, if it replaces {there}:"),
                     None => format!("Your {gun_name}, with it on:"),
@@ -272,11 +314,7 @@ impl Sheet {
         sheet
             .rest
             .retain(|row| !first.iter().any(|first| said(row, first)));
-        sheet.rest.sort_by_key(|row| match row {
-            Row::Number(_, value, _) if value.is_empty() => 2,
-            Row::Number(what, ..) => i32::from(LEAST.contains(what)),
-            _ => 0,
-        });
+        sheet.rest = sorted(sheet.rest);
         (sheet.name, sheet.about, sheet.shape) = (details.name, details.about, details.shape);
         Ok(Some(sheet))
     }

@@ -11,7 +11,7 @@ use crate::render::voxel::{MeshArrays, boxes};
 use crate::stage::Stage;
 
 /// What is drawn, later ones over earlier ones.
-#[derive(Default)]
+#[derive(Default, PartialEq)]
 pub struct Sketch(Vec<(Area, Color)>);
 
 impl Fill for Sketch {

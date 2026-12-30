@@ -111,9 +111,14 @@ fn alone(locker: &Locker, gun: Id) -> Locker {
     with
 }
 
-/// What changes if this goes to a place on a gun, or if what is there comes off. Nothing if it
-/// cannot go there.
-pub fn changes(locker: &Locker, gun: Id, at: u8, new: Option<&Item>) -> Result<Vec<Change>> {
+/// The gun as it is, and as it would be if this goes to a place on it, or if what is there comes off.
+/// Nothing if it cannot go there.
+pub fn with(
+    locker: &Locker,
+    gun: Id,
+    at: u8,
+    new: Option<&Item>,
+) -> Result<Option<(Details, Details)>> {
     let now = alone(locker, gun);
     let mut then = now.clone();
     let all = &locker.catalogue;
@@ -129,11 +134,13 @@ pub fn changes(locker: &Locker, gun: Id, at: u8, new: Option<&Item>) -> Result<V
         }
     };
     if done.is_err() {
-        return Ok(Vec::new());
+        return Ok(None);
     }
-    let (Some(now), Some(then)) = (Details::of(&now, gun)?, Details::of(&then, gun)?) else {
-        return Ok(Vec::new());
-    };
+    Ok(Details::of(&now, gun)?.zip(Details::of(&then, gun)?))
+}
+
+/// The numbers that differ.
+pub fn changes(now: &Details, then: &Details) -> Vec<Change> {
     let mut changes = Vec::new();
     for number in &then.numbers {
         let before = now.numbers.iter().find(|other| other.what == number.what);
@@ -157,5 +164,5 @@ pub fn changes(locker: &Locker, gun: Id, at: u8, new: Option<&Item>) -> Result<V
             });
         }
     }
-    Ok(changes)
+    changes
 }

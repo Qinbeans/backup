@@ -1137,7 +1137,7 @@ So from now on guns are modelled in separate parts, which animation needs anyway
 ### Showing stats
 
 Decided: a gun's stats are shown as a **radar diagram**. In the stash, in a raid and on bodies,
-F shows them beside the stash, or a right click on a thing and "Details". Decided: nothing opens by itself
+F shows them beside the stash, or a right click on a thing and "Details"; a gun has its window for that. Decided: nothing opens by itself
 while the pointer lies somewhere, as that is in the way while thinking.
 
 - **The details are a panel in a fixed place,** and the stash can be used beside it. It is about whatever was pointed at or
@@ -1151,8 +1151,12 @@ while the pointer lies somewhere, as that is in the way while thinking.
   with the plates in it, and says for front and back what is there. Points left are on its tile.
 - **Inspect.** Right-click a thing and choose "Inspect" to see its model large, with everything that is
   fitted to it: drag to turn it, drag with the right button to move it, and use the wheel to get closer.
-- **A gun has one window for all of it**, "Inspect", also by clicking twice: a window that can be moved, with
-  the places of the gun marked. Parts are dragged into it and out of it, or a place is clicked and a part chosen, which
+- **A gun has one window for all of it**, "Inspect", also by clicking twice or with F, which closes it again: a window that can be moved, with
+  the gun and its places in the middle, and its numbers and diagram on the right, which stay as they are. On the left is what
+  is pointed at or chosen: what it changes, and what has to be done first. That column is only there while there is
+  something to tell of, and the window grows to the left for it. In a narrow picture it takes the place of the numbers. While
+  something is dragged, whatever is not needed for that goes out of the way. "Look closely" shows the gun large.
+  The places of the gun are marked. Parts are dragged into it and out of it, or a place is clicked and a part chosen, which
   shows what gets better or worse before it is fitted. A part that has to come off first is lit up in yellow, and a gun
   that refuses a part for that opens its own window.
 - **Papers are held up to be read** instead, pixel for pixel. In a raid it goes on meanwhile.

@@ -317,28 +317,26 @@ impl Drag {
 
     /// What the panel with the details is about, if it is there.
     pub fn details(&self) -> Option<Subject> {
-        self.about.filter(|_| self.has_panel)
+        self.about
+            .filter(|_| self.has_panel && self.parts.is_none())
     }
 
     /// Where that panel is. While something is held, it is not over the places for that.
     pub fn panel(&self) -> Option<Area> {
-        if !self.has_panel || self.inspected.is_some() {
+        if !self.has_panel || self.inspected.is_some() || self.parts.is_some() {
             return None;
         }
-        let window = self.parts.as_ref().map(Parts::area);
-        let area = panel::area(self.width, window);
+        let area = panel::area(self.width);
         (self.held.is_none() || panel::is_beside_all(area)).then_some(area)
     }
 
     /// The gun that something is held against, and the place on it if that is known.
     pub fn against(&self) -> Option<(Id, Option<u8>)> {
         match self.held.and_then(|held| held.over) {
-            Some((Target::Thing(gun), _)) => return Some((gun, None)),
-            Some((Target::Place(Place::Fitted { to, at }), _)) => return Some((to, Some(at))),
-            _ => {}
+            Some((Target::Thing(gun), _)) => Some((gun, None)),
+            Some((Target::Place(Place::Fitted { to, at }), _)) => Some((to, Some(at))),
+            _ => None,
         }
-        let parts = self.parts.as_ref()?;
-        Some((parts.gun, parts.chosen_place()))
     }
 
     /// Whether the key for the details did something in the last frame.
@@ -346,30 +344,65 @@ impl Drag {
         self.used_key
     }
 
-    /// Show or hide the panel, by what the pointer is on.
-    fn turn_panel(&mut self, point: (f32, f32), stash: &Stash, all: &Catalogue) {
+    /// Open the window of the gun that the pointer is on, or else close the one that is open, or else
+    /// show or hide the panel.
+    fn show_or_hide(&mut self, point: (f32, f32), stash: &Stash, all: &Catalogue) {
+        self.used_key = true;
         let subject = self.subject(point, stash, all);
+        let open = self.parts.as_ref().map(|parts| parts.gun);
+        match subject {
+            Some(Subject::Thing(gun)) if is_gun(gun, stash) && open != Some(gun) => {
+                return self.open(gun, self.width);
+            }
+            _ if open.is_some() => return self.parts = None,
+            _ => {}
+        }
         // In a raid the same key ends the search.
-        self.used_key =
-            self.has_panel || subject.is_some() || self.parts.is_some() || !self.in_raid;
+        self.used_key = self.has_panel || subject.is_some() || !self.in_raid;
         self.has_panel = self.used_key && !self.has_panel;
         self.about = subject.or(self.about);
     }
 
-    /// Let the panel be about what is held, chosen or pointed at now. Where nothing is, it stays as
-    /// it is.
-    fn follow_pointer(&mut self, point: (f32, f32), stash: &Stash, all: &Catalogue) {
-        let held = self.held.map(|held| Subject::Thing(held.id));
+    /// Let the panel, or the window of a gun, tell of what is held, chosen or pointed at now. The panel
+    /// stays as it is where nothing is.
+    fn follow_pointer(&mut self, point: (f32, f32), stash: &Stash, all: &Catalogue, delta: f32) {
         let is_free = self.context.is_none() && self.inspected.is_none();
-        let parts = self.parts.as_mut();
-        let chosen = parts.and_then(|parts| parts.take_chosen());
-        let parts = self.parts.as_ref().filter(|parts| parts.holds(point));
-        let pointed = match parts {
-            Some(parts) => parts.subject(point),
-            None => self.subject(point, stash, all),
+        // A gun has a window for that.
+        let is_other =
+            |subject: &Subject| !matches!(subject, Subject::Thing(id) if is_gun(*id, stash));
+        let pointed = self.subject(point, stash, all);
+        let pointed = pointed.filter(|subject| is_free && is_other(subject));
+        let refused = self.refused().and_then(|(on, _)| on.on());
+        let refused = refused.filter(|on| self.parts.as_ref().is_some_and(|it| it.gun == *on));
+        let refused = refused
+            .and_then(|_| self.refused_what())
+            .map(Subject::Thing);
+        if let Some(parts) = &mut self.parts {
+            let row = parts.row_at(point).filter(|_| is_free);
+            let now = refused
+                .or(row)
+                .or(pointed)
+                .or_else(|| parts.chosen_subject());
+            return parts.tell(now, point, delta);
+        }
+        let held = self.held.map(|held| Subject::Thing(held.id));
+        self.about = held.filter(is_other).or(pointed).or(self.about);
+    }
+
+    /// Whether what is held has nothing to do with the window, or was pulled off the gun there: then
+    /// the window is not over the places where it goes.
+    fn is_window_aside(&self, point: (f32, f32), stash: &Stash, all: &Catalogue) -> bool {
+        let (Some(held), Some(parts)) = (self.held, &self.parts) else {
+            return false;
         };
-        let now = held.or(chosen).or(pointed.filter(|_| is_free));
-        self.about = now.or(self.about);
+        let Some(packed) = stash.get(held.id) else {
+            return false;
+        };
+        if matches!(packed.place, Place::Fitted { to, .. } if to == parts.gun) {
+            return parts.is_aside || !parts.room().holds(point);
+        }
+        let answer = stash.takes(parts.gun, &packed.item, Some(held.id), all);
+        !crate::menus::fits::has_place(answer) && !work::is_loose(held.id, stash, all)
     }
 
     /// Whether a list or a panel is open that has to be closed first.
@@ -429,21 +462,8 @@ impl Drag {
             parts.look(locker, &self.fixed, self.in_raid || self.to_try);
             (left.up, left.down, left.left, left.right) = (false, false, false, false);
             if is_free && !is_held {
-                let gun = parts.gun;
-                let mut mine = *input;
-                let under = self.under(input.pointer, &locker.stash, &locker.catalogue);
-                let other = under
-                    .filter(|id| *id != gun && has_parts(*id, &locker.stash, &locker.catalogue));
-                if other.is_some() || !left.details {
-                    mine.details = false;
-                } else {
-                    left.details = false;
-                }
-                let Some(parts) = &mut self.parts else {
-                    return false;
-                };
                 let is_inside = parts.holds(input.pointer);
-                let wish = parts.update(&mine, delta);
+                let wish = parts.update(input, delta);
                 if is_inside {
                     if input.click || input.context {
                         // As a click anywhere else, it ends what was going on.
@@ -454,6 +474,11 @@ impl Drag {
                 moved |= self.follow(wish, input, locker);
             } else {
                 parts.wait(input, is_held, delta);
+                let (stash, all) = (&locker.stash, &locker.catalogue);
+                let is_aside = self.is_window_aside(input.pointer, stash, all);
+                if let Some(parts) = &mut self.parts {
+                    parts.is_aside = is_aside;
+                }
             }
         }
         moved |= self.update(&left, &mut locker.stash, &locker.catalogue, delta);
@@ -461,10 +486,12 @@ impl Drag {
         if !was_refused {
             self.go_to_refuser(locker, input.width);
         }
-        self.follow_pointer(input.pointer, &locker.stash, &locker.catalogue);
-        let has_panel = self.has_panel;
+        if let Some(parts) = self.parts.as_mut().filter(|_| self.held.is_none()) {
+            parts.is_aside = false;
+        }
+        let (stash, all) = (&locker.stash, &locker.catalogue);
+        self.follow_pointer(input.pointer, stash, all, delta);
         if let Some(parts) = &mut self.parts {
-            parts.is_told_beside = has_panel;
             parts.look(locker, &self.fixed, self.in_raid || self.to_try);
         }
         moved
@@ -493,10 +520,6 @@ impl Drag {
         match wish {
             Wish::Nothing => {}
             Wish::Close => self.parts = None,
-            Wish::Details(subject) => {
-                (self.has_panel, self.used_key) = (!self.has_panel, true);
-                self.about = Some(subject);
-            }
             Wish::Ask(id) => {
                 let (at, width) = (input.pointer, input.width);
                 self.context = Context::new(id, at, width, stash, all, &self.fixed, self.in_raid);
@@ -572,8 +595,8 @@ impl Drag {
             }
             return false;
         }
-        if input.details && self.context.is_none() {
-            self.turn_panel(input.pointer, stash, catalogue);
+        if input.details && self.context.is_none() && self.held.is_none() {
+            self.show_or_hide(input.pointer, stash, catalogue);
         }
         if self.context.is_none()
             && self.held.is_none()
@@ -628,6 +651,9 @@ impl Drag {
             let (at, width, in_raid) = (input.pointer, input.width, self.in_raid);
             self.context = id
                 .and_then(|id| Context::new(id, at, width, stash, catalogue, &self.fixed, in_raid));
+            if self.parts.is_some() {
+                self.context = self.context.take().map(Context::beside_window);
+            }
             if self.to_try {
                 self.context = self.context.take().map(Context::harmless);
             }
@@ -890,7 +916,6 @@ impl Drag {
             Choice::Others => {
                 if let Some(Place::Fitted { to, at }) = stash.get(id).map(|packed| packed.place) {
                     self.open(to, self.width);
-                    self.about = Some(Subject::Place(to, at));
                     if let Some(parts) = &mut self.parts {
                         parts.choose(Some(at));
                     }
@@ -899,7 +924,7 @@ impl Drag {
             // One can look at a gun and change it at once.
             Choice::Open => self.look_into(id, stash, all),
             Choice::Inspect if has_parts(id, stash, all) => self.open(id, self.width),
-            Choice::Inspect => self.inspected = Some(Inspect::new(id)),
+            Choice::Inspect | Choice::Closely => self.inspected = Some(Inspect::new(id)),
             _ => {}
         }
         if choice == Choice::UnloadGun {
@@ -1020,6 +1045,11 @@ impl Drag {
             over: None,
         })
     }
+}
+
+fn is_gun(id: Id, stash: &Stash) -> bool {
+    let packed = stash.get(id);
+    packed.is_some_and(|packed| placeholders::is_gun(&packed.item.kind))
 }
 
 /// Whether something can be fitted to it.
@@ -2102,8 +2132,8 @@ mod tests {
 
     #[test]
     fn the_key_shows_and_hides_the_details_and_a_click_on_them_shows_it_large() {
-        let mut locker = with_worn_gun();
-        let gun = locker.worn(Slot::FirstWeapon).unwrap();
+        let mut locker = Locker::dressed();
+        let helmet = locker.worn(Slot::Helmet).unwrap();
         let mut drag = Drag::default();
         let mut go = |drag: &mut Drag, pointer, details, click| {
             let input = Input {
@@ -2115,16 +2145,19 @@ mod tests {
             };
             drag.go_on(&input, &mut locker, 0.1);
         };
-        let on_gun = worn(Slot::FirstWeapon);
-        go(&mut drag, on_gun, true, false);
-        assert_eq!(drag.details(), Some(Subject::Thing(gun)));
+        let on_helmet = worn(Slot::Helmet);
+        go(&mut drag, on_helmet, true, false);
+        assert_eq!(drag.details(), Some(Subject::Thing(helmet)));
         assert!(drag.has_used_key() && drag.parts.is_none());
-        go(&mut drag, on_gun, true, false);
+        go(&mut drag, on_helmet, true, false);
         assert_eq!((drag.details(), drag.panel()), (None, None));
-        go(&mut drag, on_gun, true, false);
+        go(&mut drag, on_helmet, true, false);
         let panel = drag.panel().unwrap();
         go(&mut drag, (panel.x + 9.0, panel.y + 9.0), false, true);
-        assert!(drag.inspected.is_some_and(|inspected| inspected.id == gun));
+        assert!(
+            drag.inspected
+                .is_some_and(|inspected| inspected.id == helmet)
+        );
         assert!(
             drag.close() && drag.details().is_some(),
             "it is still there"

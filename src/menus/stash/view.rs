@@ -243,15 +243,25 @@ impl View {
     ) {
         if let Some(parts) = &drag.parts {
             let held = drag.held.as_ref();
-            // Why it does not go there, said once: in the window if there is room.
-            let why = is_refused_by(drag, parts.gun).then(|| said(locker, drag, pointer));
-            let why = why.flatten();
-            let why = why.map(|(words, _)| words);
             let closeup = &mut self.closeup;
             let off = in_the_way(locker, drag, parts.gun, pointer);
-            let why = why.as_deref();
-            self.parts
-                .show(locker, parts, held, &off, why, pointer, closeup, words);
+            if parts.is_aside {
+                self.parts.clear();
+                closeup.clear();
+                self.panel.clear();
+            } else {
+                let drawn = &mut self.parts;
+                let (sketch, is_seen) =
+                    drawn.show(locker, parts, held, &off, pointer, closeup, words);
+                let in_raid = drag.in_raid || drag.to_try;
+                self.panel
+                    .show_beside(locker, parts, in_raid, width, sketch);
+                // It is still being made: until then it is seen as on its tiles.
+                if !is_seen {
+                    self.held_picture
+                        .show(parts.gun, parts.room(), false, LARGE, width);
+                }
+            }
         }
         if let Some(area) = drag.panel() {
             let subject = drag.details();
@@ -296,7 +306,7 @@ impl View {
             letters::write(&mut self.tiles.numbers, at, "Pockets", SELECTED);
         }
         if let Some((said, color)) = said(locker, drag, pointer) {
-            words.extend(below(&said, color, over(drag), width));
+            words.extend(below(&said, color, drag.panel(), width));
         }
         if let Some(bag) = &drag.bag {
             self.window(locker, drag, bag, pointer, &mut words);
@@ -325,8 +335,8 @@ impl View {
             Some((covered(locker, gun, drag)?, color))
         });
         let is_behind = |area: &Area| {
-            let window = drag.parts.as_ref().map(Parts::area);
-            let mut over = [window, drag.panel()].into_iter().flatten();
+            let window = drag.parts.as_ref().map(Parts::areas);
+            let mut over = window.into_iter().flatten().chain(drag.panel());
             over.any(|window| window.meets(*area))
         };
         let selected = selected.filter(|(area, _)| !is_behind(area));
@@ -426,12 +436,6 @@ impl View {
         let ink = if is_on_it { NOT_WORN } else { SELECTED };
         write("x", (cross.x + 3.0, cross.y), ink);
     }
-}
-
-/// What is over the line below everything else: the window of a gun, or the panel.
-fn over(drag: &Drag) -> Option<Area> {
-    let parts = drag.parts.as_ref().map(Parts::area);
-    parts.or_else(|| drag.panel())
 }
 
 /// The parts of the gun in the window that have to come off for what is held or pointed at, or for what
@@ -536,13 +540,6 @@ fn areas_for(locker: &Locker, part: Id) -> impl Iterator<Item = (Id, Result<u8, 
         let hosts = hosts.filter(|id| !locker.unknown.contains(id));
         hosts.map(move |id| (id, stash.takes(id, item, Some(part), all)))
     })
-}
-
-/// Whether something was refused by this gun, or by nothing in particular: what another one says
-/// does not belong into its window.
-fn is_refused_by(drag: &Drag, gun: Id) -> bool {
-    let by = drag.refused().map(|(to, _)| to.on());
-    by.is_some_and(|by| by.is_none_or(|by| by == gun))
 }
 
 /// What the player has of what a gun needs first, after it refused something.
@@ -868,7 +865,7 @@ mod tests {
     #[test]
     fn what_a_gun_needs_first_is_said_in_order_and_lit_where_it_lies() {
         let (locker, ids) = with(&["rear_rail", "cheeky_stock"]);
-        let (smg, mk4, rail) = (ids[0], ids[1], ids[2]);
+        let (smg, rail) = (ids[0], ids[2]);
         let drag = holds(&locker, ids[3], smg);
         let (words, _) = said(&locker, &drag, (0.0, 0.0)).unwrap();
         assert_eq!(
@@ -877,8 +874,6 @@ mod tests {
         );
         let rail = covered(&locker, rail, &drag).unwrap();
         assert!(lit(&locker, &drag, (0.0, 0.0)).contains(&(rail, WAITS)));
-        assert!(is_refused_by(&drag, smg));
-        assert!(!is_refused_by(&drag, mk4));
         // What has to come off the gun first is lit up on it.
         let off = in_the_way(&locker, &drag, smg, (0.0, 0.0));
         let names: Vec<_> = off

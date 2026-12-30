@@ -3,6 +3,7 @@ use backup_sim::stash::{Grid, Place, Slot};
 use super::super::context::Choice;
 use super::super::drag::Drag;
 use super::super::layout;
+use super::super::panel::small;
 use super::*;
 use crate::content::placeholders;
 use crate::menus::fits::{self, Fits};
@@ -262,8 +263,6 @@ fn escape_goes_back_one_step_at_a_time() {
     let mut drag = looks_at(&mut locker, gun);
     step(&mut drag, &mut locker, |input| input.right = true);
     step(&mut drag, &mut locker, |input| input.choose = true);
-    step(&mut drag, &mut locker, |input| input.details = true);
-    assert!(drag.details().is_some());
     let state = |drag: &Drag| {
         drag.parts
             .as_ref()
@@ -276,7 +275,6 @@ fn escape_goes_back_one_step_at_a_time() {
     assert_eq!(state(&drag), Some((false, false)));
     assert!(drag.close());
     assert!(drag.parts.is_none() && !drag.asks() && !drag.close());
-    assert!(drag.details().is_some(), "only its key hides that");
 }
 
 #[test]
@@ -313,7 +311,7 @@ fn the_magazine_comes_out_of_any_gun_in_a_raid_but_not_at_once() {
         );
         assert!(locker.stash.magazine_in(gun, &all).is_some());
         // A click ends that, also one in the window.
-        let title = drag.parts.as_ref().unwrap().area();
+        let title = drag.parts.as_ref().unwrap().middle();
         let title = (title.x + 30.0, title.y + 3.0);
         step(&mut drag, &mut locker, |input| {
             (input.pointer, input.click) = (title, true)
@@ -350,7 +348,7 @@ fn it_is_moved_by_its_title_and_never_off_the_screen() {
         let mut drag = looks_at(&mut locker, gun);
         for to in [(-500.0, -500.0), (900.0, 900.0), (200.0, 90.0)] {
             step(&mut drag, &mut locker, |input| input.width = width);
-            let area = drag.parts.as_ref().unwrap().area();
+            let area = drag.parts.as_ref().unwrap().middle();
             let from = (area.x + 30.0, area.y + 3.0);
             for (pointer, click) in [(from, true), (to, false)] {
                 step(&mut drag, &mut locker, |input| {
@@ -360,16 +358,19 @@ fn it_is_moved_by_its_title_and_never_off_the_screen() {
             }
             for at in [None, Some(0)] {
                 drag.parts.as_mut().unwrap().choose(at);
-                let area = drag.parts.as_ref().unwrap().area();
-                assert!(area.x >= 0.0 && area.x + area.wide <= width, "{area:?}");
-                assert!(area.y >= ENDS.0 && area.y + area.high <= ENDS.1, "{area:?}");
+                let parts = drag.parts.as_mut().unwrap();
+                parts.tell(Some(Subject::Thing(gun)), (2.0, 2.0), 0.1);
+                for area in parts.areas() {
+                    assert!(area.x >= 0.0 && area.x + area.wide <= width, "{area:?}");
+                    assert!(area.y >= ENDS.0 && area.y + area.high <= ENDS.1, "{area:?}");
+                }
             }
             drag.parts.as_mut().unwrap().choose(None);
         }
-        let place = drag.parts.as_ref().unwrap().area();
+        let place = drag.parts.as_ref().unwrap().right();
         let mut again = Parts::new(gun, width);
         again.width = width;
-        assert_eq!(again.area(), place, "it opens where it was left");
+        assert_eq!(again.right(), place, "it opens where it was left");
         CORNER.set(OPENS);
     }
 }
@@ -377,10 +378,103 @@ fn it_is_moved_by_its_title_and_never_off_the_screen() {
 #[test]
 fn it_opens_beside_the_stash_and_not_over_it() {
     let stash = layout::window();
-    for width in [427.0, 560.0] {
-        let area = Parts::new(1, width).area();
-        assert!(area.x > stash.x + stash.wide, "{area:?}");
+    for width in [320.0, 426.0, 427.0, 560.0] {
+        let mut parts = Parts::new(1, width);
+        let before = (parts.middle().x, parts.right());
+        parts.tell(Some(Subject::Thing(2)), (2.0, 2.0), 0.1);
+        assert_eq!((parts.middle().x, parts.right()), before, "nothing jumps");
+        assert_eq!(parts.left().is_some(), width > 400.0);
+        for area in parts.areas() {
+            assert!(area.x > stash.x + stash.wide + 1.0, "{width}: {area:?}");
+            assert!(area.x + area.wide < width, "{width}: {area:?}");
+        }
     }
+}
+
+#[test]
+fn the_left_column_goes_a_moment_after_what_it_tells_of() {
+    let (mut locker, gun) = with(&["red_dot", "helmet"]);
+    let mut drag = looks_at(&mut locker, gun);
+    let dot = id(&locker, "red_dot");
+    let on_dot = lies_at(&locker, dot);
+    let mut parts = |drag: &mut Drag, at, delta| {
+        let input = Input {
+            width: WIDTH,
+            pointer: at,
+            ..Input::default()
+        };
+        drag.go_on(&input, &mut locker, delta);
+        let parts = drag.parts.as_ref().unwrap();
+        (parts.told(), parts.left())
+    };
+    assert_eq!(parts(&mut drag, (2.0, 2.0), 0.1), (None, None));
+    let (told, left) = parts(&mut drag, on_dot, 0.1);
+    assert_eq!(told, Some(Subject::Thing(dot)));
+    let left = left.unwrap();
+    assert!(
+        parts(&mut drag, (2.0, 2.0), 0.1).1.is_some(),
+        "it does not flicker"
+    );
+    assert_eq!(parts(&mut drag, (2.0, 2.0), 0.5), (None, None));
+    // What is worn is under it.
+    parts(&mut drag, on_dot, 0.1);
+    let on_it = (left.x + 9.0, left.y + 40.0);
+    assert_eq!(parts(&mut drag, on_it, 0.01), (None, None));
+}
+
+#[test]
+fn a_part_that_was_pulled_off_can_go_where_the_window_was() {
+    let (mut locker, gun) = with(&["helmet"]);
+    let mut drag = looks_at(&mut locker, gun);
+    let grip = mark(&drag, "Grip");
+    let away = (300.0, 180.0);
+    take(&mut drag, &mut locker, grip, away);
+    assert!(drag.parts.as_ref().unwrap().areas().is_empty());
+    let_go(&mut drag, &mut locker, away);
+    assert!(!drag.parts.as_ref().unwrap().areas().is_empty());
+    // Nor is it in the way of what is not for it.
+    let helmet = lies_at(&locker, id(&locker, "helmet"));
+    take(&mut drag, &mut locker, helmet, away);
+    assert!(drag.parts.as_ref().unwrap().areas().is_empty());
+}
+
+#[test]
+fn one_key_opens_the_window_of_a_gun_and_closes_it() {
+    let (mut locker, gun) = with(&[]);
+    let mut drag = Drag::default();
+    let (slot, _) = layout::slot(Slot::FirstWeapon);
+    let at = (slot.x + 5.0, slot.y + 5.0);
+    let press = |input: &mut Input| (input.pointer, input.details) = (at, true);
+    step(&mut drag, &mut locker, press);
+    assert_eq!(drag.parts.as_ref().map(|parts| parts.gun), Some(gun));
+    assert!(drag.panel().is_none() && drag.has_used_key());
+    step(&mut drag, &mut locker, press);
+    assert!(drag.parts.is_none() && drag.panel().is_none());
+}
+
+/// Names and what is said behind them, with the bar there.
+#[test]
+fn no_name_in_the_list_is_cut_off() {
+    let locker = Locker::with_everything().unwrap();
+    let mut cut = BTreeSet::new();
+    for (gun, packed) in locker.stash.things() {
+        if !placeholders::is_gun(&packed.item.kind) {
+            continue;
+        }
+        let area = Parts::new(gun, WIDTH).middle();
+        let room = area.wide - INSET - BAR - 3.0;
+        for spot in list::places(&locker, gun).unwrap() {
+            for row in list::rows(&locker, gun, spot.at, &BTreeSet::new(), false) {
+                let behind = draw::note(&locker, &row, &spot.name, room);
+                let room = room - small::width(&behind) - 2.0;
+                let name = draw::short(&row.name, &spot.name, room);
+                if name.ends_with("..") {
+                    cut.insert(format!("{name} {behind} ({})", row.name));
+                }
+            }
+        }
+    }
+    assert!(cut.is_empty(), "{cut:#?}");
 }
 
 /// With the mouse alone, on every gun: an empty place has a mark from the beginning, a part is large
@@ -507,7 +601,10 @@ fn another_part_is_compared_and_the_stash_stays_as_it_is() {
     let places = list::places(&locker, gun).unwrap();
     let at = places.iter().find(|spot| spot.name == "Grip").unwrap().at;
     let item = locker.catalogue.new_item("placeholder:hoagie_grip");
-    let changes = compare::changes(&locker, gun, at, Some(&item)).unwrap();
+    let (now, then) = compare::with(&locker, gun, at, Some(&item))
+        .unwrap()
+        .unwrap();
+    let changes = compare::changes(&now, &then);
     assert!(!changes.is_empty());
     assert!(changes.iter().all(|change| change.now != change.then));
     assert_eq!(locker.stash, before);
@@ -524,7 +621,7 @@ fn points_stay_at_their_parts_when_a_gun_is_turned() {
         }
         let mut parts = Parts::new(gun, WIDTH);
         parts.look(&locker, &BTreeSet::new(), false);
-        let (closeness, _) = super::CLOSENESS;
+        let closeness = super::closeness(WIDTH);
         let off = |parts: &Parts| -> Vec<f32> {
             let spot_at = |at: u8| parts.places.iter().find(|spot| spot.at == at).unwrap();
             let marks = parts

@@ -57,6 +57,8 @@ pub enum Choice {
     Unload,
     /// Take the magazine out of a gun, with its rounds, and the round out of its chamber.
     UnloadGun,
+    /// See the gun in the window by itself, large.
+    Closely,
     /// One round of this kind into its chamber.
     Chamber(String),
     /// Take the round out of its chamber.
@@ -108,7 +110,8 @@ impl Context {
             add(Choice::Open, &words);
         }
         let has_window = has_parts(id, stash, catalogue);
-        if !has_window {
+        // Those of a gun are in its window.
+        if !placeholders::is_gun(&packed.item.kind) {
             add(Choice::Details, "Details");
         }
         if has_window || Shown::is_there(&packed.item.kind) {
@@ -265,10 +268,21 @@ impl Context {
     pub fn in_window(mut self, gun: Id) -> Self {
         let is_gun = self.id == gun;
         self.choices.retain(|(choice, _)| match choice {
-            Choice::Fit(_) => false,
+            Choice::Fit(_) | Choice::Details => false,
             Choice::Inspect => !is_gun,
             _ => true,
         });
+        if is_gun {
+            let closely = (Choice::Closely, "Look closely".into());
+            self.choices.insert(0, closely);
+        }
+        self
+    }
+
+    /// Without what the window of a gun that is open tells already.
+    pub fn beside_window(mut self) -> Self {
+        self.choices
+            .retain(|(choice, _)| *choice != Choice::Details);
         self
     }
 
@@ -401,6 +415,7 @@ impl Choice {
             | Self::Details
             | Self::Others
             | Self::Inspect
+            | Self::Closely
             | Self::Open
             | Self::Mix
             | Self::More(_)

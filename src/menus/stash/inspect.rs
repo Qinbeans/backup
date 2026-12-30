@@ -202,7 +202,7 @@ impl Closeup {
     }
 
     /// Only the model, in this area and with boxes of somebody else, with some of its parts lit up.
-    /// Returns its name.
+    /// Returns its name, and whether it is seen already.
     pub fn show_in(
         &mut self,
         locker: &Locker,
@@ -211,7 +211,7 @@ impl Closeup {
         room: Area,
         width: f32,
         (whose, lit): (Option<&Whose>, &[(String, Color)]),
-    ) -> String {
+    ) -> (String, bool) {
         self.clear();
         if let Err(error) = self.look_up(locker, id, whose, lit) {
             let error = format!("{error:#}");
@@ -222,7 +222,7 @@ impl Closeup {
         };
         turning.aim(&self.camera, &self.shader, room, width);
         self.camera.set_active(seen.made.is_some());
-        seen.name.clone()
+        (seen.name.clone(), seen.made.is_some())
     }
 
     /// Returns the words that go with it.
