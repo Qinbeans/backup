@@ -84,8 +84,8 @@ fn house(site: &mut Site) {
     site.fill([3, STOREY, 26], [3, 2, 2], Block::Crate);
     for (at, lamp) in [
         ([6, high - 1, 6], Block::SodiumLamp),
-        ([28, high - 1, 24], Block::DyingLamp),
-        ([28, STOREY - 2, 6], Block::DeadLamp),
+        ([28, high - 1, 24], Block::SodiumLamp),
+        ([28, STOREY - 2, 6], Block::SodiumLamp),
         ([6, STOREY - 2, 18], Block::SodiumLamp),
     ] {
         site.fill(at, [2, 1, 1], lamp);

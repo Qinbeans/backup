@@ -33,12 +33,12 @@ pub const KNOTS: [(Spot, i32); 23] = [
     ([138.0, 220.0], BOTTOM - 1),
     // Further down.
     ([206.0, 188.0], BOTTOM - 14),
-    ([222.0, 166.0], BOTTOM - 14),
+    ([217.0, 173.0], BOTTOM - 14),
     // Up to a road in the west.
     ([78.0, 114.0], BOTTOM + 14),
     ([102.0, 132.0], BOTTOM + 16),
     // Up to the top.
-    ([128.0, 62.0], BOTTOM + 22),
+    ([128.0, 66.0], BOTTOM + 20),
     ([128.0, 28.0], RIM),
 ];
 /// How many of them are mouths.
@@ -109,11 +109,11 @@ pub struct Hollow {
     pub off: f32,
 }
 
-/// How far the hall around a knot goes, if there is one.
+/// How far it is level around a knot: as far as the hall goes, or where galleries meet.
 fn hall(knot: usize) -> f32 {
     let mut halls = HALLS.iter();
     let hall = halls.find(|(at, ..)| *at == knot);
-    hall.map_or(0.0, |(_, wide, _)| wide + 0.5)
+    hall.map_or(2.0, |(_, wide, _)| wide + 0.5)
 }
 
 /// All of them that are at a spot. Two can lie above each other.
@@ -131,11 +131,12 @@ pub fn hollows(spot: Spot) -> impl Iterator<Item = Hollow> {
             let share = share.clamp(0.0, 1.0);
             let to_wall = wide + rough - near.away;
             // Where it goes up or down, heads need more room below the beams.
-            let is_steep = high != low;
+            let rise = (high - low).abs() as f32 / (near.long - begins - ends) / 2.0;
+            let more = i32::from(rise > 0.0) + i32::from(rise > 0.5);
             let floor = low as f32 + (high - low) as f32 * share;
             (to_wall > 0.0).then(|| Hollow {
                 floor: floor.round() as i32,
-                top: floor.round() as i32 + HIGH + i32::from(is_steep) - i32::from(to_wall < 0.6),
+                top: floor.round() as i32 + HIGH + more - i32::from(to_wall < 0.6),
                 to_wall,
                 gallery: Some((i, near.along)),
                 off: near.away,

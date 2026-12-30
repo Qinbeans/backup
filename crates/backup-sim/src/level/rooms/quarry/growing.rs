@@ -79,7 +79,7 @@ pub fn build(land: &mut Land, rng: &mut Rng) {
         let thick = noise(middle([x, z]), 15.0, 32);
         let free = is_around(land, [x, z]) && land.is_free([x, z], [3, 3], 3);
         if thick > 0.46 && free && is_calm(land, [x, z], 2) {
-            plant(land, TreeKind::Spruce, [x + 1, z + 1], size);
+            plant(land, TreeKind::Bush, [x + 1, z + 1], size);
             land.take([x, z], [3, 3]);
         }
     }

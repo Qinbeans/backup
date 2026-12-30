@@ -69,12 +69,12 @@ const LAMPS: [(usize, [i32; 2], Block); 10] = [
     (4, [8, 8], Block::SodiumLamp),
     (4, [-8, -10], Block::DeadLamp),
     (5, [-8, 6], Block::SodiumLamp),
-    (5, [8, -6], Block::DyingLamp),
+    (5, [8, -6], Block::SodiumLamp),
     (5, [-14, -12], Block::GreenLamp),
     (6, [-2, 8], Block::SodiumLamp),
     (6, [8, 2], Block::DeadLamp),
     (7, [4, -4], Block::SodiumLamp),
-    (17, [-3, 2], Block::GreenLamp),
+    (17, [-3, 2], Block::SodiumLamp),
     (18, [4, 4], Block::SodiumLamp),
 ];
 

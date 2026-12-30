@@ -1,5 +1,5 @@
 //! What holds the galleries up and shows the way in them: frames of timber, rails, lamps, and the frames
-//! around the mouths. The lamps that lead out are green.
+//! around the mouths. The lamps that lead all the way up are green.
 
 use super::ground::Ground;
 use super::mines::{GALLERIES, Hollow, KNOTS, MOUTHS, has_rails};
@@ -40,9 +40,11 @@ pub fn build(land: &mut Land, dug: &[([i32; 2], Hollow)]) {
         let number = (along / LAMPS) as i32;
         let is_lamp = (along % LAMPS - LAMPS / 2.0).abs() < 0.36 && one.off < 0.36;
         if is_lamp {
-            let is_way_out = from < MOUTHS || (from, to) == (21, 22) || (from, to) == (19, 20);
+            let leads_up = (from, to) == (21, 22) || (from, to) == (19, 20);
             let lamp = match (number + gallery as i32) % BURNS {
-                _ if is_way_out => Block::GreenLamp,
+                _ if from < MOUTHS => Block::SodiumLamp,
+                _ if leads_up && number % 2 == 0 => Block::GreenLamp,
+                _ if leads_up => Block::SodiumLamp,
                 0 => Block::SodiumLamp,
                 1 => Block::DeadLamp,
                 _ => Block::DyingLamp,

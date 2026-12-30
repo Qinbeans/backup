@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Draws the ground where it is hot and hardly ever rains, for the Quarry: the same pictures as those of
-outdoors.py in the colours of dust, limestone and dead grass.
+outdoors.py and town.py in the colours of dust, limestone and dead grass.
 
     python3 tools/textures/dry.py
 """
@@ -8,6 +8,7 @@ outdoors.py in the colours of dust, limestone and dead grass.
 import random
 
 import outdoors
+import town
 from generate import OUT, png
 
 # What each is drawn like, and which colours take the place of which.
@@ -23,17 +24,19 @@ DRY = {
         "MOSS": [(140, 88, 56), (164, 108, 70), (184, 128, 86)],
     }),
     "dry_sand": (outdoors.sand, {"SAND": [(148, 116, 80), (168, 135, 95), (186, 153, 111), (202, 171, 128), (220, 192, 150)]}),
-    "dry_needles": (outdoors.needles, {"NEEDLES": [(74, 66, 36), (98, 88, 48), (122, 110, 62), (146, 132, 78), (172, 156, 98)]}),
+    "dry_plaster": (town.plaster, {"LIME": [(128, 98, 68), (158, 126, 90), (184, 152, 112), (204, 173, 132), (222, 194, 154)]}),
+    "dry_needles": (outdoors.needles, {"NEEDLES": [(104, 92, 48), (132, 118, 62), (158, 142, 80), (182, 164, 100), (206, 188, 124)]}),
 }
 
 
 def main():
     for name, (draw, colours) in DRY.items():
-        before = {ramp: getattr(outdoors, ramp) for ramp in colours}
-        vars(outdoors).update(colours)
+        ramps = draw.__globals__
+        before = {ramp: ramps[ramp] for ramp in colours}
+        ramps.update(colours)
         size = 32 if name == "dry_needles" else 64
         png(OUT / f"{name}.png", size, draw(random.Random(name), size))
-        vars(outdoors).update(before)
+        ramps.update(before)
     print(f"wrote {len(DRY)} textures to {OUT}")
 
 

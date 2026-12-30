@@ -157,7 +157,7 @@ impl Tree {
         let trunk = BLOCK_SIZE / 2.0;
         match self.kind {
             TreeKind::Log { .. } => Vec::new(),
-            TreeKind::Spruce => vec![part(0, self.size, SPRUCE)],
+            TreeKind::Spruce | TreeKind::Bush => vec![part(0, self.size, SPRUCE)],
             TreeKind::Dead | TreeKind::Post => vec![part(0, self.size, trunk)],
             TreeKind::Pine => {
                 let crown = self.crown().map_or(self.size, |(from, _)| from);

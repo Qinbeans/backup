@@ -24,7 +24,7 @@ const FOR_CHESTS: [(Spot, bool, i32); 20] = [
     ([235.0, 151.0], true, 24),
     ([164.0, 247.0], true, 24),
     ([176.0, 238.0], false, 24),
-    ([226.0, 170.0], false, 10),
+    ([221.0, 177.0], false, 10),
     ([203.0, 191.0], true, 10),
     // On the bottom.
     ([183.0, 150.0], false, 24),
@@ -41,8 +41,8 @@ const FOR_CHESTS: [(Spot, bool, i32); 20] = [
 ];
 const FOR_CASES: [(Spot, bool, i32); 8] = [
     // As far down as it goes.
-    ([223.0, 171.0], true, 10),
-    ([217.5, 164.0], false, 10),
+    ([218.0, 178.0], true, 10),
+    ([212.5, 171.0], false, 10),
     ([152.0, 89.0], true, 24),
     ([247.0, 150.0], false, 24),
     // On heaps, where one is seen.

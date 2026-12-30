@@ -44,7 +44,7 @@ pub fn build(land: &mut Land) {
     site.search("locker", [26, 0, deep - 2], [2, 4, 1], Block::Machine);
     site.fill([23, 0, 8], [3, 3, 3], Block::Crate);
     site.fill([24, 0, 11], [2, 2, 4], Block::Crate);
-    site.fill([13, HIGH - 1, 10], [2, 1, 1], Block::GreenLamp);
+    site.fill([13, HIGH - 1, 10], [2, 1, 1], Block::SodiumLamp);
     site.fill([4, HIGH - 1, 22], [2, 1, 1], Block::SodiumLamp);
     site.fill([24, HIGH - 1, 24], [2, 1, 1], Block::DeadLamp);
     land.take(AT, SIZE);

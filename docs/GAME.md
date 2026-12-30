@@ -568,6 +568,7 @@ For these, and any later song:
 | Dam | A road full of cars, and what is below it: see The Dam below |
 | Moor | A kilometre of hills with snipers and hunters: see The Moor below |
 | Carpathia | A mountain with clouds around it: see Carpathia below |
+| Quarry | A pit with mines at its bottom: see The Quarry below |
 | Arena | The factory, a dead pump hall: see The factory below |
 | Weapons | Pistol, three shotguns, submachine gun (see Weapons), wrench |
 | Enemies | **Bandit**: three so far, two with a wrench and armour, one with a G9 and a backpack. **Raider**: three, with armour and SMG9s, one of them slow and heavily armoured. **Worker**, **UGV** (saw, ram, mast) and **Welder**: see The enemies below |
@@ -934,6 +935,39 @@ rack of shells on the back, and a mortar carried by hand. Three things to know, 
 
 **A jar of pickles** is found on Rick in one of three raids. It is only good for selling, for about as much as other rare finds. No
 trader has one. Somebody has stuck four toothpicks into one of the pickles, as arms and legs.
+
+### The Quarry
+
+Asked for: **a pit with roads that lead down around it, and mines that sprawl out from its bottom,** dense, for
+medium and close range, under a sun like that of a day's work in Texas. 320 by 320 metres, and the pit is 180 metres wide and
+32 deep. The places are proposals.
+
+- **By day it is hot and clear:** pale rock, hard shadows, long orange evenings, and no fog to hide in. By night there are stars,
+  and lamps at the mouths and the sheds.
+- **It is not for snipers,** and there are none. Rock faces, screes, heaps, sheds and machines stand in the way: of any two
+  places in the pit about 3 in 100 see each other over more than 60 metres, and from its edge into it about 4.
+- **Two roads lead down,** one from the north-west and one from the south-east, each more than once around the pit and always across from
+  the other, with ledges between them. Where the rock came down one can climb from one to the next.
+- **The mines are cool and dark,** 1020 metres of galleries with six halls. They branch and meet again, so there is nearly always a second
+  way. The lamps are few; green ones hang on the two ways up.
+
+| Place | Where | What it is good for |
+| --- | --- | --- |
+| The bottom | 12 m high, in the middle | The crusher and its shed, diggers, heaps, a pond, and the four mouths of the mines around it |
+| The conveyor | From the crusher up to the south edge | A covered way up, narrow, with nowhere to step aside |
+| The halls | North, east, south and west of the bottom | Pillars, tubs and crates. Each has at least two ways in |
+| The lowest halls | Below the east, at 5 m | Water, pumps, and two cases as far down as it goes |
+| The side way | From the north-west of the mines | Comes out on a road in the west wall, 8 m above the bottom |
+| The way to the top | From the north hall | Steep, up to the headhouse with its wheel, in the north beyond the edge |
+| The yards | On the land around | Office, workshop, huts, a store, roofs for shade, and stone in rows that was cut and never sold |
+
+- **Waves by kills,** from 5 to 18, after half a minute of quiet, and two or three ways out for a minute, at least 90 metres from
+  each other. Bandits and raiders on the land and the roads, workers and saws from below, welders from the seventh wave on.
+  Wherever a UGV with a mast comes, bandits come too, so that it has somebody to call.
+  Everything is in `packs/core/raids/quarry.json`.
+- **About as hard as the Dam:** the same kinds, and its elite and flood, but more ways to get around them.
+- **Always the same:** the pit, the mines and all that was built. The seed chooses what grows and lies about, and which chests
+  are there.
 
 ### Weapons
 
@@ -1302,7 +1336,7 @@ and then opens the lounge.
 | Dam | Outdoors, dark and narrow below |
 | Moor | Outdoors, a kilometre long. One is hunted |
 | Carpathia | A mountain, with thick clouds that rise and sink |
-| Quarry | Locked: only a name so far, a proposal |
+| Quarry | A pit under a hot sun with two roads down into it, and mines at its bottom |
 
 The **lounge** is like Tarkov's screens before a raid. What is
 in it is a proposal:

@@ -94,6 +94,7 @@ impl Material {
             Self::Gravel if is_dry => "dry_gravel",
             Self::Rock if is_dry => "dry_rock",
             Self::Sand if is_dry => "dry_sand",
+            Self::Plaster if is_dry => "dry_plaster",
             Self::Needles if is_dry => "dry_needles",
             Self::Concrete => "concrete",
             Self::Floor => "floor",
