@@ -1,12 +1,14 @@
 //! The gunbench: a gun is put together there out of what the player has and what can be bought, and
 //! nothing is changed or paid until it is built. Only the view draws.
 
+mod keys;
+mod lists;
 mod plan;
 mod view;
 
 use std::collections::BTreeSet;
 
-use backup_sim::stash::{Id, Place};
+use backup_sim::stash::{Catalogue, Id, Place, Stash};
 
 pub use plan::Plan;
 use plan::{Design, guns, there};
@@ -15,6 +17,8 @@ pub use view::View;
 use super::boxes::Area;
 use super::input::{Input, Typed};
 use super::shop::Heard;
+use super::stash::drag::Subject;
+use super::stash::panel::small;
 use super::stash::parts::list::{From, Row};
 use super::stash::parts::{Parts, Wish};
 use crate::content::placeholders::looks;
@@ -32,6 +36,8 @@ const LEFT: Area = Area {
     high: 181.0,
 };
 const LINE: f32 = 9.0;
+/// From its edge to the words.
+const INSET: f32 = 4.0;
 /// So many guns and presets are seen at once.
 const GUNS: usize = 5;
 const PRESETS: usize = 7;
@@ -66,6 +72,12 @@ pub struct Gunbench {
     typed: Option<String>,
     /// What of the preset there is no such thing of any more.
     lost: Vec<String>,
+    /// What the arrows are on.
+    on: Option<Spot>,
+    /// How far the list of what it takes is moved.
+    scrolled: usize,
+    /// What is pointed at in the list of a place, and everything with it on the gun.
+    tried: Option<(Subject, Option<Stash>)>,
     /// Delete was chosen once.
     deletes: bool,
     says: Option<&'static str>,
@@ -141,6 +153,7 @@ impl Gunbench {
             plan.problems.splice(0..0, lost);
             (self.draft, self.plan) = (Some(draft), Some(plan));
             self.known = Some((locker.clone(), design.clone()));
+            (self.scrolled, self.tried) = (0, None);
         }
         let Some(draft) = &self.draft else { return };
         let Some(gun) = draft.gun else {
@@ -171,8 +184,11 @@ impl Gunbench {
             self.write(typed, input, locker);
             return (None, None);
         }
-        if input.click {
+        if input.click || input.choose {
             self.says = None;
+        }
+        if input.click {
+            self.on = None;
         }
         let clicked = self.spots(locker).into_iter();
         let mut clicked = clicked.filter(|(_, area)| input.click && area.holds(input.pointer));
@@ -184,12 +200,19 @@ impl Gunbench {
         if LEFT.holds(input.pointer) && input.wheel != 0.0 {
             self.wheel(input, locker);
         }
+        self.scroll(input);
+        if let Some(spot) = self.walk(input, locker) {
+            let done = self.click(spot, locker, may);
+            self.look(locker, input.width);
+            return done;
+        }
         let (Some(parts), Some(draft)) = (&mut self.parts, &self.draft) else {
             return (None, None);
         };
         let wish = parts.update(input, delta);
         let told = parts.row_at(input.pointer).or(parts.chosen_subject());
         parts.tell(told, input.pointer, delta);
+        let told = parts.told();
         let wanted = match wish {
             Wish::Want(at, kind) => Some((at, kind)),
             // Something is taken off.
@@ -203,8 +226,36 @@ impl Gunbench {
             parts.tried();
             self.try_out(at, kind.as_deref(), locker);
             self.look(locker, input.width);
+        } else {
+            self.try_on(told, locker);
         }
         (None, None)
+    }
+
+    /// Work out how everything would be with what is pointed at in the list on the gun, and with what
+    /// goes on or comes off for that.
+    fn try_on(&mut self, told: Option<Subject>, locker: &Locker) {
+        if told == self.tried.as_ref().map(|(subject, _)| *subject) {
+            return;
+        }
+        let with = |subject| {
+            let (parts, draft) = (self.parts.as_ref()?, self.draft.as_ref()?);
+            let kind = match subject {
+                Subject::Thing(id) => {
+                    let thing = draft.after.stash.get(id)?;
+                    let is_loose = matches!(thing.place, Place::Tiles { .. });
+                    is_loose.then_some(thing.item.kind.as_str())?
+                }
+                Subject::New(kind) => kind,
+                Subject::Place(..) => return None,
+            };
+            let design = self.design.as_ref()?;
+            let at = parts.chosen_place()?;
+            let there = there(locker, self.gun, &design.gun);
+            let with = design.with(at, Some(kind), &there)?;
+            Some(Plan::draft(locker, self.gun, &with).after.stash)
+        };
+        self.tried = told.map(|subject| (subject, with(subject)));
     }
 
     /// Have something at a place, with all that it needs and without what is in its way.
@@ -288,10 +339,14 @@ impl Gunbench {
             return;
         }
         let gun = looks(&design.gun).name;
-        let names = (1..).map(|i| format!("{gun} {i}"));
+        let names = (1..=MOST).map(|i| {
+            // The number is what tells them apart.
+            let mut gun = gun.to_owned();
+            while !has_room(&format!("{gun} {i}")) && gun.pop().is_some() {}
+            format!("{} {i}", gun.trim_end())
+        });
         let is_free = |name: &String| locker.presets.iter().all(|one| one.name != *name);
-        let mut names = names.map(|name| name.chars().take(NAME).collect());
-        let name: String = names.find(is_free).unwrap_or_default();
+        let name = { names }.find(is_free).unwrap_or_default();
         locker
             .presets
             .push(design.preset(name.clone(), &locker.catalogue));
@@ -310,8 +365,9 @@ impl Gunbench {
         }
         let letters = typed.letters.iter().filter(|one| !one.is_control());
         for letter in letters {
-            if name.chars().count() < NAME {
-                name.push(*letter);
+            name.push(*letter);
+            if !has_room(name) {
+                name.pop();
             }
         }
         if !(typed.enter || input.back || input.click) {
@@ -408,7 +464,7 @@ fn rows(locker: &Locker, gun: Option<Id>, design: &Design, draft: &Plan, at: u8)
         let Some(with) = design.with(at, Some(kind), &there) else {
             continue;
         };
-        let also = also(design, &with, at);
+        let also = also(all, design, &with, at);
         let name = looks(kind).name;
         // One of these that is on nothing, in the copy, as what came off lies there too.
         let own: BTreeSet<Id> = stash
@@ -451,21 +507,39 @@ fn kind_of(kind: &str) -> Option<&'static str> {
 }
 
 /// What goes on and comes off together with a part.
-fn also(now: &Design, then: &Design, at: u8) -> Option<String> {
-    let names = |from: &Design, other: &Design| {
-        let differ = from
-            .on
-            .iter()
-            .filter(|(place, kind)| **place != at && other.on.get(place) != Some(kind));
-        let names: Vec<_> = differ.map(|(_, kind)| looks(kind).name).collect();
-        names.join(", ")
-    };
-    match (names(then, now), names(now, then)) {
+fn also(all: &Catalogue, now: &Design, then: &Design, at: u8) -> Option<String> {
+    let places = now.on.keys().chain(then.on.keys());
+    let places: BTreeSet<u8> = places.copied().filter(|place| *place != at).collect();
+    let (mut on, mut off) = (Vec::new(), Vec::new());
+    let mut is_reloaded = false;
+    for place in places {
+        let (before, after) = (now.on.get(&place), then.on.get(&place));
+        if before == after {
+            continue;
+        }
+        let same = before.zip(after);
+        if same.is_some_and(|(one, other)| plan::is_same(all, one, other)) {
+            is_reloaded = true;
+            continue;
+        }
+        on.extend(after.map(|kind| looks(kind).name));
+        off.extend(before.map(|kind| looks(kind).name));
+    }
+    if is_reloaded {
+        on.push("other rounds");
+    }
+    match (on.join(", "), off.join(", ")) {
         (on, off) if on.is_empty() && off.is_empty() => None,
         (on, off) if off.is_empty() => Some(format!("Adds {on}")),
         (on, off) if on.is_empty() => Some(format!("Takes off {off}")),
         (on, off) => Some(format!("Adds {on}. Takes off {off}")),
     }
+}
+
+/// Whether a name can be seen as a whole, with the mark behind it while it is typed.
+fn has_room(name: &str) -> bool {
+    let room = LEFT.wide - 2.0 * INSET;
+    name.chars().count() <= NAME && small::width(&format!("{name}_")) <= room
 }
 
 /// How a preset is told apart from others of its name.

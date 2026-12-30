@@ -254,6 +254,10 @@ pub enum Did {
     Launched,
     /// It has seen one lie near it, and runs.
     Scared,
+    /// It has got out of sight, and treats a wound.
+    Knelt,
+    /// It ran into somebody, who is dazed by it.
+    Rammed,
 }
 
 /// How somebody is hurt.
@@ -329,7 +333,7 @@ wire!(
         Player(who),
     }
 );
-wire!(enum Did { Noticed, Stepped { surface }, WoundUp, Swung, Fired, Sprayed, Braced, Charged, Crashed, Died, Signalled, Called, Quaked, Reared, Stamped, Leaked, Pinned, Threw, Levelled, Launched, Scared });
+wire!(enum Did { Noticed, Stepped { surface }, WoundUp, Swung, Fired, Sprayed, Braced, Charged, Crashed, Died, Signalled, Called, Quaked, Reared, Stamped, Leaked, Pinned, Threw, Levelled, Launched, Scared, Knelt, Rammed });
 wire!(
     enum Harm {
         Blow,

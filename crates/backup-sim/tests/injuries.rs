@@ -56,6 +56,7 @@ fn enemy(hits: Option<u8>) -> Kind {
         air: 0,
         keeps: 0,
         wits: Wits::default(),
+        mends: None,
         attack: Attack {
             reach: if hits.is_some() { 20.0 } else { 1.4 },
             wind_up: 20,

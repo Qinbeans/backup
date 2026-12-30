@@ -148,6 +148,7 @@ fn target() -> Kind {
         stalks: None,
         calls: None,
         wits: Wits::default(),
+        mends: None,
         attack: Attack {
             reach: 0.1,
             wind_up: 40,

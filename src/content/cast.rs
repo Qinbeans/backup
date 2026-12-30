@@ -344,9 +344,9 @@ mod tests {
     #[test]
     fn a_raid_has_ten_waves_that_get_harder() {
         for (id, first) in [
-            ("factory", [5, 2, 7]),
-            ("forest", [5, 3, 8]),
-            ("dam", [6, 5, 9]),
+            ("factory", [4, 2, 6]),
+            ("forest", [4, 3, 7]),
+            ("dam", [5, 4, 7]),
         ] {
             let raid = pack::Raid::load(id).unwrap();
             for chance in 0..20 {
@@ -355,9 +355,14 @@ mod tests {
                 let waves = cast.waves(&kinds);
                 assert_eq!(waves.len(), 10);
                 let counts: Vec<_> = waves.iter().map(|wave| wave.who.len()).collect();
-                assert_eq!(counts[..3], first);
+                let kills: Vec<_> = waves
+                    .iter()
+                    .map(|wave| wave.hunt.as_ref().unwrap().kills)
+                    .collect();
+                assert_eq!(kills[..3], first);
                 assert_eq!(cast.first, counts.iter().sum::<usize>());
-                assert!(waves.iter().all(|wave| wave.lasts == 300 * STEP_RATE));
+                // However long that takes.
+                assert!(waves.iter().all(|wave| wave.lasts == u32::MAX));
                 assert_eq!(cast.stays, 60 * STEP_RATE);
                 assert_eq!(cast.flood(&kinds).who.len(), MOST_OF_FLOOD);
                 // How many come, how many of them at once, and how fast after each other.
@@ -366,10 +371,9 @@ mod tests {
                     assert!(next.every <= one.every, "{id}: wave {}", number + 2);
                 }
                 let (last, hard) = (&waves[9], [&waves[2], &waves[5], &waves[8]]);
-                assert!(last.together >= waves[8].together && last.who.len() >= counts[8]);
-                assert!(hard.windows(2).all(|two| {
-                    two[1].together > two[0].together && two[1].who.len() > two[0].who.len()
-                }));
+                assert!(last.together >= waves[8].together && kills[9] >= kills[8]);
+                assert!(hard.windows(2).all(|two| two[1].together > two[0].together));
+                assert!(kills[2] < kills[5] && kills[5] < kills[8]);
                 // The last of them is there before the wave is half over.
                 for wave in &waves {
                     let left = (wave.who.len() - wave.together) as u32;

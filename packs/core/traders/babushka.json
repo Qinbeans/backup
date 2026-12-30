@@ -1,7 +1,7 @@
 {
   "id": "babushka",
   "call_sign": "BABUSHKA",
-  "deals_in": "old steel",
+  "deals_in": "russian guns",
   "place": 2,
   "charisma": 5,
   "says": ["You are too thin. Sit. Eat.", "My husband oiled this one."],

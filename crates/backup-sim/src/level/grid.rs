@@ -54,6 +54,9 @@ pub struct Level {
     pub goes_on: bool,
     /// What its blocks of bark and needles are parts of, to draw it.
     pub trees: Vec<Tree>,
+    /// Pieces of rails on the ground, each from one sleeper to the next, to draw them. They are too low for
+    /// anybody to notice.
+    pub tracks: Vec<[Vec3; 2]>,
     /// Those that stand in it. They fill no blocks.
     pub cars: Vec<Car>,
     /// What can be searched. Each keeps its number.
@@ -87,6 +90,7 @@ impl Level {
             has_sky: false,
             goes_on: false,
             trees: Vec::new(),
+            tracks: Vec::new(),
             cars: Vec::new(),
             containers: Vec::new(),
             lake: None,

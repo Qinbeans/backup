@@ -22,6 +22,7 @@ pub mod shaders;
 pub mod textures;
 #[cfg(feature = "window")]
 pub mod thrown;
+#[cfg(feature = "window")]
 pub mod tracers;
 #[cfg(feature = "window")]
 pub mod view;

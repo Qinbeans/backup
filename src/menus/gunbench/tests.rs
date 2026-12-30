@@ -316,3 +316,138 @@ fn what_is_closed_is_not_there() {
         "{settled:?}"
     );
 }
+
+/// Do this for a frame.
+fn frame(bench: &mut Gunbench, input: Input, locker: &mut Locker) -> Option<Deal> {
+    let input = Input {
+        width: 427.0,
+        pointer: (400.0, 20.0),
+        ..input
+    };
+    bench
+        .update((&input, &Typed::default()), locker, Ok(()), 0.1)
+        .0
+}
+
+fn up() -> Input {
+    Input {
+        up: true,
+        ..Input::default()
+    }
+}
+
+fn down() -> Input {
+    Input {
+        down: true,
+        ..Input::default()
+    }
+}
+
+fn enter() -> Input {
+    Input {
+        choose: true,
+        ..Input::default()
+    }
+}
+
+#[test]
+fn a_gun_is_built_with_the_keys_alone() {
+    let (mut locker, gun) = somebody();
+    let mut bench = Gunbench::open(&locker);
+    // Of the first gun, the next place on it.
+    bench.put_on(gun, &locker);
+    frame(&mut bench, Input::default(), &mut locker);
+    let is_bought = |(_, design): &(String, Design)| Plan::of(&locker, Some(gun), design).total > 0;
+    let (_, design) = tries(&locker, gun).into_iter().find(is_bought).unwrap();
+    bench.design = Some(design.clone());
+    // Up from nothing is the last, which builds it.
+    frame(&mut bench, up(), &mut locker);
+    assert_eq!(bench.walks_on(), Some(Spot::Build));
+    assert!(frame(&mut bench, enter(), &mut locker).is_some());
+    assert_eq!(plan::design(&locker, gun).unwrap(), design);
+
+    // It is kept as a preset, and that is chosen again.
+    frame(&mut bench, up(), &mut locker);
+    assert_eq!(bench.walks_on(), Some(Spot::Save));
+    frame(&mut bench, enter(), &mut locker);
+    assert!(bench.is_typing());
+    let done = Typed {
+        enter: true,
+        ..Typed::default()
+    };
+    bench.update((&Input::default(), &done), &mut locker, Ok(()), 0.1);
+    assert!(!bench.is_typing());
+    bench.on = None;
+    for _ in guns(&locker) {
+        frame(&mut bench, down(), &mut locker);
+    }
+    frame(&mut bench, down(), &mut locker);
+    assert_eq!(bench.walks_on(), Some(Spot::Preset(0)));
+    bench.preset = None;
+    frame(&mut bench, enter(), &mut locker);
+    assert_eq!(bench.preset, Some(0));
+}
+
+/// With as many letters as there may be, and also for a gun with a long name.
+#[test]
+fn a_name_is_seen_as_a_whole() {
+    let (mut locker, gun) = somebody();
+    let mut bench = Gunbench::open(&locker);
+    bench.put_on(gun, &locker);
+    let mut names = BTreeSet::new();
+    for kind in crate::content::placeholders::weapons() {
+        bench.design = Some(Design {
+            gun: kind.into(),
+            on: Default::default(),
+        });
+        for _ in 0..2 {
+            if locker.presets.len() == MOST {
+                locker.presets.clear();
+                names.clear();
+            }
+            bench.save(&mut locker);
+            let name = &locker.presets.last().unwrap().name;
+            assert!(has_room(name), "{name}");
+            assert!(names.insert(name.clone()), "{name} is there twice");
+        }
+    }
+    bench.typed = Some(String::new());
+    let typed = Typed {
+        letters: vec!['W'; 40],
+        ..Typed::default()
+    };
+    bench.write(&typed, &Input::default(), &mut locker);
+    assert!(bench.typed.as_ref().is_some_and(|name| has_room(name)));
+}
+
+/// Also for what needs something else first, which the bench puts on by itself.
+#[test]
+fn what_is_pointed_at_tells_how_the_gun_would_be() {
+    let (mut locker, gun) = somebody();
+    let mut bench = Gunbench::open(&locker);
+    bench.put_on(gun, &locker);
+    frame(&mut bench, Input::default(), &mut locker);
+    let mut with_others = 0;
+    let places = locker.stash.fitted(gun).map(|(at, ..)| at).max().unwrap();
+    for at in 0..=places {
+        bench.parts.as_mut().unwrap().choose(Some(at));
+        frame(&mut bench, Input::default(), &mut locker);
+        let design = bench.design.clone().unwrap();
+        let there = there(&locker, Some(gun), &design.gun);
+        let draft = bench.draft.as_ref().unwrap();
+        for row in rows(&locker, Some(gun), &design, draft, at) {
+            let From::Trader(_, _, kind) = row.from else {
+                continue;
+            };
+            bench.tried = None;
+            bench.try_on(Some(Subject::New(kind)), &locker);
+            let (_, then) = bench.tried.clone().unwrap();
+            let then = then.unwrap_or_else(|| panic!("nothing is known of {kind}"));
+            let with = design.with(at, Some(kind), &there).unwrap();
+            let on = then.fitted(gun).count();
+            assert_eq!(on, with.on.len(), "{kind}");
+            with_others += usize::from(row.also.is_some());
+        }
+    }
+    assert!(with_others > 0);
+}

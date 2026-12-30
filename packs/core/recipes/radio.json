@@ -1,0 +1,15 @@
+{
+  "_": "See extra_shelf.json for what everything means. radio: opens the market in the Terminal.",
+  "id": "radio",
+  "name": "Radio",
+  "says": "It hums, and somewhere in the noise somebody sells boots.",
+  "place": 6,
+  "level": 6,
+  "needs": [
+    {"item": "core:scrap", "count": 4},
+    {"item": "core:wiring", "count": 3},
+    {"item": "core:car_battery", "count": 1},
+    {"item": "core:antenna", "count": 1}
+  ],
+  "gives": "radio"
+}

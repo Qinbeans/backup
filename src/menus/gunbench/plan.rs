@@ -55,7 +55,8 @@ fn magazine<'a>(all: &'a Catalogue, kind: &'a str) -> Option<&'a str> {
     all.family(kind).or_else(unknown)
 }
 
-fn is_same(all: &Catalogue, one: &str, other: &str) -> bool {
+/// Whether they are the same but for the rounds in them.
+pub fn is_same(all: &Catalogue, one: &str, other: &str) -> bool {
     let of = magazine(all, one);
     one == other || (of.is_some() && of == magazine(all, other))
 }

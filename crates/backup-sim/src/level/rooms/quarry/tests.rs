@@ -289,3 +289,82 @@ fn the_cars_stand_on_the_ground() {
         }
     }
 }
+
+/// Each on level ground, with room for its arm.
+#[test]
+fn the_diggers_stand_on_the_ground() {
+    let mut all = String::new();
+    for (spot, to_east) in diggers::DIGGERS {
+        let high = |at: [i32; 2]| land().high(at);
+        let under: Vec<i32> = diggers::under(spot).map(high).collect();
+        let (low, top) = (under.iter().min().unwrap(), under.iter().max().unwrap());
+        let [x, z] = cell(spot);
+        let way = if to_east { 1 } else { -1 };
+        let arm = (5..=12).flat_map(|i| [z - 2, z - 1].map(|z| [x + i * way, z]));
+        let arm = arm.map(high).max().unwrap();
+        if top - low > 2 || arm > top + 1 {
+            all += &format!("{spot:?}: from {low} to {top}, below its arm {arm}\n");
+        }
+    }
+    assert!(all.is_empty(), "{all}");
+}
+
+/// Whatever is solid is held by the ground, or by something that is. What hangs from a ceiling is, too.
+#[test]
+fn nothing_floats() {
+    let level = one();
+    let [wide, high, long] = SIZE;
+    let index = |[x, y, z]: Cell| ((y * long + z) * wide + x) as usize;
+    let mut held = vec![false; (wide * high * long) as usize];
+    let mut next: Vec<Cell> = Vec::new();
+    for (x, z) in (0..wide).flat_map(|x| (0..long).map(move |z| (x, z))) {
+        if level.block([x, 0, z]) != Block::Air {
+            held[index([x, 0, z])] = true;
+            next.push([x, 0, z]);
+        }
+    }
+    while let Some([x, y, z]) = next.pop() {
+        let sides = [
+            [1, 0, 0],
+            [-1, 0, 0],
+            [0, 1, 0],
+            [0, -1, 0],
+            [0, 0, 1],
+            [0, 0, -1],
+        ];
+        for [dx, dy, dz] in sides {
+            let at = [x + dx, y + dy, z + dz];
+            let is_inside = (0..3).all(|i| (0..SIZE[i]).contains(&at[i]));
+            if is_inside && !held[index(at)] && level.block(at) != Block::Air {
+                held[index(at)] = true;
+                next.push(at);
+            }
+        }
+    }
+    let all =
+        (0..high).flat_map(|y| (0..long).flat_map(move |z| (0..wide).map(move |x| [x, y, z])));
+    let floats: Vec<_> = all
+        .filter(|at| level.block(*at) != Block::Air && !held[index(*at)])
+        .map(|at| (at, level.block(at)))
+        .collect();
+    let some: Vec<_> = floats.iter().step_by((floats.len() / 20).max(1)).collect();
+    assert!(floats.is_empty(), "{} blocks: {some:?}", floats.len());
+}
+
+#[test]
+fn rails_lie_on_the_floor_of_the_mines() {
+    let level = one();
+    assert!(
+        level.tracks.len() > 300,
+        "only {} pieces",
+        level.tracks.len()
+    );
+    for [from, to] in &level.tracks {
+        assert!((*to - *from).length() < 1.0, "{from:?} to {to:?}");
+        for at in [from, to] {
+            let down = Vec3::new(0.0, 0.1, 0.0);
+            assert_eq!(level.block_at(*at + down), Block::Air, "{at:?}");
+            assert!(level.block_at(*at - down).is_sloped(), "{at:?}");
+        }
+    }
+}

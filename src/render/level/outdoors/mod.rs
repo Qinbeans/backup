@@ -11,9 +11,10 @@ mod ground;
 mod holes;
 pub(super) mod land;
 mod sky;
+mod tracks;
 mod trees;
 
-use backup_sim::level::Level;
+use backup_sim::level::{BLOCK_SIZE, Level};
 
 use super::meshes::Meshes;
 use super::{Lights, chunk_of, is_large};
@@ -41,6 +42,12 @@ pub(super) fn add(meshes: &mut Meshes, level: &Level, lights: &Lights, [x, z]: [
         }
     }
     let mine = |n: i32, from: i32, long: i32| (from..from + long).contains(&n);
+    for piece in &level.tracks {
+        let [x_at, z_at] = [piece[0].x, piece[0].z].map(|n| (n / BLOCK_SIZE).floor() as i32);
+        if mine(x_at, x, along_x) && mine(z_at, z, along_z) {
+            tracks::add(&mut faces, level, *piece);
+        }
+    }
     for tree in &level.trees {
         if mine(tree.foot[0], x, along_x) && mine(tree.foot[2], z, along_z) {
             trees::add(&mut faces, tree);

@@ -12,6 +12,7 @@ mod grenades;
 mod hit_boxes;
 mod kind;
 mod launchers;
+mod mending;
 mod night;
 mod players;
 mod quake;
@@ -34,6 +35,7 @@ pub use grenades::{Throws, Wits};
 pub use hit_boxes::{Guard, HitBox, HitBoxes, Serves};
 pub use kind::{Attack, Kind, Load, PATTERN};
 pub use launchers::Launches;
+pub use mending::Mends;
 pub(crate) use night::Night;
 pub use quake::Quake;
 pub use spray::Spray;
@@ -41,6 +43,7 @@ pub use stalking::{Lobs, Role, Stalks, Trail};
 
 use grenades::Wary;
 use launchers::Levels;
+use mending::Mending;
 use stalking::Stalk;
 
 use crate::health::{Health, Limb, Wound};
@@ -107,6 +110,7 @@ pub struct Enemy {
     velocity: Vec3,
     /// What it knows of grenades.
     wary: Wary,
+    mending: Mending,
     levels: Levels,
     /// Only for whoever hunts.
     stalk: Stalk,
@@ -143,6 +147,7 @@ impl Enemy {
             players: Some(0),
             velocity: Vec3::default(),
             wary: Wary::default(),
+            mending: Mending::default(),
             levels: Levels::default(),
             stalk: Stalk::new(0, kind.stalks.map_or(0, |stalks| stalks.holds)),
         }
@@ -323,7 +328,7 @@ impl Enemy {
         self.knows = behaviour::REMEMBERS;
         if self.health.is_dead() {
             self.become_(Mood::Dead);
-        } else if damage >= self.kind.staggers {
+        } else if self.is_spoilt(damage) || damage >= self.kind.staggers {
             self.become_(Mood::Recovering);
         } else if damage >= self.kind.flinches {
             self.flinching = FLINCHES;
@@ -418,6 +423,7 @@ impl Enemy {
             players,
             velocity,
             wary,
+            mending,
             levels,
             stalk,
         } = self;
@@ -438,6 +444,7 @@ impl Enemy {
             .chain(injuries.numbers())
             .chain(self.kind.stalks.iter().flat_map(|_| stalk.numbers()))
             .chain(wary.numbers())
+            .chain(mending.numbers())
             .chain(levels.numbers())
             .chain((self.kind.attack.holds > 0).then_some(u32::from(*left)))
             .chain((self.kind.air > 0).then_some(u32::from(*air)))
@@ -445,4 +452,4 @@ impl Enemy {
     }
 }
 
-wire!(struct Enemy { kind, number, before, is_flood, position, lifted, facing, steps, health, injuries, mood, since, goal, next, knows, flinching, fired, since_shot, rests, air, reeled, foe, held, struck_by, players, velocity } but { left, wary, levels, stalk });
+wire!(struct Enemy { kind, number, before, is_flood, position, lifted, facing, steps, health, injuries, mood, since, goal, next, knows, flinching, fired, since_shot, rests, air, reeled, foe, held, struck_by, players, velocity } but { left, wary, mending, levels, stalk });

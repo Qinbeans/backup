@@ -59,6 +59,7 @@ fn bandit() -> Kind {
         air: 0,
         keeps: 0,
         wits: Wits::default(),
+        mends: None,
         attack: Attack {
             reach: 1.4,
             wind_up: 40,
@@ -1060,6 +1061,7 @@ fn quick_shot() -> Kind {
         air: 0,
         keeps: 0,
         wits: Wits::default(),
+        mends: None,
         attack,
         ..bandit()
     }
@@ -1198,6 +1200,7 @@ fn fire_burns_everybody_who_stands_in_it() {
         air: 0,
         keeps: 0,
         wits: Wits::default(),
+        mends: None,
         attack: Attack {
             reach: 5.0,
             wind_up: 20,

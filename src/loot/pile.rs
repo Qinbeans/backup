@@ -238,11 +238,13 @@ impl Pile {
                 let magazine = mixed(magazine, pattern, catalogue)?;
                 self.things.set_magazine(id, Some(magazine), catalogue);
             } else if placeholders::weapons().any(|gun| gun == kind) {
-                let holds = self.things.tube(id, catalogue).unwrap_or(0);
-                let usual = *fed_by.first().context("nothing feeds it")?;
-                let gun = catalogue.filled(&item, vec![(usual.into(), in_gun(thing, holds))]);
-                let gun = mixed(gun.context("it has no tube")?, &thing.pattern, catalogue)?;
-                self.things.set_loaded(id, gun);
+                // A launcher with one barrel has no room beside it, and lies there as it is.
+                if let Some(holds) = self.things.tube(id, catalogue) {
+                    let usual = *fed_by.first().context("nothing feeds it")?;
+                    let gun = catalogue.filled(&item, vec![(usual.into(), in_gun(thing, holds))]);
+                    let gun = mixed(gun.context("it has no tube")?, &thing.pattern, catalogue)?;
+                    self.things.set_loaded(id, gun);
+                }
             }
             self.things.make_ready(id, catalogue);
             self.unknown.insert(id);
@@ -500,6 +502,39 @@ mod tests {
                 sums = [sums[0] + one[0], sums[1] + one[1]];
             }
             println!("{}: all of them {}, sold for {}", raid.id, sums[0], sums[1]);
+        }
+    }
+
+    /// Each thing that may be in one is in there once, alone: one that cannot be put there would
+    /// end the raid for whoever opens it.
+    #[test]
+    fn whatever_may_be_in_a_container_can_be_found_in_it() {
+        let catalogue = placeholders::catalogue().unwrap();
+        let folder = crate::config::paths::core_pack()
+            .unwrap()
+            .join("containers");
+        let files = std::fs::read_dir(folder).unwrap();
+        let names = files.map(|file| file.unwrap().file_name().into_string().unwrap());
+        let ids: Vec<_> = names
+            .filter_map(|name| Some(name.strip_suffix(".json")?.to_owned()))
+            .collect();
+        assert!(ids.len() > 5, "{ids:?}");
+        for id in ids {
+            let one = Container::load(&id).unwrap();
+            for thing in &one.things {
+                let has = Has {
+                    loot: vec![thing],
+                    all: Vec::new(),
+                    of: None,
+                    left: 30,
+                    launched: 0,
+                    chance: 1,
+                };
+                let mut pile = Pile::empty("", 1);
+                pile.fill(&has, &catalogue)
+                    .unwrap_or_else(|why| panic!("{id}, {}: {why:#}", thing.item));
+                assert!(!kinds(&pile).is_empty(), "{id}, {}", thing.item);
+            }
         }
     }
 

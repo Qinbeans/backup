@@ -243,6 +243,9 @@ impl Enemy {
                 | Mood::Calling
                 | Mood::Throwing
                 | Mood::Levelling
+                | Mood::FallingBack
+                | Mood::Mending
+                | Mood::Lowering
         )
     }
 

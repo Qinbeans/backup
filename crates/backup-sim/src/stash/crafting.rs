@@ -26,6 +26,8 @@ pub enum Gives {
     Range,
     /// The gunbench is there, and the same goes for it.
     Gunbench,
+    /// So does it for the radio, without which nobody deals with other players.
+    Radio,
 }
 
 /// Why something cannot be made.
@@ -113,7 +115,7 @@ impl Stash {
         }
         match recipe.gives {
             Gives::Rows(rows) => after.grow(rows),
-            Gives::Range | Gives::Gunbench => {}
+            Gives::Range | Gives::Gunbench | Gives::Radio => {}
         }
         made.insert(recipe.id.clone());
         *self = after;

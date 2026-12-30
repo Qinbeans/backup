@@ -16,8 +16,8 @@ use crate::logging::events;
 use crate::online::things::At;
 use crate::storage::stash::Locker;
 use crate::trade::{self, Deal, Wants, Why, may};
-pub use market::NOBODY;
 use market::Stall;
+pub use market::{NO_RADIO, NOBODY};
 pub use offers::{Offer, short};
 use types::Type;
 

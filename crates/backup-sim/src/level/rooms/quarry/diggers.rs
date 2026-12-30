@@ -6,11 +6,11 @@ use crate::level::Block;
 use crate::level::rooms::site::Site;
 
 /// Where they stand, and whether their arm points to larger x.
-const DIGGERS: [(Spot, bool); 4] = [
+pub const DIGGERS: [(Spot, bool); 4] = [
     ([180.0, 156.0], true),
     ([134.0, 152.0], false),
     ([236.0, 250.0], true),
-    ([66.0, 226.0], false),
+    ([71.0, 225.0], true),
 ];
 /// So many blocks to the first corner, and along x and z.
 const HALF: [i32; 2] = [4, 3];
@@ -18,8 +18,7 @@ const HALF: [i32; 2] = [4, 3];
 pub fn build(land: &mut Land) {
     for (spot, to_east) in DIGGERS {
         let [x, z] = cell(spot);
-        let columns = (z - 3..z + 3).flat_map(|z| (x - 14..x + 14).map(move |x| [x, z]));
-        let y = columns
+        let y = under(spot)
             .map(|at| land.ground.high(at))
             .fold(BOTTOM, i32::max);
         let mut site = Site {
@@ -30,6 +29,13 @@ pub fn build(land: &mut Land) {
         land.take([x - HALF[0], z - HALF[1]], [9, 7]);
         land.keep(spot, 7.0);
     }
+}
+
+/// The columns that the tracks of one stand on.
+pub fn under(spot: Spot) -> impl Iterator<Item = [i32; 2]> {
+    let [x, z] = cell(spot);
+    let sides = [z - 3, z - 2, z + 2, z + 3].into_iter();
+    sides.flat_map(move |z| (x - HALF[0]..=x + HALF[0]).map(move |x| [x, z]))
 }
 
 /// Two tracks, a body that turned on them, and an arm that goes up, out and down again.
@@ -45,6 +51,8 @@ fn digger(site: &mut Site, way: i32) {
     let mut along = |from: i32, up: i32, high: i32, block| {
         site.fill([from * way, up, -2], [1, high, 2], block);
     };
+    // Its foot is on the body.
+    along(3, 5, 1, Block::Hazard);
     for (i, up) in [5, 6, 7, 8, 9, 9, 8, 7].into_iter().enumerate() {
         along(4 + i as i32, up, 2, Block::Hazard);
     }

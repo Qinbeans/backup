@@ -159,7 +159,8 @@ impl Enemy {
     /// Whether to run at somebody who cannot shoot back just now. Every other one does, and the others keep
     /// them down.
     fn pushes(&self, around: &Around, whom: &Whom, away: f32) -> bool {
-        if self.avenges(around) && self.stalk.is_fresh(WARY) {
+        let covers = self.boss(around).is_some_and(Self::is_mending);
+        if (covers || self.avenges(around)) && self.stalk.is_fresh(WARY) {
             return away > BESIDE / 2.0;
         }
         let boss = self.stalk.party != 0 && self.kind.tracks;

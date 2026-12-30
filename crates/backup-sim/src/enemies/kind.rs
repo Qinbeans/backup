@@ -1,4 +1,4 @@
-use super::{Calls, Charge, Current, Faction, Flees, HitBoxes, Quake, Spray, Stalks, Wits};
+use super::{Calls, Charge, Current, Faction, Flees, HitBoxes, Mends, Quake, Spray, Stalks, Wits};
 use crate::health::Health;
 use crate::level::collision::Body;
 use crate::protocol::MOST_ENEMIES;
@@ -52,6 +52,8 @@ pub struct Kind {
     pub calls: Option<Calls>,
     /// What it does about grenades.
     pub wits: Wits,
+    /// If it treats its wounds.
+    pub mends: Option<Mends>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -132,7 +134,7 @@ impl Attack {
 wire!(struct Attack { reach, wind_up, recover, damage, limbs, penetration, hits, shots, between, noise, is_muffled, holds, reload, pattern, spray, charge, quake, stamp, current });
 wire!(struct Load { round, damage, penetration, speed, glows });
 
-wire!(parts of Kind { faction, body, eyes, boxes, health, air, roams, hunts, keeps, turns, strides, weaves, flinches, staggers, sees, sees_in_dark, hears, tracks, startled, attack, flees, stalks, calls, wits });
+wire!(parts of Kind { faction, body, eyes, boxes, health, air, roams, hunts, keeps, turns, strides, weaves, flinches, staggers, sees, sees_in_dark, hears, tracks, startled, attack, flees, stalks, calls, wits, mends });
 
 /// By its place among those that the other side knows, or in full the first time.
 impl Wire for Kind {
