@@ -21,6 +21,8 @@ const BACK: Vec3 = Vec3::new(0.0, 0.0, 1.0);
 const STRETCHED: f32 = 0.995;
 /// The elbow moves with the wrist, and the wrist with how the hand is turned: how often that is done again.
 const ROUNDS: usize = 6;
+/// So much of the way is gone each time. With all of it a hand swings past its place and back for ever.
+const PART: f32 = 0.7;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Side {
@@ -48,7 +50,7 @@ pub fn arm(side: Side, rather: Vec3, wrist: Vec3) -> [Placed; 2] {
 /// is straight: the elbow bends instead. `wrist` is where that is, seen from what it holds.
 pub fn along(side: Side, rather: Vec3, wrist: Vec3, at: Vec3, turn: Rotation) -> Rotation {
     (0..ROUNDS).fold(turn, |turn, _| {
-        turn.then(Rotation::of_one(bent(side, rather, wrist, at, turn)))
+        turn.then(Rotation::of_one(bent(side, rather, wrist, at, turn) * PART))
     })
 }
 
@@ -127,7 +129,7 @@ mod tests {
             for at in wrists() {
                 let turned = along(side, rather, wrist, at, turn);
                 let left = bent(side, rather, wrist, at, turned).length();
-                assert!(left < 3.0, "{side:?} {at:?}: {left}");
+                assert!(left < 0.5, "{side:?} {at:?}: {left}");
             }
         }
     }
