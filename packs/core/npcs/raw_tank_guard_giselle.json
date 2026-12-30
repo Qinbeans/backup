@@ -47,9 +47,9 @@
     "wind_up_ms": 840,
     "recover_ms": 480,
     "damage": 25,
-    "hits": 80,
+    "hits": 84,
     "shots": 3,
     "between_ms": 190
   },
-  "hunts": {"as": "guard", "notices_ms": 1500, "hears_shots": 4, "leaves_after": 6, "keeps": 26}
+  "hunts": {"as": "guard", "notices_ms": 1200, "hears_shots": 4, "leaves_after": 6, "keeps": 26}
 }

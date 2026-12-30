@@ -28,10 +28,10 @@
   "moves": {"hunts": 3.4},
   "attack": {
     "reach": 36,
-    "wind_up_ms": 1120,
-    "recover_ms": 979,
+    "wind_up_ms": 960,
+    "recover_ms": 840,
     "damage": 26,
-    "hits": 72,
+    "hits": 78,
     "shots": 2,
     "between_ms": 240
   },

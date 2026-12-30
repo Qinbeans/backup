@@ -344,6 +344,7 @@ fn how_hard_each_boss_is() {
             &[
                 "breaker_guard_saba",
                 "breaker_guard_giselle",
+                "breaker_guard_mk4",
                 "breaker_guard_hyna",
             ],
         ),

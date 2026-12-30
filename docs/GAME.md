@@ -713,7 +713,7 @@ All of them are people, but for the UGVs, which somebody built in the works. Eac
 - **All that a boss and their guards wear, hold and carry is on their bodies,** always. Only armour that was shot away is gone.
 - **One boss belongs to one map** (asked for, since 0.8.0): the Breaker to the Factory, the Gunner to the Forest, Rick to Carpathia, and
   Raw Tank to the Quarry. Each comes with the fifth and the tenth wave. Elite raiders come where a boss of another map had been.
-- **All of them have guards:** three for the Breaker, and four for the others. The Breaker's fight from close by, with a Saba, a Giselle and a HYNA, the Gunner's from further
+- **All of them have guards,** four each. The Breaker's fight from close by, with a Saba, a Giselle, a HYNA and a Mk4, the Gunner's from further
   off, with a Mk4, a Mk7, a HYNA and a Giselle, and Rick's have a Shaft, a K47 and a K74. They stay near him, get behind something, go round to the sides, and
   run at whoever loads or treats a wound.
 - **They come only where they fit,** and from where there is a way to the player.

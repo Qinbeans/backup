@@ -33,6 +33,8 @@ const CLOSE: f32 = 18.0;
 /// off it may be, as a part of how far away that is.
 const TOLD_AFTER: u32 = 5;
 const TOLD_ABOUT: f32 = 0.15;
+/// Once that one is dead they look for somebody by themselves, and find a trace after so many seconds without one.
+const LOOKS_AFTER: u32 = 15;
 /// Once their boss is as near as this to somebody they go round to the sides, in metres. So far off they stay
 /// then, and so far round, as turns: a quarter, and as much again and a third for the next two.
 const GOES_ROUND: f32 = 18.0;
@@ -58,6 +60,12 @@ impl Enemy {
             others.find(|one| one.leads() && !one.is_dead() && one.stalk.is_with(&self.stalk));
         let leader = leader.or_else(|| self.boss(around));
         let own = self.stalk.post.unwrap_or(self.position);
+        // There is nobody left to stay with, and nothing that they hold.
+        let own = if self.has_lost(around) {
+            self.position
+        } else {
+            own
+        };
         leader.map_or(own, |one| one.position)
     }
 
@@ -69,8 +77,25 @@ impl Enemy {
         })
     }
 
+    /// Whether whoever it came with is dead.
+    fn has_lost(&self, around: &Around) -> bool {
+        let is_one = |one: &Self| {
+            one.kind.stalks.is_none() && one.is_dead() && one.stalk.is_with(&self.stalk)
+        };
+        self.stalk.party != 0
+            && self.boss(around).is_none()
+            && around.friends.all.iter().flatten().any(is_one)
+    }
+
     /// Whoever it goes with knows where somebody is, and says about where.
-    fn hear_from_boss(&mut self, around: &Around, rng: &mut Rng) {
+    fn hear_from_boss(&mut self, around: &Around, whom: &Whom, rng: &mut Rng) {
+        if self.kind.tracks && !self.stalk.is_fresh(LOOKS_AFTER) && self.has_lost(around) {
+            let off = (whom.position - self.position).length() * TOLD_ABOUT;
+            let mut aside = || (rng.below(201) as f32 / 100.0 - 1.0) * off;
+            let at = whom.position + Vec3::new(aside(), 0.0, aside());
+            let at = around.paths.stands(at, 4.0).unwrap_or(whom.position);
+            return self.stalk.learn(at);
+        }
         let Some(boss) = self.boss(around).filter(|boss| boss.knows > 0) else {
             return;
         };
@@ -136,7 +161,7 @@ impl Enemy {
         let is_time = (around.step + u64::from(self.number)) % LOOKS == 0;
         if is_time {
             self.hear_from_party(around);
-            self.hear_from_boss(around, rng);
+            self.hear_from_boss(around, whom, rng);
         }
         let away = (whom.position - self.position).length();
         let knows = self.stalk.knows();
