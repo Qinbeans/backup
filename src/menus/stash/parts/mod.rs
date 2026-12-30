@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 
 use backup_sim::stash::{Id, Stash};
 
-pub use compare::{Change, changes, tone, with};
+pub use compare::{Change, between, changes, tone, with};
 pub use draw::Drawn;
 use list::{From, Row};
 

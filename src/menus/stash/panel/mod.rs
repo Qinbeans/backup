@@ -90,8 +90,9 @@ enum About {
     Gun(Id),
 }
 
-/// What is said is worked out from that, for lines so wide.
-type Key = (About, f32, Stash);
+/// What is said is worked out from that, for lines so wide. The last is how everything would be with it
+/// on the gun, if that is known already.
+type Key = (About, f32, Stash, Option<Stash>);
 /// And where it is, in a picture this wide.
 type There = (Area, f32);
 
@@ -120,12 +121,13 @@ impl Asking {
             return Ok(());
         }
         let (tell, answer) = channel();
-        let (locker, (about, room, _)) = (locker.clone(), key.clone());
+        let (locker, (about, room, _, then)) = (locker.clone(), key.clone());
         let work = Builder::new().name("details".into());
         work.spawn(move || {
             let sheet = match about {
                 About::Thing(subject, against) => {
-                    Sheet::of(&locker, subject, against, in_raid, room)
+                    let then = then.as_ref();
+                    Sheet::of(&locker, subject, (against, then), in_raid, room)
                 }
                 About::Gun(gun) => Sheet::of_gun(&locker, gun),
             };
@@ -188,7 +190,7 @@ impl Panel {
         words.retain(|words| !covers(area, words));
         let asked = subject.map_or(Ok(()), |subject| {
             let about = About::Thing(subject, against);
-            let key = (about, WIDE - 2.0 * INSET, locker.stash.clone());
+            let key = (about, WIDE - 2.0 * INSET, locker.stash.clone(), None);
             self.asking.ask(locker, key, in_raid)
         });
         // Until the first answer comes it is empty.
@@ -204,11 +206,11 @@ impl Panel {
     }
 
     /// What is beside the gun in its window: its details, and what is chosen or pointed at.
-    /// `sketch` is what there is in the middle.
+    /// `sketch` is what there is in the middle. `then` is how everything would be with that on the gun.
     pub fn show_beside(
         &mut self,
         locker: &Locker,
-        parts: &Parts,
+        (parts, then): (&Parts, Option<&Stash>),
         in_raid: bool,
         width: f32,
         mut sketch: Sketch,
@@ -217,12 +219,15 @@ impl Panel {
         let right = parts.right();
         let left = parts.left();
         let gun = About::Gun(parts.gun);
-        let key = |about, area: Area| (about, area.wide - 2.0 * INSET, locker.stash.clone());
-        warn(self.gun.ask(locker, key(gun, right), in_raid));
+        let key = |about, area: Area, then: Option<&Stash>| {
+            let room = area.wide - 2.0 * INSET;
+            (about, room, locker.stash.clone(), then.cloned())
+        };
+        warn(self.gun.ask(locker, key(gun, right, None), in_raid));
         if let Some(subject) = told {
             let about = About::Thing(subject, Some((parts.gun, parts.chosen_place())));
             let area = left.unwrap_or(right);
-            warn(self.asking.ask(locker, key(about, area), in_raid));
+            warn(self.asking.ask(locker, key(about, area, then), in_raid));
         }
         // An answer about something else is not for this.
         let is_it =

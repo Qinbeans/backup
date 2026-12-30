@@ -62,6 +62,8 @@ enum Given {
     Range,
     /// The gunbench there.
     Gunbench,
+    /// The radio, with which one deals with other players.
+    Radio,
 }
 
 /// A recipe as the rules know it, and what is said about it.
@@ -114,7 +116,7 @@ pub fn rows(made: &BTreeSet<String>) -> u8 {
     let made = made.iter().filter_map(|id| named(id));
     let rows = made.filter_map(|entry| match entry.recipe.gives {
         Gives::Rows(rows) => Some(rows),
-        Gives::Range | Gives::Gunbench => None,
+        Gives::Range | Gives::Gunbench | Gives::Radio => None,
     });
     rows.fold(STASH_SIZE.high, u8::max)
 }
@@ -132,6 +134,11 @@ pub fn has_range(made: &BTreeSet<String>) -> bool {
 /// Whether they can work at the gunbench.
 pub fn has_gunbench(made: &BTreeSet<String>) -> bool {
     has(made, Gives::Gunbench)
+}
+
+/// Whether they have a radio, and so can deal with other players.
+pub fn has_radio(made: &BTreeSet<String>) -> bool {
+    has(made, Gives::Radio)
 }
 
 fn read(folder: &Path) -> Result<Vec<Entry>> {
@@ -211,6 +218,7 @@ fn check(file: &File, named: Option<&str>, catalogue: &Catalogue) -> Result<Entr
         }
         Given::Range => Gives::Range,
         Given::Gunbench => Gives::Gunbench,
+        Given::Radio => Gives::Radio,
     };
     // Kept for as long as the game runs.
     let keep = |words: &String| &*words.clone().leak();
@@ -236,7 +244,7 @@ fn follows<'a>(recipe: &Recipe, mut others: impl Iterator<Item = &'a Recipe>) ->
     let before = before.with_context(|| format!("after: there is no recipe {after}"))?;
     let less = match before.gives {
         Gives::Rows(rows) => rows,
-        Gives::Range | Gives::Gunbench => {
+        Gives::Range | Gives::Gunbench | Gives::Radio => {
             bail!("after: {after} gives no rows, so nothing can come after it")
         }
     };
@@ -262,7 +270,7 @@ mod tests {
         let names: Vec<_> = all.iter().map(|entry| entry.name).collect();
         let shelves = ["Extra shelf", "Second locker", "Wall racks", "Locked cage"];
         assert_eq!(names[..4], shelves);
-        assert_eq!(names[4..], ["Range", "Gunbench"]);
+        assert_eq!(names[4..], ["Range", "Gunbench", "Radio"]);
         let catalogue = placeholders::catalogue().unwrap();
         let worth = |entry: &Entry| -> u32 {
             let needs = entry.recipe.needs.iter();
@@ -281,6 +289,11 @@ mod tests {
         assert_eq!(bench.recipe.after, None);
         assert!(bench.recipe.level > range.recipe.level);
         assert!((worth(&all[0])..worth(&all[1])).contains(&worth(bench)));
+        // The radio is a little dearer than that, and keeps the market closed at first.
+        let radio = &all[6];
+        assert_eq!(radio.recipe.after, None);
+        assert_eq!(radio.recipe.level, 6);
+        assert!((worth(bench)..worth(bench) * 2).contains(&worth(radio)));
         for pair in all[..4].windows(2) {
             let [before, next] = pair else { unreachable!() };
             assert_eq!(next.recipe.after.as_ref(), Some(&before.recipe.id));
@@ -311,10 +324,11 @@ mod tests {
     }
 
     #[test]
-    fn the_range_and_the_gunbench_are_closed_until_they_are_made() {
+    fn what_a_recipe_opens_is_closed_until_it_is_made() {
         for (id, is_open) in [
             ("core:range", has_range as fn(&BTreeSet<String>) -> bool),
             ("core:gunbench", has_gunbench),
+            ("core:radio", has_radio),
         ] {
             let others = open().unwrap().iter().map(|entry| entry.recipe.id.clone());
             let mut made: BTreeSet<String> = others.filter(|other| other != id).collect();

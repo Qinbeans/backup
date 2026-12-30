@@ -139,6 +139,15 @@ pub fn with(
     Ok(Details::of(&now, gun)?.zip(Details::of(&then, gun)?))
 }
 
+/// The gun as it is, and as it is once everything lies and is fitted as in `then`.
+pub fn between(locker: &Locker, gun: Id, then: &Stash) -> Result<Option<(Details, Details)>> {
+    let now = alone(locker, gun);
+    let mut after = now.clone();
+    after.stash = then.clone();
+    let then = alone(&after, gun);
+    Ok(Details::of(&now, gun)?.zip(Details::of(&then, gun)?))
+}
+
 /// The numbers that differ.
 pub fn changes(now: &Details, then: &Details) -> Vec<Change> {
     let mut changes = Vec::new();

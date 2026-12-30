@@ -46,7 +46,9 @@ pub fn hints(seen: Seen) -> Vec<Hint> {
     let chosen = counter.offers().get(pages.selected());
     match (pages.screen(), chosen) {
         (Screen::Terminal(Tab::Traders | Tab::Market), _) => {
-            hints.push(hint("ENTER", "open", Does::Choose))
+            if pages.why_shut(pages.selected()).is_none() {
+                hints.push(hint("ENTER", "open", Does::Choose));
+            }
         }
         (screen, _) if screen.section().is_some() => {
             let does = match screen {

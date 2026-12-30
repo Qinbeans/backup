@@ -11,7 +11,8 @@
     {"item": "core:scrap", "loot": 90},
     {"item": "core:scrap", "loot": 60},
     {"item": "core:wiring", "loot": 50},
-    {"item": "core:nuts_and_bolts", "loot": 60}
+    {"item": "core:nuts_and_bolts", "loot": 60},
+    {"item": "core:car_battery", "loot": 25}
   ],
   "health": {
     "head": 45,

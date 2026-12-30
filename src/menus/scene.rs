@@ -15,8 +15,8 @@ use super::pages::{Outcome, Pages};
 use super::party::{self, Agree, Goes};
 use super::portrait::Portrait;
 use super::region::Region;
-use super::screens::{Act, Mode, Screen, Tab, lounge, maps as places};
-use super::shop::{Counter, Heard};
+use super::screens::{Act, Mode, Screen, Tab, Trade, lounge, maps as places};
+use super::shop::{Counter, Heard, NO_RADIO};
 use super::stash::{Drag, View, Words};
 use super::terminal::{self, Closely, Held, Mirror, Panel, Pictures, Points, Session};
 use super::together::{Next, Together};
@@ -490,7 +490,13 @@ impl Menu {
         let screen = self.pages.screen();
         let online = self.stage.online();
         let is_there = online.is_there() && online.may_deal().is_ok();
-        self.counter.connect(is_there, &self.locker);
+        let is_at_market = screen.tab() == Some(Tab::Market);
+        let lacks = is_at_market.then(|| {
+            let level = self.stage.character().stats().crafts();
+            self.bench.for_a_radio(&self.locker, level)
+        });
+        self.counter
+            .connect(is_there, lacks.flatten(), &self.locker);
         if screen != self.looked {
             self.looked = screen;
             if screen.tab() == Some(Tab::Market) {
@@ -812,6 +818,8 @@ impl Menu {
             above.show(&self.messages, width);
         }
         let share = raid.share();
+        self.booth
+            .stand_radio(recipes::has_radio(&self.locker.made));
         self.booth.update(self.pages.screen(), self.time, delta);
         if let (Some(writing), Some(terminal)) = (&mut self.writing, &mut self.terminal) {
             terminal.clear();
@@ -937,7 +945,12 @@ impl SceneBehavior for Menu {
         ];
         let shut = rooms.into_iter().filter(|(is_open, _)| !is_open);
         let shut = shut.map(|(_, act)| (act, "Build it at the workbench"));
-        self.pages.shut(shut.collect());
+        let mut shut: Vec<_> = shut.collect();
+        if !recipes::has_radio(made) {
+            let trades = [Trade::Buy, Trade::Sell].map(|trade| Act::Open(Screen::Market(trade)));
+            shut.extend(trades.map(|act| (act, NO_RADIO)));
+        }
+        self.pages.shut(shut);
         // A name is typed there, and no letter of it is for the page.
         let is_at_bench = self.pages.screen() == Screen::Gunbench;
         let is_typing = self.gunbench.is_typing() && is_at_bench;
@@ -970,6 +983,8 @@ impl SceneBehavior for Menu {
         if let Some(region) = &mut self.region {
             words.extend(region.show(&self.pages, self.now.time(), width));
         }
+        self.booth
+            .stand_radio(recipes::has_radio(&self.locker.made));
         self.booth.update(self.pages.screen(), self.time, delta);
         if let (Some(writing), Some(terminal)) = (&mut self.writing, &mut self.terminal) {
             writing.fps(self.stage.fps(), width);
