@@ -59,6 +59,8 @@ const CHOICES: u64 = 0x0046_4f45;
 const FOLLOWS: f32 = 0.15;
 /// How fast it falls, in metres a second.
 const FALLS: f32 = 8.0;
+/// Whoever keeps to a place walks about this far from it, as a part of how far they go for somebody.
+const STROLLS: f32 = 0.4;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mood {
@@ -190,7 +192,7 @@ impl Enemy {
             self.sees(around, whom),
             !whom.is_dead
                 // Whoever is hit knows of it, however quiet the shot was.
-                && (whom.is_player() && (self.is_flood || self.kind.tracks)
+                && (whom.is_player() && (self.is_flood || self.kind.tracks && self.is_at_home(whom.position))
                     || self.flinching > 0
                     || self.hears(whom, events)),
         );
@@ -201,7 +203,7 @@ impl Enemy {
         let mut rng = self.chances(around);
         match self.mood {
             Mood::Standing | Mood::Roaming if sees || hears => {
-                self.goal = whom.position;
+                self.goal = self.within_reach_of_home(whom.position);
                 events.push(did(Did::Noticed));
                 self.become_(Mood::Startled);
             }
@@ -230,14 +232,14 @@ impl Enemy {
             }
             Mood::Hunting => {
                 if self.knows > 0 && self.is_elsewhere(whom) {
-                    self.goal = whom.position;
+                    self.goal = self.within_reach_of_home(whom.position);
                 }
                 let away = (whom.position - self.position).length();
                 let is_near = sees && away <= self.kind.attack.reach;
                 if self.stamps(around, whom) {
                     events.push(did(Did::Reared));
                     self.become_(Mood::Rearing);
-                } else if sees && self.quakes(around, whom) {
+                } else if sees && self.quakes(around, whom) || self.sends_current(around) {
                     events.push(did(Did::Braced));
                     self.become_(Mood::Bracing);
                 } else if is_near && !self.is_blocked(around, whom) {
@@ -325,6 +327,11 @@ impl Enemy {
                         }
                     }
                     return blow;
+                }
+            }
+            Mood::Bracing | Mood::Quaking if self.kind.attack.current.is_some() => {
+                if let Some(current) = self.kind.attack.current {
+                    self.send_current(&current, around, events);
                 }
             }
             Mood::Bracing | Mood::Quaking if self.kind.attack.quake.is_some() => {
@@ -575,9 +582,30 @@ impl Enemy {
         self.facing = self.facing.turned(turn.clamp(-most, most));
     }
 
+    /// The place that it does not leave, if it has one.
+    fn home(&self) -> Option<Vec3> {
+        self.stalk.post.filter(|_| self.kind.keeps > 0)
+    }
+
+    /// Whether somebody there is near enough to its own place to go for.
+    fn is_at_home(&self, at: Vec3) -> bool {
+        let keeps = f32::from(self.kind.keeps);
+        self.home().is_none_or(|home| (at - home).length() <= keeps)
+    }
+
+    /// Where to go for somebody who is there: to them, or back if that is too far from its own place.
+    fn within_reach_of_home(&self, at: Vec3) -> Vec3 {
+        let home = self.home().filter(|_| !self.is_at_home(at));
+        home.unwrap_or(at)
+    }
+
     /// Where to look next: anywhere, but it comes closer to the player with time.
     fn searches(&self, around: &Around, whom: &Whom, rng: &mut Rng) -> Vec3 {
         let paths = &*around.paths;
+        if let Some(home) = self.home() {
+            let near = f32::from(self.kind.keeps) * STROLLS;
+            return paths.anywhere_near(home, near, rng).unwrap_or(home);
+        }
         if around.level.arrivals.around.is_none() && self.steps > ENOUGH {
             return whom.position;
         }

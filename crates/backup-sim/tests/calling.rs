@@ -52,6 +52,7 @@ fn bandit() -> Kind {
         stalks: None,
         calls: None,
         air: 0,
+        keeps: 0,
         attack: Attack {
             reach: 1.2,
             wind_up: 30,
@@ -70,6 +71,7 @@ fn bandit() -> Kind {
             charge: None,
             quake: None,
             stamp: None,
+            current: None,
         },
     }
 }

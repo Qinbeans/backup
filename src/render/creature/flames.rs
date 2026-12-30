@@ -42,6 +42,9 @@ const DUST: [[f32; 3]; 3] = [
     [148.0, 128.0, 100.0],
 ];
 const AIR: [[f32; 3]; 2] = [[232.0, 236.0, 240.0], [196.0, 204.0, 212.0]];
+/// Of current that jumps, how long one is seen, and how many a second there are.
+const SPARK: [[f32; 3]; 2] = [[236.0, 246.0, 255.0], [120.0, 190.0, 255.0]];
+const FLASHES: f32 = 0.18;
 /// Seconds for which dust is there, and how many clouds of it and puffs of air there are in one.
 const SETTLES: f32 = 0.7;
 const CLOUDS: f32 = 170.0;
@@ -92,6 +95,8 @@ enum Of {
     Dust,
     /// Air under pressure, which one sees for a moment.
     Air,
+    /// Current that jumps.
+    Spark,
 }
 
 struct Lick {
@@ -242,6 +247,16 @@ impl Flames {
         });
     }
 
+    /// Current jumps out of the floor there.
+    pub fn spark(&mut self, at: Vec3) {
+        let to = Vec3::new(self.about(), 0.6 + 0.5 * self.about(), self.about());
+        let speed = 5.0 + 3.0 * self.about();
+        self.add(|lick| {
+            (lick.from, lick.ahead, lick.way) = (at, to.normalized(), 0.5);
+            (lick.speed, lick.size, lick.of) = (speed, 0.5, Of::Spark);
+        });
+    }
+
     /// `delta` seconds of air that gets out there, away from `from`.
     pub fn vent(&mut self, at: Vec3, from: Vec3, delta: f32) {
         if self.rng.below(1000) as f32 >= VENTS * delta * 1000.0 {
@@ -325,6 +340,7 @@ impl Flames {
                 Of::Smoke | Of::Pale => RISES,
                 Of::Dust => SETTLES,
                 Of::Fire | Of::Air => BURNS,
+                Of::Spark => FLASHES,
             };
             lick.age = age.filter(|age| *age < lasts);
             let Some(age) = lick.age else {
@@ -350,6 +366,7 @@ impl Flames {
                 Of::Pale => &PALE,
                 Of::Dust => &DUST,
                 Of::Air => &AIR,
+                Of::Spark => &SPARK,
                 Of::Fire => &COLORS,
             };
             let shade = ((part + lick.cools) * colors.len() as f32) as usize;

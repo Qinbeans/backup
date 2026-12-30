@@ -51,6 +51,7 @@ pub fn gunner() -> Kind {
         stalks: None,
         calls: None,
         air: 0,
+        keeps: 0,
         attack: Attack {
             reach: 20.0,
             wind_up: 30,
@@ -69,6 +70,7 @@ pub fn gunner() -> Kind {
             charge: None,
             quake: None,
             stamp: None,
+            current: None,
         },
     }
 }

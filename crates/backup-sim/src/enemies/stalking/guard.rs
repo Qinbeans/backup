@@ -41,6 +41,12 @@ const SIDES: [i32; 2] = [15_000, 8_000];
 /// From so near to so far they run at somebody who has their hands full, in metres.
 const BESIDE: f32 = 8.0;
 const PUSHES: f32 = 24.0;
+/// Whoever guards somebody who keeps to a place stands this far before them, and as far as that around there, in
+/// metres.
+const BEFORE: f32 = 4.0;
+const SHIELDS: f32 = 3.5;
+/// Once less than one of so many parts of their boss is left, all of them go for whoever has done that.
+const BADLY_HURT: u16 = 3;
 /// So many of a hundred times that they look they shoot on their way.
 const ENOUGH: u32 = 5;
 
@@ -94,6 +100,10 @@ impl Enemy {
         let post = self.post(around);
         let last = self.stalk.last;
         let way = flat(post - last);
+        if self.shields(around) {
+            let before = flat(last - post).normalized() * BEFORE.min(way.length() * 0.5);
+            return (post + before, SHIELDS);
+        }
         if self.boss(around).is_none() || way.length() > GOES_ROUND {
             let ahead = flat(last - post).normalized() * (SPREADS / 3.0);
             return (post + ahead, SPREADS);
@@ -107,9 +117,26 @@ impl Enemy {
         (last + to * OFF, OFF / 2.0)
     }
 
+    /// Whether it stands before somebody who keeps to a place.
+    fn shields(&self, around: &Around) -> bool {
+        self.boss(around).is_some_and(|boss| boss.kind.keeps > 0)
+    }
+
+    /// Whether whoever it stands before is badly hurt. Then nothing holds it back.
+    fn avenges(&self, around: &Around) -> bool {
+        let boss = self.boss(around).filter(|boss| boss.kind.keeps > 0);
+        boss.is_some_and(|boss| {
+            let left = |health: &crate::health::Health| health.left(crate::health::Limb::Torso);
+            left(&boss.health) < left(&boss.kind.health) / BADLY_HURT
+        })
+    }
+
     /// Whether to run at somebody who cannot shoot back just now. Every other one does, and the others keep
     /// them down.
-    fn pushes(&self, whom: &Whom, away: f32) -> bool {
+    fn pushes(&self, around: &Around, whom: &Whom, away: f32) -> bool {
+        if self.avenges(around) && self.stalk.is_fresh(WARY) {
+            return away > BESIDE / 2.0;
+        }
         let boss = self.stalk.party != 0 && self.kind.tracks;
         boss && self.number % 2 == 0
             && whom.is_busy
@@ -142,11 +169,12 @@ impl Enemy {
         let knows = self.stalk.knows();
         let is_in_reach = knows && away <= self.kind.attack.reach;
         // Whoever is hit gets out of sight, unless they are on their way already.
-        if self.stalk.is_hit && !matches!(self.mood, Mood::Hunting | Mood::WindingUp) {
+        let ducks = !self.shields(around);
+        if ducks && self.stalk.is_hit && !matches!(self.mood, Mood::Hunting | Mood::WindingUp) {
             return self.duck(around, rng);
         }
         let is_free = matches!(self.mood, Mood::Hunting | Mood::Stalking | Mood::Searching);
-        if is_time && is_free && self.pushes(whom, away) {
+        if is_time && is_free && self.pushes(around, whom, away) {
             self.goal = self.stalk.last;
             if self.mood != Mood::Hunting {
                 self.become_(Mood::Hunting);
@@ -167,7 +195,7 @@ impl Enemy {
             }
             Mood::Hunting | Mood::Stalking => {
                 let is_enough = away < CLOSE || is_time && rng.below(100) < ENOUGH;
-                let is_enough = is_enough && !self.pushes(whom, away);
+                let is_enough = is_enough && !self.pushes(around, whom, away);
                 if is_in_reach && is_enough && !self.is_blocked(around, whom) {
                     return self.take_aim(events);
                 }

@@ -13,13 +13,11 @@ use backup_sim::raid::Raid;
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
 
-const BOSSES: [(&str, &str); 7] = [
+const BOSSES: [(&str, &str); 5] = [
     ("factory", "breaker_a"),
     ("factory", "gunner_a"),
     ("forest", "breaker_b"),
     ("forest", "gunner_b"),
-    ("dam", "breaker_b"),
-    ("dam", "gunner_b"),
     ("quarry", "raw_tank"),
 ];
 const PROOF: [Armour; 4] = [Armour {
@@ -117,9 +115,6 @@ fn he_gets_near_enough_to_most_places() {
         ("forest", "breaker_b", 0.90),
         ("factory", "gunner_a", 0.97),
         ("forest", "gunner_b", 0.90),
-        // Not into the galleries and the stairs, which no other boss would fit into either.
-        ("dam", "breaker_b", 0.55),
-        ("dam", "gunner_b", 0.65),
         // Through all of the mines.
         ("quarry", "raw_tank", 0.95),
     ] {

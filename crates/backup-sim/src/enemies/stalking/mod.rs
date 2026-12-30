@@ -121,7 +121,7 @@ pub(super) struct Stalk {
     party: u8,
     bullet: Option<Bullet>,
     /// Where guards and those they guard belong.
-    post: Option<Vec3>,
+    pub(super) post: Option<Vec3>,
     shell: Option<Shell>,
     bides: Bides,
 }
@@ -273,6 +273,7 @@ impl Enemy {
     pub(crate) fn at_post(mut self) -> Self {
         let role = self.kind.stalks.map(|stalks| stalks.role);
         let stays = matches!(role, Some(Role::Guard { .. } | Role::Leader { .. }));
+        let stays = stays || self.kind.keeps > 0;
         self.stalk.post = stays.then_some(self.position);
         self
     }

@@ -47,6 +47,7 @@ fn fighter(faction: Option<Faction>) -> Kind {
         stalks: None,
         calls: None,
         air: 0,
+        keeps: 0,
         attack: Attack {
             reach: 12.0,
             wind_up: 30,
@@ -65,6 +66,7 @@ fn fighter(faction: Option<Faction>) -> Kind {
             charge: None,
             quake: None,
             stamp: None,
+            current: None,
         },
     }
 }

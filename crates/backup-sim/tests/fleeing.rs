@@ -49,6 +49,7 @@ fn deer() -> Kind {
         stalks: None,
         calls: None,
         air: 0,
+        keeps: 0,
         attack: Attack {
             reach: 1.0,
             wind_up: 1,
@@ -67,6 +68,7 @@ fn deer() -> Kind {
             charge: None,
             quake: None,
             stamp: None,
+            current: None,
         },
     }
 }

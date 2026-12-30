@@ -242,7 +242,15 @@ impl Raid {
         self
     }
 
-    /// The same for every enemy who is there already.
+    /// What the moves of the enemies who are there already run on is broken. To try things out with.
+    pub fn with_broken_tanks(mut self) -> Self {
+        for one in self.state.enemies.iter_mut().flatten() {
+            one.break_tank();
+        }
+        self
+    }
+
+    /// Every enemy who is there already has only so much left of a limb, or as much as there is of it.
     pub fn with_hurt_enemies(mut self, limb: Limb, left: u16) -> Self {
         for enemy in self.state.enemies.iter_mut().flatten() {
             let whole = enemy.kind().health.left(limb);

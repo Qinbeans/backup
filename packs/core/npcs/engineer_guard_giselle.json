@@ -1,0 +1,47 @@
+{
+  "extends": "core:engineer_guard",
+  "_": "One of those who come with the Engineer. Comes closest.",
+  "id": "engineer_guard_giselle",
+  "equipped": {
+    "item": "core:giselle",
+    "fitted": {
+      "sight": "core:maelstrom_venim",
+      "barrel": "core:giselle_barrel",
+      "handguard": "core:giselle_handguard",
+      "muzzle": "core:shurfire_prong",
+      "silencer": "core:shurfire_hush",
+      "stock": "core:giselle_stock",
+      "grip": "core:giselle_grip",
+      "trigger": "core:giselle_trigger",
+      "bolt": "core:feather_bolt",
+      "charging_handle": "core:giselle_handle",
+      "left": "core:shurfire_torch",
+      "under": "core:finger_stop"
+    },
+    "loot": 100
+  },
+  "inventory": [
+    {
+      "item": "core:stanag_magazine_armour_piercing",
+      "pattern": ["core:5_56_armour_piercing"],
+      "loot": 100
+    },
+    {
+      "item": "core:stanag_magazine_armour_piercing",
+      "pattern": ["core:5_56_armour_piercing"],
+      "loot": 100
+    },
+    {"item": "core:5_56_armour_piercing", "loot": 100, "count": [20, 20]},
+    {"item": "core:medkit", "loot": 100},
+    {"item": "core:bandage", "loot": 100}
+  ],
+  "attack": {
+    "reach": 28,
+    "wind_up_ms": 1400,
+    "recover_ms": 800,
+    "damage": 25,
+    "hits": 72,
+    "shots": 3,
+    "between_ms": 190
+  }
+}

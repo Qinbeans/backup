@@ -9,7 +9,7 @@ use std::thread;
 use anyhow::{Context, Result};
 use backup_recording::{Begin, Recorded};
 use backup_sim::character::Stats;
-use backup_sim::enemies::Mood;
+use backup_sim::enemies::{Mood, is_live};
 use backup_sim::health::{Armour, Health, Limb, Wound};
 use backup_sim::injuries::Sway;
 use backup_sim::level::collision::Body;
@@ -82,6 +82,8 @@ pub const NAME: &str = "raid";
 
 /// How much of the usual field of view is left while aiming.
 const CLOSER: f32 = 0.72;
+/// So far around whoever plays one sees current jump out of a floor, in metres.
+const SPARKS: f32 = 7.0;
 
 /// Degrees that the view tilts when leaning over all the way.
 const ROLL: f32 = 10.0;
@@ -1907,6 +1909,25 @@ impl Playing {
                 self.flames.vent(at, enemy.middle(), delta);
             }
             let attack = enemy.kind().attack;
+            if let Some(current) = attack.current {
+                // As a warning there are few of them, and then all that is live around the one who plays spits.
+                let much = match enemy.mood {
+                    Mood::Bracing => 0.3,
+                    Mood::Quaking => 1.0,
+                    _ => 0.0,
+                };
+                let near = now.players[self.me].position;
+                for _ in 0..self.flames.clouds(delta * much) {
+                    let mut off = || self.flames.aside() * SPARKS;
+                    let over = near + Vec3::new(off(), 1.2 + off() * 0.4, off());
+                    let level = self.raid.level();
+                    let ground = level.first_hit(over, Vec3::new(0.0, -1.0, 0.0)).at;
+                    let is_near = (ground - enemy.position).length() <= current.reach;
+                    if is_near && is_live(level, ground) {
+                        self.flames.spark(ground);
+                    }
+                }
+            }
             let runs = match enemy.mood {
                 Mood::Quaking => attack.quake,
                 Mood::Stamping => attack.stamp,

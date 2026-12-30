@@ -65,6 +65,7 @@ fn kind(role: Role, sees: f32) -> Kind {
         flees: None,
         calls: None,
         air: 0,
+        keeps: 0,
         stalks: Some(Stalks {
             role,
             notices: 90,
@@ -92,6 +93,7 @@ fn kind(role: Role, sees: f32) -> Kind {
             charge: None,
             quake: None,
             stamp: None,
+            current: None,
         },
     }
 }

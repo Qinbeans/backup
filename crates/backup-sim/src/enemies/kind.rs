@@ -1,4 +1,4 @@
-use super::{Calls, Charge, Faction, Flees, HitBoxes, Quake, Spray, Stalks};
+use super::{Calls, Charge, Current, Faction, Flees, HitBoxes, Quake, Spray, Stalks};
 use crate::health::Health;
 use crate::level::collision::Body;
 use crate::protocol::MOST_ENEMIES;
@@ -20,6 +20,8 @@ pub struct Kind {
     /// Metres a second, while it knows of nobody and while it is after somebody.
     pub roams: f32,
     pub hunts: f32,
+    /// How far it goes from its own place, in metres, if it has one. 0 is anywhere.
+    pub keeps: u8,
     /// How far it can turn in a step.
     pub turns: u16,
     /// Metres from one footstep to the next, when it roams and when it hunts. The clips are made
@@ -85,6 +87,8 @@ pub struct Attack {
     pub quake: Option<Quake>,
     /// And if it stamps when somebody gets round it.
     pub stamp: Option<Quake>,
+    /// If it sends current through the floor as well.
+    pub current: Option<Current>,
 }
 
 /// No more rounds than this come before the same ones again in the magazine of an enemy.
@@ -121,10 +125,10 @@ impl Attack {
     }
 }
 
-wire!(struct Attack { reach, wind_up, recover, damage, limbs, penetration, hits, shots, between, noise, is_muffled, holds, pattern, spray, charge, quake, stamp });
+wire!(struct Attack { reach, wind_up, recover, damage, limbs, penetration, hits, shots, between, noise, is_muffled, holds, pattern, spray, charge, quake, stamp, current });
 wire!(struct Load { round, damage, penetration, speed, glows });
 
-wire!(parts of Kind { faction, body, eyes, boxes, health, air, roams, hunts, turns, strides, weaves, flinches, staggers, sees, sees_in_dark, hears, tracks, startled, attack, flees, stalks, calls });
+wire!(parts of Kind { faction, body, eyes, boxes, health, air, roams, hunts, keeps, turns, strides, weaves, flinches, staggers, sees, sees_in_dark, hears, tracks, startled, attack, flees, stalks, calls });
 
 /// By its place among those that the other side knows, or in full the first time.
 impl Wire for Kind {

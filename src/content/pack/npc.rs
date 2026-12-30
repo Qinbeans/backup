@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use anyhow::{Context, Result, ensure};
 use backup_sim::STEP_RATE;
 use backup_sim::enemies::{
-    self, Calls, Charge, Faction, Flees, Guard, HitBox, HitBoxes, Kind, Load, Lobs, PATTERN, Quake,
-    Role, Serves, Spray, Stalks,
+    self, Calls, Charge, Current, Faction, Flees, Guard, HitBox, HitBoxes, Kind, Load, Lobs,
+    PATTERN, Quake, Role, Serves, Spray, Stalks,
 };
 use backup_sim::health::Health;
 use backup_sim::level::collision::Body;
@@ -206,6 +206,9 @@ struct Moves {
     /// How far to either side it swerves when it is after somebody, in degrees.
     #[serde(default)]
     weaves: f32,
+    /// How far it goes from its own place for somebody, in metres, if it comes to one with `place` in a raid.
+    #[serde(default)]
+    keeps: u8,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -249,6 +252,8 @@ struct Attack {
     quakes: Option<Quakes>,
     /// And if it stamps when somebody gets beside or behind it.
     stamps: Option<Quakes>,
+    /// If it sends current through all metal and wet floors as well.
+    current: Option<Live>,
     /// If it lets shells fly over what somebody hides behind, as only a leader does.
     lobs: Option<Lobbed>,
 }
@@ -269,6 +274,7 @@ impl Default for Attack {
             charges: None,
             quakes: None,
             stamps: None,
+            current: None,
             lobs: None,
         }
     }
@@ -301,14 +307,14 @@ struct Hunts {
     /// It goes somewhere else after so many shots.
     #[serde(default = "one")]
     leaves_after: u8,
+    /// How fast a stalker gets away, in metres a second.
+    flees: Option<f32>,
     /// Whoever guards a place or somebody, or is guarded, goes no further from there, in metres.
     keeps: Option<u8>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(rename_all = "snake_case")]
-    /// How fast a stalker gets away, in metres a second.
-    flees: Option<f32>,
 enum Hunting {
     Sniper,
     Hunter,
@@ -374,6 +380,32 @@ impl Quakes {
             wind_up: steps(self.wind_up_ms),
             lasts: steps(self.lasts_ms),
             every: steps(self.every_ms),
+            damage: self.damage,
+        }
+    }
+}
+
+/// Making floors live. How far away, how long the warning takes, how long it lasts, and how long until the next.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Live {
+    reach: f32,
+    wind_up_ms: u32,
+    lasts_ms: u32,
+    every_ms: u32,
+    /// How often it hurts whoever stands on one, and how much each time.
+    beats_ms: u32,
+    damage: u16,
+}
+
+impl Live {
+    fn rules(self) -> Current {
+        Current {
+            reach: self.reach,
+            wind_up: steps(self.wind_up_ms),
+            lasts: steps(self.lasts_ms),
+            every: steps(self.every_ms),
+            beats: steps(self.beats_ms),
             damage: self.damage,
         }
     }
@@ -503,6 +535,7 @@ impl Npc {
                 turns_per_second,
                 strides: [walks, runs],
                 weaves,
+                keeps: _,
             } = npc.moves;
             let Senses {
                 eyes, sees, hears, ..
@@ -545,8 +578,15 @@ impl Npc {
                     hears_shots,
                     leaves_after,
                     role,
+                    flees,
                     keeps,
                 } = hunts;
+                let is_fast = |flees: f32| (0.5..=10.0).contains(&flees);
+                ensure!(flees.is_none_or(is_fast), "hunts.flees");
+                ensure!(
+                    flees.is_none() || matches!(role, Hunting::Stalker),
+                    "hunts.flees: for stalkers"
+                );
                 let leads = matches!(role, Hunting::Leader);
                 ensure!(leads || npc.attack.hits.is_some(), "hunts: it has to shoot");
                 ensure!(
@@ -578,15 +618,8 @@ impl Npc {
             );
             let tank = npc.air.as_ref().map(|air| &air.part);
             let named = npc.guards.keys().chain(npc.weak.keys());
-                    flees,
             for part in named.chain(&npc.cover).chain(tank) {
                 let is_limb = npc.limbs.0.iter().flatten().any(|limb| limb == part);
-                let is_fast = |flees: f32| (0.5..=10.0).contains(&flees);
-                ensure!(flees.is_none_or(is_fast), "hunts.flees");
-                ensure!(
-                    flees.is_none() || matches!(role, Hunting::Stalker),
-                    "hunts.flees: for stalkers"
-                );
                 ensure!(is_limb, "guards, weak, cover, air: {part} is in no limb");
             }
             let is_plate = |plate: &Plate| plate.stops <= 100;
@@ -657,6 +690,25 @@ impl Npc {
                 ] {
                     let fits = value > 0.0 && value <= most;
                     ensure!(fits, "attack.{name}.{field} is {value}, up to {most}");
+                }
+            }
+            if let Some(live) = npc.attack.current {
+                ensure!(
+                    npc.air.is_some()
+                        && npc.attack.charges.is_none()
+                        && npc.attack.quakes.is_none()
+                        && npc.hunts.is_none(),
+                    "attack.current: for one with air, that neither charges, quakes nor hunts"
+                );
+                for (field, value, most) in [
+                    ("reach", live.reach, 100.0),
+                    ("wind_up_ms", live.wind_up_ms as f32, 10_000.0),
+                    ("lasts_ms", live.lasts_ms as f32, 60_000.0),
+                    ("every_ms", live.every_ms as f32, 60_000.0),
+                    ("beats_ms", live.beats_ms as f32, 10_000.0),
+                ] {
+                    let fits = value > 0.0 && value <= most;
+                    ensure!(fits, "attack.current.{field} is {value}, up to {most}");
                 }
             }
             if let Some(air) = &npc.air {
@@ -734,7 +786,7 @@ impl Npc {
     }
 
     pub fn quakes(&self) -> bool {
-        self.attack.quakes.is_some()
+        self.attack.quakes.is_some() || self.attack.current.is_some()
     }
 
     /// The part that is its tank, and the one that is there once that is broken.
@@ -1030,6 +1082,7 @@ impl Npc {
             health: Health::new(self.health.0, armour).with_plates(plates),
             roams: self.moves.roams,
             hunts: self.moves.hunts,
+            keeps: self.moves.keeps,
             turns: turns(self.moves.turns_per_second),
             strides: self.moves.strides,
             weaves: Turn::from_degrees(self.moves.weaves).0,
@@ -1075,6 +1128,7 @@ impl Npc {
                 }),
                 quake: self.attack.quakes.map(Quakes::rules),
                 stamp: self.attack.stamps.map(Quakes::rules),
+                current: self.attack.current.map(Live::rules),
             },
         })
     }

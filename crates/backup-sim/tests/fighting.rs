@@ -57,6 +57,7 @@ fn bandit() -> Kind {
         stalks: None,
         calls: None,
         air: 0,
+        keeps: 0,
         attack: Attack {
             reach: 1.4,
             wind_up: 40,
@@ -75,6 +76,7 @@ fn bandit() -> Kind {
             charge: None,
             quake: None,
             stamp: None,
+            current: None,
         },
     }
 }
@@ -1053,6 +1055,7 @@ fn quick_shot() -> Kind {
         stalks: None,
         calls: None,
         air: 0,
+        keeps: 0,
         attack,
         ..bandit()
     }
@@ -1189,6 +1192,7 @@ fn fire_burns_everybody_who_stands_in_it() {
         stalks: None,
         calls: None,
         air: 0,
+        keeps: 0,
         attack: Attack {
             reach: 5.0,
             wind_up: 20,

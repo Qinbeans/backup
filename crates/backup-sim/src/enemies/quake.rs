@@ -81,6 +81,10 @@ impl Enemy {
         self.kind.air > 0 && self.air == 0
     }
 
+    pub(crate) fn break_tank(&mut self) {
+        self.air = 0;
+    }
+
     /// Whether it holds before it what it hides behind.
     pub fn is_covered(&self) -> bool {
         !matches!(

@@ -17,12 +17,22 @@ const LOW_CEILING: i32 = 13;
 const WIDE: i32 = 5;
 const BRIDGE: Span = (124, 130);
 const TERRACE: Span = (84, 90);
+/// Where water stands on its floor: the middle of each, and how far it gets along x and z.
+const PUDDLES: [[i32; 4]; 4] = [
+    [119, 71, 5, 3],
+    [108, 68, 3, 2],
+    [135, 76, 6, 3],
+    [146, 77, 2, 3],
+];
 
 pub fn build(level: &mut Level) {
     level.fill([90, 0, 60], [170, 24, 84], Block::Concrete);
     hollow(level, [X.0, HALL, Z.0], [X.1, CEILING, Z.1], Block::Tile);
     for (x, z) in [(112, 76), (128, 70), (143, 70)] {
         turbine(level, x, z);
+    }
+    for puddle in PUDDLES {
+        wet(level, puddle);
     }
     catwalks(level);
     // The crane stopped here.
@@ -48,6 +58,17 @@ fn turbine(level: &mut Level, x: i32, z: i32) {
                 let (x, z) = (x + dx, z + dz);
                 level.fill([x, HALL + from, z], [x + 1, HALL + to, z + 1], block);
             }
+        }
+    }
+}
+
+/// Water that has run out of a turbine.
+fn wet(level: &mut Level, [x, z, long, wide]: [i32; 4]) {
+    for (dx, dz) in (-long..=long).flat_map(|dx| (-wide..=wide).map(move |dz| (dx, dz))) {
+        let is_in = dx * dx * wide * wide + dz * dz * long * long <= long * long * wide * wide;
+        let floor = [x + dx, HALL - 1, z + dz];
+        if is_in && level.block(floor) == Block::Tile {
+            level.fill(floor, floor.map(|n| n + 1), Block::WetFloor);
         }
     }
 }
