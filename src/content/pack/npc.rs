@@ -596,7 +596,7 @@ impl Npc {
             } = npc.senses;
             for (field, value, most) in [
                 ("voxel", npc.voxel, 0.25),
-                ("gun_size", npc.gun_size, 2.0),
+                ("gun_size", npc.gun_size, 2.5),
                 ("moves.half_width", half_width, 0.45),
                 ("moves.height", height, 4.0),
                 ("moves.roams", roams, 10.0),
@@ -941,6 +941,13 @@ impl Npc {
         placeholders::gun(item, fitted)
     }
 
+    /// The same, unless it is only swung.
+    pub fn fires(&self) -> Result<Option<Gun>> {
+        let gun = self.gun()?;
+        let is_swung = gun.as_ref().map(Gun::is_swung).transpose()?;
+        Ok(gun.filter(|_| is_swung == Some(false)))
+    }
+
     /// The folder of the magazine that is in that gun: the first of those it has with it that go in.
     pub fn magazine(&self) -> Result<Option<String>> {
         let Some(gun) = self.gun()? else {
@@ -1125,7 +1132,7 @@ impl Npc {
             false => Region::ALL.map(|region| self.attack.limbs.get(&region).copied().unwrap_or(0)),
         };
         let Protection { armour, plates } = self.protection()?;
-        let gun = self.gun()?;
+        let gun = self.fires()?;
         let under = gun.as_ref().map_or(Ok(None), Gun::under)?;
         let gun = gun.map(|gun| gun.rules()).transpose()?;
         let launches = self.launches.as_ref();

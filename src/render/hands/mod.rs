@@ -16,6 +16,7 @@ pub mod silencer;
 pub mod smoke;
 #[cfg(test)]
 mod smooth;
+mod swinging;
 mod throwing;
 
 use anyhow::Result;
@@ -40,6 +41,7 @@ use dot::Eye;
 pub use dot::Through;
 use gun::Gun;
 pub use motion::Motion;
+use swinging::Swung;
 
 /// At the hip and at the eye.
 const FIELD_OF_VIEW: [f32; 2] = [50.0, 38.0];
@@ -126,6 +128,8 @@ pub struct Hands {
     arms: Arms,
     thrower: throwing::Thrower,
     guns: [Option<Gun>; 2],
+    /// What is there instead of a gun and only swung.
+    swung: [Option<Swung>; 2],
     /// How much of the light for looking a gun over is on it, from 0 to 1.
     lit: f32,
     /// Of a scope, as it is shown.
@@ -161,14 +165,9 @@ impl Hands {
         camera.set_fine(true);
         let shader = WorldShader::new()?;
         let arms = Arms::new(gloves, looks, &camera, &shader, manager)?;
-        let gun = |number: usize| {
-            let gun = guns[number].as_ref();
-            gun.map(|gun| Gun::new(number, gun, &camera, &shader, manager))
-                .transpose()
-        };
-        let [first, second] = [gun(0), gun(1)];
-        Ok(Self {
-            guns: [first?, second?],
+        let mut hands = Self {
+            guns: [None, None],
+            swung: [None, None],
             arms,
             thrower: throwing::Thrower::new(&camera, &shader, manager)?,
             camera,
@@ -176,7 +175,11 @@ impl Hands {
             lit: 0.0,
             zoom: 1.0,
             last: None,
-        })
+        };
+        for (place, gun) in guns.iter().enumerate() {
+            hands.carry(place, gun.as_ref(), manager)?;
+        }
+        Ok(hands)
     }
 
     /// Have this gun in one of the two places from now on, or none.
@@ -185,8 +188,18 @@ impl Hands {
         if let Some(gun) = self.guns[place].take() {
             gun.leave(&self.camera);
         }
-        let gun = gun.map(|gun| Gun::new(place, gun, &self.camera, &self.shader, manager));
-        self.guns[place] = gun.transpose()?;
+        if let Some(swung) = self.swung[place].take() {
+            swung.leave(&self.camera);
+        }
+        let Some(gun) = gun else {
+            return Ok(());
+        };
+        let (camera, shader) = (&self.camera, &self.shader);
+        if gun.is_swung()? {
+            self.swung[place] = Some(Swung::new(place, gun, camera, shader, manager)?);
+        } else {
+            self.guns[place] = Some(Gun::new(place, gun, camera, shader, manager)?);
+        }
         Ok(())
     }
 
@@ -323,6 +336,13 @@ impl Hands {
                     gun.hide();
                     gun.cool(delta);
                 }
+                None => {}
+            }
+        }
+        for (i, swung) in self.swung.iter().enumerate() {
+            match swung {
+                Some(swung) if i == holding.out => swung.show(&moment, tint, &mut self.arms),
+                Some(swung) => swung.hide(),
                 None => {}
             }
         }

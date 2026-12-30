@@ -22,6 +22,7 @@ from dna import SOUNDS as DNA
 from echo import PLACES, echo
 from eight_six import SOUNDS as EIGHT_SIX
 from guns import SOUNDS, case
+from hammer import SOUNDS as SWUNG
 from injuries import MASKED
 from injuries import SOUNDS as INJURIES
 from k_rifles import SOUNDS as K_RIFLES
@@ -94,6 +95,10 @@ def main(out):
     for k in range(3):
         save(out / "sounds/search", f"rustle_{k + 1}", rustle(seed("rustle", k)), 0.35)
         save(out / "sounds/search", f"round_{k + 1}", round_click(seed("round", k)), 0.30)
+    for thing, sounds in SWUNG.items():
+        for name, (make, count, loud) in sounds.items():
+            for k, n in enumerate(names(name, count)):
+                save(out / "weapons" / thing / "sounds", n, make(seed(thing, name, k)), loud)
     for folder, sounds in (("strike", STRIKE), ("blasts", BLASTS)):
         for name, (make, count, loud) in sounds.items():
             for k, n in enumerate(names(name, count)):

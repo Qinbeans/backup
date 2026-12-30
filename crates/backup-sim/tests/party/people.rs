@@ -156,6 +156,7 @@ pub fn loadout(damage: u16) -> Loadout {
         again: None,
         canted: None,
         magnifier: None,
+        swing: None,
         grams: 900,
         check: 60,
         settings: 1,

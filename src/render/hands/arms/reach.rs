@@ -21,6 +21,8 @@ const BACK: Vec3 = Vec3::new(0.0, 0.0, 1.0);
 const STRETCHED: f32 = 0.995;
 /// The elbow moves with the wrist, and the wrist with how the hand is turned: how often that is done again.
 const ROUNDS: usize = 6;
+/// The same for a fist around a haft, which can only turn around that.
+const TURNS: usize = 10;
 /// So much of the way is gone each time. With all of it a hand swings past its place and back for ever.
 const PART: f32 = 0.7;
 
@@ -52,6 +54,34 @@ pub fn along(side: Side, rather: Vec3, wrist: Vec3, at: Vec3, turn: Rotation) ->
     (0..ROUNDS).fold(turn, |turn, _| {
         turn.then(Rotation::of_one(bent(side, rather, wrist, at, turn) * PART))
     })
+}
+
+/// How a fist is turned around a haft that goes this way through it: so that its forearm is behind it, however it
+/// is swung. `wrist` is where that is at rest, with the haft upright, and `forearm` gives the way from there to the
+/// elbow, for a wrist that is so far from the middle of the fist.
+pub fn around(side: Side, wrist: Vec3, haft: Vec3, forearm: impl Fn(Vec3) -> Vec3) -> Rotation {
+    let mut behind = side.of_right(Vec3::new(0.2, -0.4, 0.9)).normalized();
+    let mut turn = Rotation::NONE;
+    for _ in 0..TURNS {
+        let back = (behind - haft * behind.dot(haft)).normalized();
+        turn = Rotation::of_axes([haft.cross(back), haft, back]);
+        let forearm = forearm(turn.turn(wrist)).normalized();
+        behind = (behind + (forearm - behind) * PART).normalized();
+    }
+    turn
+}
+
+/// The way from the wrist of whoever plays to their elbow, if that would rather be there.
+pub fn forearm(side: Side, rather: Vec3, wrist: Vec3) -> Vec3 {
+    joints(side, rather, wrist)[0] - wrist
+}
+
+/// How many degrees the wrist of a fist is bent that is turned like that.
+#[cfg(test)]
+pub fn bends(side: Side, rather: Vec3, wrist: Vec3, at: Vec3, turn: Rotation) -> f32 {
+    let own = turn.turn(wrist.normalized());
+    let forearm = arm(side, rather, at + turn.turn(wrist))[0].turn.turn(BACK);
+    own.dot(forearm).clamp(-1.0, 1.0).acos().to_degrees()
 }
 
 /// The turn from where a hand would like its forearm to where that is, as one.

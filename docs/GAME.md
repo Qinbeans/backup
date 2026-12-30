@@ -83,6 +83,12 @@ to 10.
   parts, the DTT G9 (cheap and rough), the DTT SMG9 (dear and smooth), the DTT Mk7 and the DTT HYNA, which needs the Second cut bolt.
   The numbers above are the DTT AR15's. Raiders carry one now and then. Which real guns take one is in
   [research/2026-12-28-double-tap-triggers.md](research/2026-12-28-double-tap-triggers.md).
+- **The Breaker's hammer is only swung** (asked for, since 0.8.0). He always leaves it, no trader sells it, and it is
+  worth 6800. It is carried like a gun, weighs 8.6 kg and takes 5 x 2 tiles. The fire key swings it, and so does V: back over
+  the right shoulder, down across the view, and a moment until it is up again, 1.6 seconds in all, of which it lands
+  after 0.8. It reaches 2 metres, does 110 to a torso and pushes hard enough that everybody but a boss staggers. Each
+  swing costs a third of one's breath, and without that it takes half as long again and does half as much. There is
+  nothing to load, aim or fit to it.
 - **V strikes with the gun in hand**, whichever it is, also an empty one or one with its stock folded. It is
   for whoever is too close to shoot: it reaches 1.3 metres from the eye and lands after half its time, 0.45
   seconds for a light gun and 0.6 for a heavy one. It does 25 to 31 by weight, a tenth more to a head, and
@@ -743,7 +749,7 @@ All of them are people, but for the UGVs, which somebody built in the works. Eac
   Every heavy hit is announced for as long as before. What makes them hard is who comes with them and how far they get: the
   Breaker runs at whoever is 5 to 22 metres away, every 5 seconds, the Gunner fires from 30 metres, and Rick's shells come every 4.2 seconds.
 - **No bar shows how much a boss has left.** One sees it, as with everybody: they heave, limp and shake.
-- **They have the best to take,** each something of their own: the Breaker the largest pack there is, the Gunner his XRC with a drum of 7.62
+- **They have the best to take,** each something of their own: the Breaker his hammer and the largest pack there is, the Gunner his XRC with a drum of 7.62
   that goes through armour, Rick the launcher and its rounds,
   and Raw Tank his guards' guns, plates and helmets.
 

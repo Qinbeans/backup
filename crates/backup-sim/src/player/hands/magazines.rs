@@ -32,6 +32,18 @@ pub enum Fullness {
 }
 
 impl Magazine {
+    /// What is in something that takes none.
+    pub const NOTHING: Self = Self {
+        kind: 0,
+        holds: 0,
+        rounds: 0,
+        round: 0,
+        mixed: Mixed::NONE,
+        change: 100,
+        raise: 100,
+        id: None,
+    };
+
     /// Everything about it as one number, which is never 0.
     pub(super) fn number(self) -> u32 {
         let round = self.round.saturating_add(1);

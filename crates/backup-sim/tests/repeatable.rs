@@ -95,6 +95,7 @@ fn loadout() -> Loadout {
         grip: 0,
         barrel: 0,
         is_whole: true,
+        swing: None,
         fold: Some(backup_sim::player::Fold {
             takes: 40,
             aim: 80,
@@ -331,7 +332,7 @@ fn is_the_same_in_every_build() {
     });
     assert_eq!(
         (sums.last(), hits),
-        (Some(&16_739_442_680_288_740_428), 9_209_078_842_859_970_861)
+        (Some(&18_003_233_549_299_050_268), 9_209_078_842_859_970_861)
     );
 }
 

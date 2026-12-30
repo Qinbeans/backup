@@ -217,6 +217,7 @@ fn loadout() -> Loadout {
         again: None,
         canted: None,
         magnifier: None,
+        swing: None,
         grams: 700,
     };
     Loadout {

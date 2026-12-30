@@ -60,6 +60,7 @@ pub const PISTOL: Weapon = Weapon {
     again: None,
     canted: None,
     magnifier: None,
+    swing: None,
     grams: 900,
 };
 pub const AUTOMATIC: Weapon = Weapon {

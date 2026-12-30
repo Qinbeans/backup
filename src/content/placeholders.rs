@@ -18,6 +18,7 @@ mod rifles;
 mod rounds;
 mod scopes;
 mod shotguns;
+mod swung;
 mod tracers;
 mod versions;
 
@@ -1486,6 +1487,7 @@ fn base() -> impl Iterator<Item = &'static Thing> {
         eight_six::THINGS,
         explosives::THINGS,
         launchers::THINGS,
+        swung::THINGS,
         long_rifles::THINGS,
         nine_by_39::THINGS,
         night::THINGS,
@@ -1688,7 +1690,7 @@ pub fn catalogue() -> Result<Catalogue> {
         let shape = weapon.as_ref().and(thing.model).map(Shape::load);
         let shape = shape.transpose()?;
         let calibre = match &weapon {
-            Some(weapon) => Some(weapon.calibre.clone()),
+            Some(weapon) => weapon.swing.is_none().then(|| weapon.calibre.clone()),
             None => {
                 let muzzle = part(thing)?.and_then(|part| part.muzzle);
                 muzzle.map(|muzzle| muzzle.calibre()).transpose()?
@@ -1830,7 +1832,13 @@ pub fn comes_with(kind: &str) -> Result<BTreeMap<String, &'static str>> {
 
 /// Whether it is a gun.
 pub fn is_gun(kind: &str) -> bool {
-    thing(kind).is_some_and(|thing| thing.worn == Some(Worn::Weapon))
+    thing(kind).is_some_and(|thing| thing.worn == Some(Worn::Weapon)) && !swung::is(kind)
+}
+
+/// What it does if it is carried like a gun but only swung.
+pub fn swing(kind: &str) -> Option<pack::Swing> {
+    let folder = thing(kind).filter(|_| swung::is(kind))?.model?;
+    pack::Weapon::load(folder).ok()?.swing
 }
 
 /// Whether it is what a gun comes with, as a piece of its own model.
@@ -1903,10 +1911,10 @@ pub fn everything(catalogue: &Catalogue) -> Result<Stash> {
     Ok(stash)
 }
 
-/// The kinds that can be worn as a weapon.
+/// The kinds of guns. What is only swung is worn like them and is none: see [`swing`].
 pub fn weapons() -> impl Iterator<Item = &'static str> {
-    let weapons = things().filter(|t| t.worn == Some(Worn::Weapon));
-    weapons.map(|thing| thing.id)
+    let guns = things().filter(|thing| is_gun(thing.id));
+    guns.map(|thing| thing.id)
 }
 
 /// What it does for somebody who is hurt, if that is what it is for.

@@ -48,7 +48,7 @@ unless you put things on other keys:
 | Right mouse button | hold to aim |
 | R | tap to reload, hold to check how much is loaded |
 | B | turn the fire selector to its next position: safe, semi, pump, auto or a burst, whatever the gun has |
-| V | melee: strike whoever is right in front of you with the gun in your hands. It works with an empty one, too, and costs breath |
+| V | melee: strike whoever is right in front of you with the gun in your hands. It works with an empty one, too, and costs breath. The Breaker's hammer is swung with the fire key as well |
 | X | set the sight: the next zoom of a scope, or how bright its dot is or whether it has its ring |
 | Wheel | while aiming: up for a closer zoom or a brighter dot, down for the opposite |
 | G | while aiming: go to the canted sight, if there is one on the gun, or back to the main one |

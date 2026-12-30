@@ -68,6 +68,30 @@ pub struct Command {
 }
 
 impl Command {
+    /// What it means to somebody who has a hammer in their hands and no gun: the trigger swings it, and
+    /// all else that one does with a gun is nothing.
+    pub(crate) fn with_a_swing(self) -> Self {
+        Self {
+            strike: self.strike || self.fire,
+            aiming: false,
+            fire: false,
+            mode: false,
+            reload: false,
+            look_over: false,
+            count: false,
+            chamber: false,
+            adjust: false,
+            canted: false,
+            magnifier: false,
+            turn: 0,
+            elevate: 0,
+            fold: false,
+            under: false,
+            light: false,
+            ..self
+        }
+    }
+
     /// Everything in it as numbers, to compare it by.
     pub(crate) fn numbers(&self) -> [u32; 3] {
         let Self {

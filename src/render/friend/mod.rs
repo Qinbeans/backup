@@ -14,6 +14,7 @@ use backup_sim::protocol::Event;
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Manager, Mesh3D};
 
+use super::body::swinging::{self, Grasped};
 use super::body::{Body, Dress, Front};
 use super::creature::{FIRE, FLASHES, GLOW};
 use super::hands::CANTED_BY;
@@ -288,11 +289,14 @@ impl Friend {
         put_away.for_each(Silencer::hide);
         let [yaw, pitch] = moment.looks();
         let has_gun = armed.front.is_some();
+        let is_swung = has_gun && player.hands.is_swung();
+        let swings = is_swung.then(|| swinging::held(player, pose::lies(player)));
         let seen = Seen {
             player,
             yaw,
             pitch,
             has_gun,
+            swings,
             // Whoever joins later has not seen it.
             dead: (player.health.is_dead()).then(|| self.died.map_or(f32::MAX, since)),
             since_hurt: self.hurt.map_or(f32::MAX, since),
@@ -302,7 +306,13 @@ impl Friend {
         let mut moved = pose::of(&armed.body.shape, seen);
         // They look through the sight at its side.
         let rolled = CANTED_BY * player.hands.aimed() * player.hands.canted();
-        if let Some(front) = &armed.front {
+        let mut grasped = Grasped::ALONE;
+        if let Some(held) = &swings {
+            if dead.is_none() {
+                let much = self.holds_on(player, false, time);
+                grasped = armed.body.swing(&mut moved, held, much);
+            }
+        } else if let Some(front) = &armed.front {
             let much = self.holds_on(player, dead.is_some(), time);
             let body = &armed.body;
             body.take_with_both(&mut moved, front.support, rolled, much);
@@ -312,7 +322,7 @@ impl Friend {
             .turn_goggles(&armed.body.shape, &mut moved, player.goggles);
         let turned = Rotation::about(1, -yaw);
         let stance = armed.body.stance(&moved, feet, turned);
-        let stance = stance.with_gun_rolled(rolled);
+        let stance = stance.with_gun_rolled(rolled).with_haft(grasped);
         let stance = stance.with_magnifier_aside(player.hands.aside());
         let lit = |at: Vec3, piece: &str| {
             let light = lights.at(at, (eye - at).normalized());

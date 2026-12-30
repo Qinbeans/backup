@@ -15,7 +15,7 @@ pub const FELL: &str = "You fell too far";
 
 /// An enemy who did this from so many metres away.
 pub fn enemy(npc: &Npc, how: Harm, metres: f32) -> String {
-    let gun = npc.gun().ok().flatten();
+    let gun = npc.fires().ok().flatten();
     line(&npc.name, how, gun.as_ref(), metres)
 }
 

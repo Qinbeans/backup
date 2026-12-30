@@ -351,6 +351,7 @@ fn torch() -> Weapon {
         again: None,
         canted: None,
         magnifier: None,
+        swing: None,
         grams: 900,
     }
 }
@@ -455,7 +456,7 @@ fn a_hunt_is_the_same_everywhere() {
     );
     assert_eq!(
         now.checksum(),
-        0x2772_aa43_c814_e549,
+        0x30dd_d956_0545_a949,
         "{:#018x}",
         now.checksum()
     );

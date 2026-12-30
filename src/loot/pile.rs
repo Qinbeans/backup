@@ -626,6 +626,22 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_breaker_always_leaves_his_hammer_and_it_can_be_carried_like_a_gun() {
+        for id in ["breaker_a", "breaker_b"] {
+            let npc = Npc::load(id).unwrap();
+            for seed in 0..12 {
+                let there = body(&npc, &holds(9, 9), seed);
+                let hammer = has(&there, "breakers_hammer").unwrap();
+                let mut model = Locker::unsaved().unwrap();
+                model.stash = there.things;
+                let own = model.gun(hammer).unwrap();
+                assert!(own.is_swung().unwrap() && npc.gun().unwrap() == Some(own));
+            }
+            assert!(npc.fires().unwrap().is_none(), "he shoots with nothing");
+        }
+    }
+
     /// The launcher is there, and what it fired is not.
     #[test]
     fn whoever_had_a_launcher_leaves_it_with_the_rounds_that_are_left() {

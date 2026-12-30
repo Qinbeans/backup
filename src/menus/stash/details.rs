@@ -1,7 +1,7 @@
 //! What there is to know about a thing: its numbers as they are in the pack, with what is
 //! fitted to it counted in, and the shape that they make on a radar diagram.
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use backup_sim::STEP_RATE;
 use backup_sim::player::{Loading, Mode};
 use backup_sim::raid::ZERO;
@@ -10,7 +10,7 @@ use backup_sim::utils::angle::Turn;
 
 use super::contents;
 use crate::content::pack::{
-    Again, Ammo, Changes, Dot, Handled, Item, Level, Magazine, POINT, Region, SIDES, Weapon,
+    Again, Ammo, Changes, Dot, Handled, Item, Level, Magazine, POINT, Region, SIDES, Swing, Weapon,
     calibre_name, first_dot,
 };
 use crate::content::placeholders::{self, Loads};
@@ -130,6 +130,8 @@ impl Details {
         let grams = heavy(locker, id);
         let mut details = if placeholders::weapons().any(|gun| gun == kind) {
             gun(locker, id)?
+        } else if let Some(swing) = placeholders::swing(kind) {
+            swung(kind, &swing)?
         } else {
             match placeholders::loads(kind) {
                 Some(Loads::Magazine(magazine, round)) => {
@@ -378,6 +380,27 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
             Some(lacks) => format!("It {lacks}. {}", weapon.description),
             None => weapon.description,
         },
+        fits: Vec::new(),
+    })
+}
+
+/// Of what is only swung. Nothing of it is on the diagram, which is about shots.
+fn swung(kind: &str, swing: &Swing) -> Result<Details> {
+    let folder = placeholders::looks(kind).model.context("it has no model")?;
+    let weapon = Weapon::load(folder)?;
+    Ok(Details {
+        name: weapon.name,
+        shape: None,
+        numbers: vec![
+            number("Used with", "both hands"),
+            number("Damage", swing.damage.to_string()),
+            number("Reach", format!("{:.1} m", swing.reach)),
+            number(
+                "A swing",
+                format!("{:.1} s", swing.takes_ms as f32 / 1000.0),
+            ),
+        ],
+        about: weapon.description,
         fits: Vec::new(),
     })
 }

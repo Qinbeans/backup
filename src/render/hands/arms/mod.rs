@@ -187,6 +187,26 @@ impl Arms {
         self.grasp.put_away();
     }
 
+    /// Show them as fists around a haft that goes this way through both of them. The right one comes first. One is
+    /// at the goggles instead while those are turned up or down.
+    pub fn swing(&mut self, fists: [Vec3; 2], haft: Vec3, elbows: [Vec3; 2], tint: Color) {
+        let mut hands = std::array::from_fn(|i| {
+            let (pose, side) = ([Pose::Fist, Pose::LeftFist][i], SIDES[i]);
+            let wrist = self.wrists[pose as usize];
+            let turn = reach::around(side, wrist, haft, |wrist| {
+                reach::forearm(side, elbows[i], fists[i] + wrist)
+            });
+            super::throwing::hand(pose, wrist, fists[i], turn)
+        });
+        if self.lifts.0 > 0.0 {
+            hands[1] = lifting(hands[1], self.lifts);
+        }
+        self.put(hands, elbows, tint);
+        self.shell.set_active(false);
+        self.big.set_active(false);
+        self.grasp.put_away();
+    }
+
     /// How a hand is turned that would be turned like this, with a straight wrist.
     pub fn along(
         &self,

@@ -135,7 +135,7 @@ impl Creature {
         let body = Body::new(dress(npc)?, None, &add)?;
         let name = format!("enemy {who}");
         let flash = || Flash::new(&name, FIRE, camera, shader, manager);
-        let muzzle = npc.gun()?.map(|carried| -> Result<Muzzle> {
+        let muzzle = npc.fires()?.map(|carried| -> Result<Muzzle> {
             let mut front = Front::of(&carried)?;
             front.muzzle = front.muzzle * npc.gun_size;
             Ok(Muzzle {

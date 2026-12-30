@@ -24,6 +24,11 @@ impl Rotation {
         turned
     }
 
+    /// What has these three axes afterwards. They stand at right angles to each other, and are one long.
+    pub fn of_axes(axes: [Vec3; 3]) -> Self {
+        Self(axes).back()
+    }
+
     /// This, and after it another.
     pub fn then(self, after: Self) -> Self {
         let column = |i: usize| Vec3::new(self.0[0][i], self.0[1][i], self.0[2][i]);

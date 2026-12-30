@@ -40,6 +40,11 @@ pub struct Gun {
 }
 
 impl Gun {
+    /// Whether it is not a gun at all, but something that is only swung.
+    pub fn is_swung(&self) -> Result<bool> {
+        Ok(pack::Weapon::load(self.folder)?.swing.is_some())
+    }
+
     /// With nothing on it, not even what it comes with.
     pub fn bare(folder: &'static str) -> Self {
         Self {
@@ -74,11 +79,19 @@ impl Gun {
             return self.at_rest().rules();
         }
         let weapon = pack::Weapon::load(self.folder)?;
+        let grams = self.grams().min(u16::MAX.into()) as u16;
+        if weapon.swing.is_some() {
+            // It goes over the shoulder in front of a wall, and does not have to be kept out of it.
+            return Ok(Weapon {
+                grams,
+                ..weapon.rules(&pack::Fitted::new())?
+            });
+        }
         let [grip, barrel] = [-weapon.handling.held[2], self.barrel()?].map(|m| m * 1000.0);
         Ok(Weapon {
             grip: grip as u16,
             barrel: barrel as u16,
-            grams: self.grams().min(u16::MAX.into()) as u16,
+            grams,
             ..weapon.rules(&self.items()?)?
         })
     }
