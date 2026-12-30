@@ -617,6 +617,12 @@ impl Locker {
         placeholders::count_grenades(near.map(|(_, packed)| packed.item.kind.as_str()))
     }
 
+    /// Whether there still is what they hold, if they are about to throw a grenade. It is one of those
+    /// within reach until it leaves the hand, so none of them may go anywhere else before.
+    pub fn has_in_hand(&self, held: Option<u8>) -> bool {
+        held.is_none_or(|kind| self.grenades()[usize::from(kind) % GRENADES] > 0)
+    }
+
     /// What comes along into a raid: the weapons and the armour that are worn. What they are
     /// loaded with is the [`Self::stock`].
     pub fn kit(&self) -> Kit {

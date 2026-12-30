@@ -1035,10 +1035,11 @@ impl Playing {
     fn search(&mut self, delta: f32, manager: &Manager) {
         let input = Input::read(manager, &self.stage.settings().keys);
         self.pointer = input.pointer;
+        let held = self.player().grenades.held();
         let Some(search) = &mut self.search else {
             return;
         };
-        search.update(&input, delta);
+        search.update(&input, held, delta);
         match search.swap() {
             Ok(Some((gun, sound))) => {
                 let (_, volume) = self.stage.settings().volumes();
