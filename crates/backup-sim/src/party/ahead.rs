@@ -183,7 +183,10 @@ impl Ahead {
             let eye = self.player.eye();
             let (fired, volley) = raid::fire(self.seed, self.who, shot, eye, &pointed);
             events.push(fired);
-            self.leaves.push(Leaves::Shot(Box::new(volley)));
+            // What goes off is only seen once it is there for everybody.
+            if shot.round.bursts.is_none() {
+                self.leaves.push(Leaves::Shot(Box::new(volley)));
+            }
         }
         if let Some(strike) = acts.strike {
             let eye = self.player.eye();

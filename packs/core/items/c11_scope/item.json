@@ -1,0 +1,10 @@
+{
+  "id": "c11_scope",
+  "name": "C11 scope",
+  "description": "Three times nearer, and it can be set for as far as one can see here.",
+  "price": 1100,
+  "tags": ["attachment", "main_sight"],
+  "model": "c11_scope.vox",
+  "dot": {"glass": [13, 13], "light": [24, 24, 24], "sets": [{"moa": 1.5, "ring": 24, "mark": "cross"}], "zoom": [3], "ranges_to_m": 600},
+  "changes": {"raise_ms": 1.1}
+}

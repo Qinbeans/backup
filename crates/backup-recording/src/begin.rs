@@ -1,6 +1,7 @@
 //! How a raid begins.
 
 use backup_sim::character::Stats;
+use backup_sim::explosives::{GRENADES, Grenades};
 use backup_sim::health::Armour;
 use backup_sim::player::{Begins, KINDS, Loaded, Loadout, MOST, Magazine, Magazines, Mixed};
 use backup_sim::time::{DAY, Time};
@@ -37,7 +38,7 @@ pub struct Begin {
     pub skipped: u8,
     /// The weapons in the loadout.
     pub guns: [Option<Gun>; 2],
-    /// Its weapons are not written down.
+    /// What its weapons and grenades are like is not written down.
     pub loadout: Loadout,
 }
 
@@ -55,6 +56,9 @@ impl Begin {
         } = self;
         let Loadout {
             weapons: _,
+            // It is known by what is on the gun.
+            under: _,
+            grenades,
             begins,
             dials,
             magazines,
@@ -94,6 +98,7 @@ impl Begin {
         to.extend(dials.as_flattened());
         write_magazines(to, magazines.iter());
         write_shells(to, shells);
+        to.extend(grenades.all());
         write_armour(to, armour);
         write_armour(to, plates);
         to.extend(stats.all());
@@ -129,10 +134,12 @@ impl Begin {
         }
         let loadout = Loadout {
             weapons: [None; 2],
+            under: [None; 2],
             begins,
             dials: [from.array()?, from.array()?],
             magazines: Magazines::new(read_magazines(from)?),
             shells: read_shells(from)?,
+            grenades: Grenades::new([None; GRENADES], from.array()?),
             armour: read_armour(from)?,
             plates: read_armour(from)?,
             stats: Stats::new(from.array()?).ok_or(Wrong::Broken("nobody has such stats"))?,

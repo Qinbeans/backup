@@ -14,6 +14,8 @@ const STAGGER: f32 = 4.0;
 /// What not everybody has.
 const SEARCH: &str = "search";
 
+const THROW: &str = "throw";
+
 const CLIPS: [&str; 6] = ["stand", "walk", "run", "startled", "hurt", "die"];
 
 /// Whether a model has all that its npc does.
@@ -42,10 +44,27 @@ pub fn check(shape: &Shape, npc: &Npc) -> Result<()> {
         false => &[],
     };
     let loads: &[&str] = if npc.reloads() { &["reload"] } else { &[] };
-    let clips = clips.chain(quakes).chain(stamps).chain(loads);
+    let throws: &[&str] = if npc.throws() { &[THROW] } else { &[] };
+    let clips = clips.chain(quakes).chain(stamps);
+    let clips = clips.chain(loads).chain(throws);
     clips
         .into_iter()
         .try_for_each(|name| shape.clip(name).map(drop))
+}
+
+/// The same for throwing a grenade. In the first second of that clip the arm goes back, however long it
+/// takes them, and then the grenade is gone.
+pub fn throws(enemy: &Enemy, has_thrown: bool, part: f32) -> Option<(&'static str, f32)> {
+    let since = f32::from(enemy.since) + part;
+    let seconds = match enemy.mood {
+        Mood::Throwing => {
+            let throws = enemy.kind().wits.throws?;
+            (since / f32::from(throws.wind_up.max(1))).min(1.0)
+        }
+        Mood::Recovering if has_thrown && !enemy.is_flinching() => 1.0 + since * STEP,
+        _ => return None,
+    };
+    Some((THROW, (seconds * POSES).floor() / POSES))
 }
 
 /// The clip, and how many seconds into it. `time` is what standing around goes by, and
@@ -88,6 +107,14 @@ pub fn of(
         // A second long, and it ends as it began.
         Mood::Spraying => ("spray", since.fract()),
         Mood::Bracing => ("brace", since),
+        // Below.
+        Mood::Throwing => (THROW, since),
+        // Its launcher up, as others aim, or as high as an arm goes.
+        Mood::Levelling if shape.clip("aim").is_ok() => ("aim", since),
+        Mood::Levelling => ("wind_up", since),
+        // Down on its heels with its head low, if it can, and else with an arm before it.
+        Mood::Ducking if shape.clip("duck").is_ok() => ("duck", since),
+        Mood::Ducking => ("hurt", 0.0),
         Mood::Lobbing => ("lob", since),
         Mood::Quaking => ("quake", since),
         Mood::Loading => ("reload", since),

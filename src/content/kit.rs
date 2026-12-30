@@ -83,6 +83,21 @@ impl Gun {
         })
     }
 
+    /// The launcher that hangs under it, with everything that it comes with.
+    pub fn launcher(&self) -> Result<Option<Self>> {
+        for item in self.fitted.values() {
+            if let Some(id) = pack::Item::load(item)?.launcher {
+                return placeholders::gun(&id, &BTreeMap::new());
+            }
+        }
+        Ok(None)
+    }
+
+    /// What the rules have to know about that one.
+    pub fn under(&self) -> Result<Option<Weapon>> {
+        self.launcher()?.map(|own| own.rules()).transpose()
+    }
+
     /// What it weighs with everything on it, and without a magazine.
     fn grams(&self) -> u32 {
         let fitted = self.fitted.values().copied();
@@ -129,6 +144,7 @@ impl Kit {
     pub fn rules(&self) -> Result<Loadout> {
         let [first, second] = &self.weapons;
         let weapon = |gun: &Option<Gun>| gun.as_ref().map(Gun::rules).transpose();
+        let under = |gun: &Option<Gun>| gun.as_ref().map_or(Ok(None), Gun::under);
         let magazine = |(id, round): &(&str, &str)| pack::Magazine::load(id)?.rules(round);
         let magazines = self.magazines.iter().map(magazine);
         let magazines = magazines.collect::<Result<Vec<_>>>()?;
@@ -142,6 +158,7 @@ impl Kit {
         let Protection { armour, plates } = self.armour;
         Ok(Loadout {
             weapons: [weapon(first)?, weapon(second)?],
+            under: [under(first)?, under(second)?],
             magazines: Magazines::new(magazines),
             shells,
             armour,

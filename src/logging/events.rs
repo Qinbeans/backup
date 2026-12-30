@@ -67,6 +67,12 @@ pub const CHAMBER_SEEN: &str = "chamber_seen";
 pub const SIGHT_SET: &str = "sight_set";
 pub const SCOPE_RANGED: &str = "scope_ranged";
 pub const FIRE_MODE_CHANGED: &str = "fire_mode_changed";
+/// Something went off: `what`, and where.
+pub const BLAST: &str = "blast";
+/// What the player does with a grenade: `what`.
+pub const GRENADE_HANDLED: &str = "grenade_handled";
+/// The trigger is that of the launcher under the gun from now on, or no longer: `is_under`.
+pub const LAUNCHER_CHOSEN: &str = "launcher_chosen";
 /// What an enemy does: `did`.
 pub const ENEMY_ACTED: &str = "enemy_acted";
 pub const ENEMY_WOUNDED: &str = "enemy_wounded";

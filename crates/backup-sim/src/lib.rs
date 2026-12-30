@@ -9,6 +9,7 @@
 
 pub mod character;
 pub mod enemies;
+pub mod explosives;
 pub mod health;
 pub mod injuries;
 pub mod level;

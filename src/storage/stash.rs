@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow, ensure};
 use backup_sim::character::Stats;
+use backup_sim::explosives::GRENADES;
 use backup_sim::health::{Health, Region};
 use backup_sim::player::{KINDS, Loaded, Magazine, Weapon};
 use backup_sim::stash::{
@@ -612,6 +613,12 @@ impl Locker {
             }
         }
         Ok(stock)
+    }
+
+    /// How many grenades of each kind are within reach.
+    pub fn grenades(&self) -> [u8; GRENADES] {
+        let near = self.stash.things().filter(|(_, p)| p.place.is_at_hand());
+        placeholders::count_grenades(near.map(|(_, packed)| packed.item.kind.as_str()))
     }
 
     /// What comes along into a raid: the weapons and the armour that are worn. What they are

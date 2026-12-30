@@ -512,7 +512,7 @@ Made, in 9x39. The first two are one gun with two backs, and the silencer that i
 
 - **The bolt closes after the last round,** as that of an AK, so an empty gun does not show it.
 - **What is in the gun is seen in it:** a longer or a shorter magazine looks like one, and the hand goes to its end.
-- **Changed on purpose:** the front grip takes the place of the grenade launcher, as the game has none.
+- **Changed on purpose:** the front grip takes the place of the grenade launcher that the real one has there. It is none of those in the game.
 
 ## Jukebox and XRC (rifles, roughly a Q Boombox and a Robinson XCR-M)
 
@@ -550,6 +550,29 @@ each from a magazine of its own or from that of the Mk7, and barrels with violet
 - **The Jukebox's trigger, charging handle and handguard** cannot be changed: all are its own, and nobody makes others.
 - **Changed on purpose:** the XRC is 4 cm shorter behind than the real one, so that no stock reaches the eye. Neither real one comes with sights.
 - **Not in the game:** the gas settings of both, a Jukebox with 8 in, and the XRC in 6.5 Creedmoor.
+
+## MkGL, C11 and MN40GL Mk2 (launchers)
+
+Made. What they are after, with weights and sources, is in [research/2026-12-30-explosives.md](research/2026-12-30-explosives.md). The first
+part in each place is what the launcher comes with.
+
+| Place | Part | On | Effect | Weight |
+| --- | --- | --- | --- | --- |
+| Sight | MkGL sight | MkGL | tilts for the distance, to 400 m | 300 g |
+| | Red dot, Eyeotek holo, Maelstrom sparq, venim and hughie, Scalawag leap | MkGL | as on rifles. None of them tilts | |
+| | MN40GL sight | MN40GL Mk2 | two leaves that fold up, marks to 350 m | 90 g |
+| | C11 scope | C11 | 3x, says how far off something is, to 600 m. It sits to the left of the tube | 600 g (estimate) |
+| Handguard | MkGL grip | MkGL | the plain barrel with a grip under it | 250 g (estimate) |
+| | MkGL rails | MkGL | rails above, below and on both sides, for foregrips, the torch and lasers | 750 g (estimate) |
+| Rear | MkGL wire stock | MkGL | kick -44%, time to aim +15%, against none | 500 g (estimate) |
+| | MkGL buffer tube | MkGL | hardly anything. It takes the stocks of the Mk4, NovaCain and Giselle, and the Mission Thirst stock | 330 g (estimate) |
+| Handguard | MN40GL rail | Mk4, Mk7 | the launcher without its stock, with a trigger of its own. Time to aim +28%, time to draw +25%, kick -10% | 1340 g |
+
+- **The buffer tube is for the same stocks as that of the AR-15s,** by the same rule. Without a stock on it, it can be fired, and that is no pleasure.
+- **The drum of the C11** is a magazine with three rounds. The other two are loaded one round at a time.
+- **Changed on purpose:** the launcher under the Mk4 and the Mk7. The real one is made for the rifle of its own maker and for a stock of its own, and
+  that rifle is not in the game. Those two have a handguard that is wide and strong enough for it.
+- **Not in the game:** the bipod and the rear leg of the C11 stay folded, and there are no smoke rounds. Enemies would have to look through it as badly as players do.
 
 ## Second sights and leaning grips
 

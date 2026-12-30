@@ -6,6 +6,7 @@ use std::panic::catch_unwind;
 
 use backup::online::book::{Core, named};
 use backup_recording::{Begin, Book, Call, Ending, Gun, Happened, Outcome, Replay, Wrong, hash};
+use backup_sim::explosives::{GRENADES, Grenade};
 use backup_sim::health::Medicine;
 use backup_sim::level::rooms::test_room;
 use backup_sim::player::Weapon;
@@ -51,7 +52,7 @@ fn raid(core: &Core) -> (Vec<u8>, Ending, u64) {
     gun.fitted.remove("sight").unwrap();
     let loaded = player.raid.snapshot().players[0].hands.loaded(0).unwrap();
     let carried = (named(&gun), gun.rules().unwrap(), loaded);
-    player.raid.carry(0, Some(carried));
+    player.raid.carry(0, Some(carried), None);
     for _ in 0..300 {
         player.step(None);
     }
@@ -240,6 +241,14 @@ impl Book for Nothing {
 
     fn weapon(&self, _: &Gun) -> Option<Weapon> {
         Some(self.1)
+    }
+
+    fn under(&self, _: &Gun) -> Option<Weapon> {
+        None
+    }
+
+    fn grenades(&self) -> [Option<Grenade>; GRENADES] {
+        [None; GRENADES]
     }
 
     fn raid(&self, begin: &Begin) -> Option<Raid> {

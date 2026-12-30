@@ -2,6 +2,7 @@
 //! and onto guns.
 
 mod bag;
+mod blasts;
 mod contents;
 mod context;
 mod details;
@@ -22,6 +23,7 @@ mod swap;
 mod view;
 mod work;
 
+pub use blasts::SPLINTERS;
 pub use details::{Details, Number, Tone};
 pub use drag::Drag;
 pub use inspect::{EDGES, FAINT, HOW, LINE, NAME, PLAIN, frame, panel};

@@ -174,6 +174,9 @@ mod tests {
         elevate: 0,
         fold: false,
         strike: false,
+        throw: false,
+        choose: false,
+        under: false,
         weapon: 0,
     };
 

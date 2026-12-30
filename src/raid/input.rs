@@ -162,6 +162,10 @@ pub struct Weapons {
     magnifier: Press,
     fold: Press,
     strike: Press,
+    /// To throw a grenade, for another kind of them, and for the launcher under the gun.
+    throw: Press,
+    choose: Press,
+    under: Press,
     further: Press,
     nearer: Press,
     /// How many notches the wheel was turned up while aiming that no step has seen yet.
@@ -195,6 +199,9 @@ impl Weapons {
             (&mut self.magnifier, Action::Magnifier),
             (&mut self.fold, Action::Fold),
             (&mut self.strike, Action::Melee),
+            (&mut self.throw, Action::Throw),
+            (&mut self.choose, Action::NextGrenade),
+            (&mut self.under, Action::Launcher),
             (&mut self.further, Action::Further),
             (&mut self.nearer, Action::Nearer),
         ] {
@@ -226,7 +233,7 @@ impl Weapons {
         i8::from(self.wheel >= 1.0) - i8::from(self.wheel <= -1.0)
     }
 
-    fn presses(&mut self) -> [&mut Press; 13] {
+    fn presses(&mut self) -> [&mut Press; 16] {
         let Self {
             fire,
             mode,
@@ -239,6 +246,9 @@ impl Weapons {
             magnifier,
             fold,
             strike,
+            throw,
+            choose,
+            under,
             further,
             nearer,
             wheel: _,
@@ -249,7 +259,7 @@ impl Weapons {
         } = self;
         [
             fire, mode, reload, look_over, count, chamber, adjust, canted, magnifier, fold, strike,
-            further, nearer,
+            throw, choose, under, further, nearer,
         ]
     }
 
@@ -310,6 +320,9 @@ impl Keys {
             elevate: i8::from(weapons.further.new) - i8::from(weapons.nearer.new),
             fold: weapons.fold.is_on(),
             strike: weapons.strike.is_on(),
+            throw: weapons.throw.is_on(),
+            choose: weapons.choose.is_on(),
+            under: weapons.under.is_on(),
             weapon: weapons.out,
         }
     }

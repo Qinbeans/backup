@@ -15,6 +15,7 @@ void main() {
         painted = vec4(warm(AIR * 0.4 + (AIR - AIR * 0.4) * hiddenByClouds()), 1.0);
         return;
     }
+    light = behindHazes(light, 0.0);
     light = behindClouds(light, low, fogRange, 0.0);
     painted = vec4(gain > 0.0 ? amplified(light) : light, 1.0);
 }

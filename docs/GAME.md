@@ -1142,6 +1142,54 @@ What it is made after is in [research/2026-12-28-night-vision.md](research/2026-
   gun can be taken, but is not drawn while it is theirs, like all lights of enemies. The dark does not hide anybody from them.
 - **Friends** are seen with the goggles that they wear, down or up.
 
+#### Explosives
+
+What they are made after is in [research/2026-12-30-explosives.md](research/2026-12-30-explosives.md). They are for what a gun cannot do: whoever sits
+behind something, many at once, and doors that nobody wants to be the first through.
+
+- **A blast is strongest in the middle** and less further out. Walls, cars, trunks and crates are cover against it and against splinters. Splinters are like
+  small shots, so armour stops them, but not the blast.
+  In small rooms a blast is stronger.
+- **One that lies near is heard,** and nothing on the screen tells of it: its lever pings off, it clinks where it lands and rattles as it rolls,
+  faster and louder the faster it is. Concrete rings, metal is bright, wood is dull, and on soil and grass it is soft and soon lies still. The heavy ones
+  sound deeper.
+- **It is seen as** a flash, a wave in the air that runs outwards and bends what is behind it, glowing flakes, and dust in the colour of the
+  ground that hangs low and is gone after two or three seconds.
+- **It hurts everybody,** also whoever threw it and friends. The ears ring for a moment.
+- **Whoever is near is dazed:** the view shakes hard, then sways, and the world is seen twice until the two pictures come together again. More explosive means
+  more of it, for longer and from further away: two seconds beside the Mk11, half a second for a round that is all splinters. Within the reach of the blast one
+  has all of it, further out less, and behind a wall little. It changes nothing about where shots go. "Blast effects" in the settings turns it down or off,
+  and the wave with it.
+- **Holding the key throws far,** a tap tosses it gently round a corner. It bounces and rolls. With the pin out, one can let the lever go first and wait, or put the pin
+  back.
+
+| Grenade | Goes off | Blast | Splinters | Good for |
+| --- | --- | --- | --- | --- |
+| G5 | after 3.7 s | 3.5 m | few, to 11 m | far: it is light, and one can throw it in the open |
+| Mk67 | after 4.5 s | 3.5 m | many and even, to 18 m | anything |
+| Mk2 | after 4.8 s | 3 m | few and heavy, to 24 m | armour, from behind a wall. It is heavy, too |
+| Mk11 | after 4.5 s | 5 m | none | rooms and tunnels |
+| GN | where it hits something, after 1 s in the air | 3.5 m | light, to 10 m | whoever would run away |
+| GO | the same | 3.5 m | heavy, to 21 m | the same, but the thrower needs cover |
+
+| Launcher | Holds | Weight | |
+| --- | --- | --- | --- |
+| MkGL | 6 in a drum | 5.9 kg | One round after the other goes in by hand |
+| MN40GL Mk2 | 1 | 2.7 kg | Small. As a part it hangs under a Mk4 or a Mk7 |
+| C11 | 3 in a magazine | 12 kg | Twice as fast and much flatter, and a load for whoever carries it |
+
+- **Rounds need some metres:** 14 for 40 mm and 16 for 35 mm. Nearer they only hit, and do not go off.
+- **They fall.** Sights of launchers are set for the distance with the wheel, and the wheel's marks say how far.
+- **40 mm** comes as HE, as dual purpose with a jet for armour, and as buckshot. **35 mm** as HE, armour piercing and with more splinters.
+- **No short cut past a boss:** he takes two to four rounds that hit his head, or up to ten that do not. At most a few splinters of each burst
+  count for the same limb, and his weak places are only weak to shots.
+- **Dear and heavy on purpose:** a round costs more than a magazine for a rifle, and four fill a tile. A launcher takes the place of a rifle on the back.
+- **Enemies run from a grenade** that they see near them, and get behind something. There they crouch, look out for the player and shoot
+  at whoever they see. They come out after two seconds, or once it has gone off. Some raiders and hunters throw one at whoever stays
+  behind something for long. They shout first and lift their arm, and there is time to get away.
+- **Enemies with a launcher** raise it for a while before each shot, and are heard. The shot goes where one was then.
+- **What was thrown or fired is gone,** at once. On the range there are all kinds without end, launchers too, and nobody is hurt there.
+
 ### Changing guns
 
 The first list of parts is in [GUN_PARTS.md](GUN_PARTS.md).
@@ -1518,9 +1566,9 @@ are at the top: **Traders**, **Market** and **Character**. The rest is a proposa
   | Charisma | FOREMAN | MAGPIE | BABUSHKA |
   | --- | --- | --- | --- |
   | 3, from the start | G9, SMG9, Bernard, Saba, their parts and usual magazines, ball, hollow points, buckshot, slugs | Hard hat, helmet, soft armour, slick carrier, inserts up to IIIA, small bags, Tin | closed |
-  | 5 | Mk4, Mk16, NovaCain, their parts, 5.56, dot sights, silencers, lasers, somewhat larger magazines | Plate carrier with level III, hiking pack, rucksack, Lockbox | K47, K74, K74U, K9, their parts and covers, 7.62x39, 5.45x39 and 9x39 ball, tracers, Kobold dot, silencers |
+  | 5 | Mk4, Mk16, NovaCain, their parts, 5.56, dot sights, silencers, lasers, somewhat larger magazines, grenades | Plate carrier with level III, hiking pack, rucksack, Lockbox | K47, K74, K74U, K9, their parts and covers, 7.62x39, 5.45x39 and 9x39 ball, tracers, Kobold dot, silencers, the grenades G5, GN and GO |
   | 7 | Giselle, HYNA, ADD, Jukebox, XRC, .300, 8.6 BLK, 7.62 NATO, green tip, scopes, magnifiers | Combat and heavy helmets, assault carrier, level III+, night vision | Shaft, Threadcutter, Thunderstorm, their parts, 9x39 heavy and sniper, scopes, the largest magazines but drums |
-  | 9 | Mk7, Canis, HUNTX, 6.8 Spicy, all that is armour piercing, the thermal scope, drums | Heavy suit, level IV, expedition pack | The K47 drum, all that is armour piercing |
+  | 9 | Mk7, Canis, HUNTX, 6.8 Spicy, all that is armour piercing, the thermal scope, drums, launchers with their rounds | Heavy suit, level IV, expedition pack | The K47 drum, all that is armour piercing |
 
 - **Market** is players selling to each other. It is WIP until phase 6. Until
   then the tab says NO CARRIER, which is the WIP screen in the terminal's own words.

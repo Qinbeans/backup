@@ -6,7 +6,7 @@ use backup_sim::{STEP_RATE, health, player};
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::{Muzzle, file};
+use super::{Grenade, Muzzle, file};
 use crate::config::paths;
 
 /// `items/<id>/item.json`. Things that are fitted to guns, and armour.
@@ -20,6 +20,8 @@ pub struct Item {
     /// What is said about it to whoever looks closer.
     #[serde(default)]
     pub description: String,
+    /// If it is a launcher that hangs under a gun: the full id of the weapon that fires.
+    pub launcher: Option<String>,
     /// What a new one costs.
     pub price: u32,
     #[serde(default)]
@@ -75,6 +77,8 @@ pub struct Item {
     pub hands: Option<String>,
     /// If it helps whoever is hurt. It is used up then.
     pub medicine: Option<Medicine>,
+    /// If it is thrown, and goes off.
+    pub grenade: Option<Grenade>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -370,7 +374,7 @@ pub struct Dot {
     /// and not a glass to look past.
     #[serde(default)]
     pub zoom: Vec<f32>,
-    /// How far off a scope can be set for, in metres. Without it, it stays as it is.
+    /// How far off it can be set for, in metres. Without it, it stays as it is.
     pub ranges_to_m: Option<u16>,
     /// It shows how warm everything is, and no light.
     #[serde(default)]
@@ -518,10 +522,9 @@ impl Dot {
             "dot: zoom is from 1 to 12"
         );
         ensure!(
-            self.ranges_to_m.is_none_or(|to| self.is_scope()
-                && (2 * APART..=1000).contains(&to)
-                && to % APART == 0),
-            "dot: ranges_to_m is only for a scope, and from 100 to 1000 in steps of {APART}"
+            self.ranges_to_m
+                .is_none_or(|to| (2 * APART..=1000).contains(&to) && to % APART == 0),
+            "dot: ranges_to_m is from 100 to 1000 in steps of {APART}"
         );
         ensure!(
             self.zoom.is_sorted(),
@@ -777,6 +780,10 @@ impl Item {
         }
         let takes = item.medicine.map_or(0, |medicine| medicine.ms);
         ensure!(takes <= 60_000, "{shown}: medicine.ms is {takes}");
+        if let Some(grenade) = item.grenade {
+            let checked = grenade.check();
+            checked.with_context(|| format!("{shown}: grenade"))?;
+        }
         if let Some(hands) = &item.hands {
             let looks = paths::core_pack()?.join("arms").join(hands);
             let is_name = !hands.contains(['/', '\\', '.']);

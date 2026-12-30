@@ -1,0 +1,29 @@
+{
+  "id": "35mm_armour_piercing",
+  "name": "35 mm armour piercing",
+  "description": "For whoever wears a door. It goes through any plate there is, and hardly hurts who stands beside it.",
+  "tags": [
+    "ammo"
+  ],
+  "price": 2300,
+  "calibre": "core:35mm",
+  "pellets": 1,
+  "damage": 330,
+  "penetration": 75,
+  "speed": 200,
+  "pattern": 0.0,
+  "recoil": 1.1,
+  "loud": 2.6,
+  "stack": 4,
+  "bursts": {
+    "damage": 60,
+    "reach": 2.0,
+    "splinters": {
+      "count": 60,
+      "damage": 22,
+      "penetration": 10,
+      "reach": 6
+    }
+  },
+  "wakes_m": 16
+}

@@ -19,6 +19,7 @@ use crate::render::friend::Friend;
 use crate::render::hands::Hands;
 use crate::render::level::{Marks, Shown, Sky};
 use crate::render::portal::Gates;
+use crate::render::thrown::Thrown;
 use crate::render::tracers::Tracers;
 use crate::stage::Stage;
 
@@ -68,6 +69,7 @@ type Around = (
     Flames,
     Distant,
     Tracers,
+    Thrown,
     Gates,
     Floor,
 );
@@ -253,6 +255,7 @@ impl Adding {
                 Flames::new(camera, shader, manager)?,
                 Distant::new(camera, shader, manager)?,
                 Tracers::new(camera, shader, manager)?,
+                Thrown::new(camera, shader, manager)?,
                 Gates::new(ways_out, camera, shader, manager)?,
                 Floor::new(camera, shader, manager)?,
             ));
@@ -291,7 +294,7 @@ impl Adding {
         let sounds = sounds.map(|sounds| sounds.done(present(&self.prepared)));
         let sounds = sounds.transpose()?.unwrap_or_default();
         let around = self.around.context("nothing is around it")?;
-        let (sky, marks, splashes, flames, distant, tracers, gates, floor) = around;
+        let (sky, marks, splashes, flames, distant, tracers, thrown, gates, floor) = around;
         let (hands, beams) = self.hands.context("nobody has hands")?;
         let added = Added {
             camera: self.camera,
@@ -302,6 +305,7 @@ impl Adding {
             flames,
             distant,
             tracers,
+            thrown,
             gates,
             floor,
             creatures: self.creatures,

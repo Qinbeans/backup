@@ -8,13 +8,16 @@ mod day;
 mod elite;
 mod extends;
 pub mod file;
+mod grenade;
 mod item;
+mod launches;
 mod magazine;
 mod map;
 mod npc;
 mod raid;
 mod range;
 mod terms;
+mod throws;
 mod weapon;
 
 use std::fs;
@@ -27,6 +30,7 @@ pub use ammo::{Ammo, Tracer, calibre_name};
 pub use container::Container;
 pub use day::{Day, Skylight};
 pub use elite::{Elite, Type as EliteType};
+pub use grenade::{Bursts, Grenade};
 pub use item::{
     Again, Armour, ByLimb, Canted, Changes, Dot, Folds, Item, LIMBS, Level, Magnifier, Mark,
     Medicine, Night, POINT, Protection, Region, SIDES, Set, Shine, Shines,

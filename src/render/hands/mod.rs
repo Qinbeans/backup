@@ -12,11 +12,14 @@ mod gun;
 mod motion;
 mod plan;
 pub mod scope;
+pub mod silencer;
 pub mod smoke;
 #[cfg(test)]
 mod smooth;
+mod throwing;
 
 use anyhow::Result;
+use backup_sim::explosives::Throwing;
 use backup_sim::injuries::Sway;
 use backup_sim::player::Stage;
 use backup_sim::utils::vec3::Vec3;
@@ -97,8 +100,12 @@ pub struct Holding {
     /// of the view the gun still points.
     pub thrown: f32,
     pub above: f32,
+    /// They are at the trigger of what is under it.
+    pub under: bool,
     /// What hands do with it, and how much of that is done, from 0 to 1.
     pub doing: Option<(Stage, f32)>,
+    /// The grenade in the hands, if there is one.
+    pub throwing: Option<Throwing>,
     /// How much is left of something snapping into place, from 1 to 0.
     pub nudged: f32,
     pub motion: Motion,
@@ -117,6 +124,7 @@ pub struct Hands {
     /// Of their own, because sights must not wobble.
     shader: WorldShader,
     arms: Arms,
+    thrower: throwing::Thrower,
     guns: [Option<Gun>; 2],
     /// How much of the light for looking a gun over is on it, from 0 to 1.
     lit: f32,
@@ -162,6 +170,7 @@ impl Hands {
         Ok(Self {
             guns: [first?, second?],
             arms,
+            thrower: throwing::Thrower::new(&camera, &shader, manager)?,
             camera,
             shader,
             lit: 0.0,
@@ -317,6 +326,8 @@ impl Hands {
                 None => {}
             }
         }
+        self.thrower
+            .show(holding.throwing.as_ref(), delta, tint, &mut self.arms);
         beams
     }
 }
@@ -343,6 +354,7 @@ fn moment(holding: &Holding) -> Moment {
         thrown: holding.thrown,
         above: holding.above,
         nudged: holding.nudged,
+        under: holding.under,
         doing: holding.doing,
         motion: holding.motion,
     }

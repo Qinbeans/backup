@@ -1,10 +1,11 @@
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use anyhow::{Context, Result, ensure};
 use backup_sim::STEP_RATE;
 use backup_sim::enemies::{
     self, Calls, Charge, Current, Faction, Flees, Guard, HitBox, HitBoxes, Kind, Load, Lobs,
-    PATTERN, Quake, Role, Serves, Spray, Stalks,
+    PATTERN, Quake, Role, Serves, Spray, Stalks, Wits,
 };
 use backup_sim::health::Health;
 use backup_sim::level::collision::Body;
@@ -16,7 +17,9 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::item::{ByLimb, LIMBS, Level, Region};
-use super::{Item, Magazine, Protection, extends, file};
+use super::launches::Launching;
+use super::throws::Throwing;
+use super::{Ammo, Item, Magazine, Protection, extends, file};
 use crate::config::paths;
 use crate::content::kit::Gun;
 use crate::content::models::Shape;
@@ -108,6 +111,12 @@ pub struct Npc {
     flees: Option<Fleeing>,
     /// If it calls others to a player whom it sees.
     calls: Option<Calling>,
+    /// Whether it runs from a grenade that lies near it. Whoever is a machine or an animal does not.
+    evades: Option<bool>,
+    /// If it throws grenades at whoever stays hidden. How many it has is what its inventory says.
+    throws: Option<Throwing>,
+    /// If it fires a launcher.
+    launches: Option<Launching>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -514,7 +523,21 @@ impl Npc {
     /// From `npcs/<id>.json` in the core pack.
     pub fn load(id: &str) -> Result<Self> {
         let path = paths::core_pack()?.join(format!("npcs/{id}.json"));
-        let read = Value::Object(extends::read("npc", id)?);
+        Self::read(id, &path, Value::Object(extends::read("npc", id)?))
+    }
+
+    /// One that is in no pack, for tests: like another, but with these fields.
+    #[cfg(test)]
+    pub fn made_up(like: &str, fields: Value) -> Result<Self> {
+        let path = paths::core_pack()?.join(format!("npcs/{like}.json"));
+        let mut read = extends::read("npc", like)?;
+        if let Value::Object(fields) = fields {
+            read.extend(fields);
+        }
+        Self::read(like, &path, Value::Object(read))
+    }
+
+    fn read(id: &str, path: &Path, read: Value) -> Result<Self> {
         let npc = serde_json::from_value::<Self>(read);
         let mut npc = npc.with_context(|| format!("{} is broken", path.display()))?;
         if let Some(held) = &mut npc.equipped {
@@ -522,7 +545,7 @@ impl Npc {
         }
         let check = || -> Result<()> {
             ensure!(npc.id == id, "id is not the file's name");
-            file::beside(&path, &npc.model).context("model")?;
+            file::beside(path, &npc.model).context("model")?;
             let sounds = path.with_file_name(&npc.sounds);
             ensure!(
                 !npc.sounds.contains("..") && sounds.is_dir(),
@@ -748,6 +771,14 @@ impl Npc {
                     ensure!(fits, "calls.{field} is {value}, up to {most}");
                 }
             }
+            if let Some(throws) = &npc.throws {
+                throws.check().context("throws")?;
+                ensure!(npc.grenades() > 0, "throws: it has none of them");
+            }
+            if let Some(launches) = &npc.launches {
+                launches.check().context("launches")?;
+                ensure!(npc.rounds_to_launch()? > 0, "launches: it has no rounds");
+            }
             Ok(())
         };
         check().with_context(|| format!("{} is broken", path.display()))?;
@@ -758,6 +789,43 @@ impl Npc {
     pub fn things(&self) -> impl Iterator<Item = &Carried> {
         let seen = self.wears.iter().chain(&self.equipped);
         seen.chain(&self.inventory)
+    }
+
+    /// How many of the grenades that it throws it has with it.
+    pub fn grenades(&self) -> u8 {
+        let own = |thing: &&Carried| self.is_thrown(thing);
+        self.inventory.iter().filter(own).count() as u8
+    }
+
+    /// Whether it throws any.
+    pub fn throws(&self) -> bool {
+        self.throws.is_some()
+    }
+
+    /// Whether this is what it throws.
+    pub fn is_thrown(&self, thing: &Carried) -> bool {
+        let throws = self.throws.as_ref();
+        throws.is_some_and(|throws| throws.grenade == thing.item)
+    }
+
+    /// Whether these are rounds for its launcher.
+    pub fn is_launched(&self, thing: &Carried) -> bool {
+        let launches = self.launches.as_ref();
+        launches.is_some_and(|launches| launches.round == thing.item)
+    }
+
+    /// How many of those it has, which is the most that its inventory says.
+    fn rounds_to_launch(&self) -> Result<u16> {
+        let own = self
+            .inventory
+            .iter()
+            .filter(|thing| self.is_launched(thing));
+        let counts = own.map(|thing| {
+            let round = placeholders::round(placeholders::kind(&thing.item)?);
+            let stack = round.and_then(|_| Ammo::load(&thing.item))?.stack;
+            Ok(thing.count.map_or(stack, |[_, most]| most))
+        });
+        counts.sum()
     }
 
     /// The seed for what is on the body of the enemy with this number, in a raid with this chance.
@@ -1019,7 +1087,22 @@ impl Npc {
             false => Region::ALL.map(|region| self.attack.limbs.get(&region).copied().unwrap_or(0)),
         };
         let Protection { armour, plates } = self.protection()?;
-        let gun = self.gun()?.map(|gun| gun.rules()).transpose()?;
+        let gun = self.gun()?;
+        let under = gun.as_ref().map_or(Ok(None), Gun::under)?;
+        let gun = gun.map(|gun| gun.rules()).transpose()?;
+        let launches = self.launches.as_ref();
+        let launches = launches
+            .map(|own| own.rules([gun, under], self.rounds_to_launch()?))
+            .transpose()
+            .context("launches")?;
+        // A launcher is for that alone. Whoever is near is struck with it.
+        let bursts = |gun: &Weapon| gun.round(gun.magazine.round).bursts.is_some();
+        let has_launcher = gun.as_ref().is_some_and(bursts);
+        ensure!(
+            !has_launcher || launches.is_some() && self.attack.hits.is_none(),
+            "a launcher in its hand: it needs launches, and an attack without hits"
+        );
+        let gun = gun.filter(|_| !has_launcher);
         let round = gun.map(|gun| gun.round(gun.magazine.round));
         let of_round = "attack: damage and penetration, or a gun in its hand";
         let none = self.flees.map(|_| 0);
@@ -1060,7 +1143,7 @@ impl Npc {
             };
             // Whoever lets shells fly needs no gun beside that.
             ensure!(
-                gun.is_some() || self.lobs(),
+                gun.is_some() || self.lobs() || launches.is_some(),
                 "hunts: it needs a gun in its hand"
             );
             let speed = gun.map_or(0, |gun| gun.round(gun.magazine.round).speed);
@@ -1103,6 +1186,13 @@ impl Npc {
                 })
             }),
             stalks,
+            wits: Wits {
+                evades: self.evades.unwrap_or(!self.machine && self.flees.is_none()),
+                throws: (self.throws.as_ref())
+                    .map(|throws| throws.rules(self.grenades()))
+                    .transpose()?,
+                launches,
+            },
             flees: self.flees.map(|flees| Flees {
                 near: flees.near,
                 hears_shots: (flees.hears_shots * 100.0).round() as u16,

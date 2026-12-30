@@ -24,6 +24,9 @@ enum Act {
     Count,
     Chamber,
     Sight,
+    Throw,
+    Choose,
+    Under,
     /// Aim with the other sight.
     Canted,
     /// Swing the magnifier aside, or back.
@@ -61,7 +64,7 @@ enum Act {
 }
 
 /// Each with its name, and the steps for which it is held.
-const ACTS: [(&str, Act, u64); 34] = [
+const ACTS: [(&str, Act, u64); 37] = [
     ("fire", Act::Fire, SHORT),
     ("mode", Act::Mode, SHORT),
     ("reload", Act::Reload, SHORT),
@@ -78,6 +81,9 @@ const ACTS: [(&str, Act, u64); 34] = [
     ("further", Act::Further, 1),
     ("nearer", Act::Nearer, 1),
     ("fold", Act::Fold, SHORT),
+    ("throw", Act::Throw, LONG),
+    ("choose", Act::Choose, SHORT),
+    ("under", Act::Under, SHORT),
     ("strike", Act::Strike, SHORT),
     ("light", Act::Light, SHORT),
     ("goggles", Act::Goggles, SHORT),
@@ -133,6 +139,9 @@ impl Script {
                 Act::Further => command.elevate += i8::from(on),
                 Act::Nearer => command.elevate -= i8::from(on),
                 Act::Fold => command.fold |= on,
+                Act::Throw => command.throw |= on,
+                Act::Choose => command.choose |= on,
+                Act::Under => command.under |= on,
                 Act::Strike => command.strike |= on,
                 Act::LeanLeft => command.lean -= i8::from(on),
                 Act::LeanRight => command.lean += i8::from(on),

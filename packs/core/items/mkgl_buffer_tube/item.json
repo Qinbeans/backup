@@ -1,0 +1,9 @@
+{
+  "id": "mkgl_buffer_tube",
+  "name": "MkGL buffer tube",
+  "description": "A tube straight back, as on a rifle. By itself it only pokes the shoulder. Slide a stock on it.",
+  "price": 120,
+  "tags": ["attachment"],
+  "model": "mkgl_buffer_tube.vox",
+  "changes": {"recoil": 0.98, "raise_ms": 1.02}
+}

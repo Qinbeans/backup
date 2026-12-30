@@ -287,11 +287,15 @@ mod tests {
             ("level_iv_plate", 9),
             ("red_dot", 5),
             ("tripecon_reaper", 9),
+            ("mk67", 5),
+            ("g5", 5),
+            ("mkgl", 9),
+            ("40mm_he", 9),
         ] {
             assert_eq!(takes(&format!("placeholder:{kind}")), Some(at), "{kind}");
         }
         for (kind, _) in placeholders::loading() {
-            if kind.ends_with("_armour_piercing") {
+            if kind.ends_with("_armour_piercing") && !kind.contains("magazine") {
                 assert_eq!(takes(kind), Some(9), "{kind}");
             }
         }

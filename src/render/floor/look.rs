@@ -69,6 +69,8 @@ const LONG: [(&str, f32); 50] = [
 /// The edge of the voxels that rounds are modelled in, in metres, and that of shells.
 const ROUND: f32 = 0.0005;
 const SHELL: f32 = 0.00065;
+/// That of the rounds of launchers.
+const BIG: f32 = 0.001;
 
 /// How long a model may be until its voxels are taken together, two by two. More of them than
 /// there are pixels would only flicker.
@@ -116,7 +118,11 @@ impl Look {
         Ok(match self {
             Self::Magazine(folder) => (models::solid(folder)?, VOXEL),
             Self::Rounds(folder, _) => {
-                let voxel = if is_shell(folder) { SHELL } else { ROUND };
+                let voxel = match folder {
+                    folder if is_shell(folder) => SHELL,
+                    folder if is_big(folder) => BIG,
+                    _ => ROUND,
+                };
                 (models::solid(folder)?, voxel)
             }
             Self::Thing(gun, magazine) => {
@@ -187,6 +193,12 @@ impl Laid {
 fn is_shell(folder: &str) -> bool {
     let shells = ["00_buck", "no_4_buck", "slug", "flechette"];
     shells.iter().any(|name| folder.ends_with(name))
+}
+
+fn is_big(folder: &str) -> bool {
+    ["ammo/40mm", "ammo/35mm"]
+        .iter()
+        .any(|start| folder.starts_with(start))
 }
 
 /// Along which of its sides something is upright once it lies on the floor: along the shortest.

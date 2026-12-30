@@ -9,8 +9,8 @@ use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Manager, Mesh3D};
 
 use super::carry::{Carried, Moment};
-use super::casings::SHELL;
-use super::plan::{Plan, VOXEL};
+use super::casings::{BIG, SHELL};
+use super::plan::{BREECH, Plan, VOXEL};
 use crate::content::looks::{Colours, Kind, Looks};
 use crate::content::models::{Placed, Shape};
 use crate::content::pack::Item;
@@ -44,6 +44,8 @@ pub struct Arms {
     sleeves: [[Limb; 2]; 2],
     /// The one that goes in next.
     shell: Mesh3D,
+    /// The same for a launcher.
+    big: Mesh3D,
     wrists: Wrists,
     grasp: Grasp,
     /// Which of them are broken, the left and the right one.
@@ -65,11 +67,16 @@ impl Arms {
             let joint = point(shape, joint)?;
             Limb::new(shape, joint, &shirt, name, camera, shader, manager)
         };
-        let shell = boxes::closed(&SHELL, VOXEL).upload()?;
-        let shell = crate::render::voxel::node("shell in hand", shell, manager)?;
-        shell.set_shader(&shader.shader);
-        shell.set_active(false);
-        camera.add(&shell);
+        let round = |parts: &[_], name: &str| {
+            let mesh = boxes::closed(parts, VOXEL).upload()?;
+            let mesh = crate::render::voxel::node(name, mesh, manager)?;
+            mesh.set_shader(&shader.shader);
+            mesh.set_active(false);
+            camera.add(&mesh);
+            anyhow::Ok(mesh)
+        };
+        let shell = round(&SHELL, "shell in hand")?;
+        let big = round(&BIG, "round in hand")?;
         let lower = Shape::load("arms/sleeve")?;
         let upper = Shape::load("arms/upper_sleeve")?;
         let sleeves = |side: &str| {
@@ -85,6 +92,7 @@ impl Arms {
             hands: Vec::new(),
             sleeves,
             shell,
+            big,
             wrists: [Vec3::ZERO; Pose::ALL.len()],
             grasp: Grasp::default(),
             hurt: [false; 2],
@@ -131,6 +139,23 @@ impl Arms {
         if self.lifts.0 > 0.0 {
             hands[1] = lifting(hands[1], self.lifts);
         }
+        self.put(hands, [reach::DOWN; 2], tint);
+        let is_big = plan.shape.point(BREECH).is_some();
+        for (mesh, is_own) in [(&self.shell, !is_big), (&self.big, is_big)] {
+            let at = shell.filter(|_| is_own);
+            mesh.set_active(at.is_some());
+            if let Some(at) = at {
+                // It is made lying across.
+                let [x, y, z] = Rotation::about(1, 90.0).then(at.turn).euler();
+                mesh.set_position(vector(at.by));
+                mesh.set_euler(x, y, z);
+                mesh.set_tint(tint);
+            }
+        }
+    }
+
+    /// `rather` is which way each elbow would rather be.
+    fn put(&self, hands: [Hand; 2], rather: [Vec3; 2], tint: Color) {
         let own = |side: Side| match self.hurt[side as usize] {
             true => bloody(tint),
             false => tint,
@@ -141,20 +166,34 @@ impl Arms {
                 None => limb.hide(),
             }
         }
-        for ((hand, side), sleeves) in hands.iter().zip(SIDES).zip(&self.sleeves) {
-            let arm = reach::arm(side, hand.wrist.by);
+        for (i, (hand, side)) in hands.iter().zip(SIDES).enumerate() {
+            let arm = reach::arm(side, rather[i], hand.wrist.by);
+            let sleeves = &self.sleeves[i];
             for (sleeve, at) in sleeves.iter().zip(arm) {
                 sleeve.show(at, own(side));
             }
         }
-        self.shell.set_active(shell.is_some());
-        if let Some(at) = shell {
-            // It is made lying across.
-            let [x, y, z] = Rotation::about(1, 90.0).then(at.turn).euler();
-            self.shell.set_position(vector(at.by));
-            self.shell.set_euler(x, y, z);
-            self.shell.set_tint(tint);
-        }
+    }
+
+    /// Show them without a gun: what each hand is shaped for, where the middle of what it holds is, and how
+    /// it is turned. The right one comes first.
+    pub fn hold(&mut self, held: [(Pose, Vec3, Rotation); 2], rather: [Vec3; 2], tint: Color) {
+        let hands = held.map(|(pose, at, turn)| {
+            super::throwing::hand(pose, self.wrists[pose as usize], at, turn)
+        });
+        self.put(hands, rather, tint);
+        self.shell.set_active(false);
+        self.big.set_active(false);
+        self.grasp.put_away();
+    }
+
+    /// How a hand is turned that would be turned like this, with a straight wrist.
+    pub fn along(
+        &self,
+        (side, rather): (Side, Vec3),
+        (pose, at, turn): (Pose, Vec3, Rotation),
+    ) -> Rotation {
+        reach::along(side, rather, self.wrists[pose as usize], at, turn)
     }
 
     pub fn hide(&mut self) {
@@ -163,6 +202,7 @@ impl Arms {
             .chain(self.sleeves.iter().flatten())
             .for_each(Limb::hide);
         self.shell.set_active(false);
+        self.big.set_active(false);
         self.grasp.put_away();
     }
 }

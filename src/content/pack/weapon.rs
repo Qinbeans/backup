@@ -340,6 +340,7 @@ impl Weapon {
             slows: ammo.flight(speed).slows,
             noise: noise.round().clamp(1.0, 255.0) as u8,
             muffled: changes.loud < MUFFLED,
+            bursts: ammo.bursting(speed),
             traces: ammo
                 .tracer
                 .map_or([0; 2], |tracer| [tracer.lights, tracer.burns_out]),
@@ -412,9 +413,13 @@ impl Weapon {
         use StageName::{Bolt, MagazineIn, MagazineOut, Pump, Shell, SlideForward};
         match &self.tube {
             Some(tube) => {
-                ensure!(tube.holds > 0, "tube.holds has to be more than 0");
                 ensure!(self.magazines.is_empty(), "it has a tube and magazines");
                 ensure!(stages == [Shell, Pump], "reload has to be shell and pump");
+                let is_worked = self.reload[1].ms > 0;
+                ensure!(
+                    is_worked == all.contains(&Selector::Pump) && (tube.holds > 0 || !is_worked),
+                    "a drum or a single barrel has no pump, and a pump takes some ms"
+                );
             }
             None if has_bolt => ensure!(
                 stages == [MagazineOut, MagazineIn, Bolt],
@@ -469,6 +474,8 @@ impl Weapon {
             changes.with_context(|| format!("without.{place}"))?;
         }
         let stages = self.reload.iter().map(|stage| ("reload.ms", stage.ms));
+        // One without a pump says 0 there.
+        let stages = stages.filter(|(_, ms)| *ms > 0 || self.tube.is_none());
         for (field, ms) in stages.chain([
             ("recoil.recover_ms", self.recoil.recover_ms),
             ("check_ms", self.check_ms),
@@ -525,7 +532,8 @@ impl Weapon {
                 let magazine = player::Magazine {
                     kind: usual,
                     holds,
-                    rounds: holds,
+                    // One lies before the barrel already, if nothing has to be worked for that.
+                    rounds: holds + u8::from(self.reload[1].ms == 0),
                     round: usual,
                     mixed: Mixed::NONE,
                     change: 100,
@@ -534,7 +542,11 @@ impl Weapon {
                 };
                 let loading = Loading::Shells {
                     each: changed(stage(0), changes.shell_ms),
-                    pump: steps(stage(1)),
+                    // One without a pump says 0, and stays so.
+                    pump: match stage(1) {
+                        0 => 0,
+                        ms => steps(ms),
+                    },
                 };
                 (magazine, loading)
             }
@@ -618,7 +630,8 @@ mod tests {
         let load = |name| Weapon::load(&format!("weapons/{name}")).unwrap();
         let all = ["novacain", "giselle", "mk4", "mk16"].map(load);
         // A stock for a rifle tube goes on no carbine tube, and a burst group in no plain receiver.
-        let own = ["trigger", "stock"];
+        // And only one of them is as strong as a launcher under it needs.
+        let own = ["trigger", "stock", "under"];
         for weapon in &all {
             for other in &all {
                 let shared = |weapon: &Weapon| {

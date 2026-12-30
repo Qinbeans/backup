@@ -1,6 +1,6 @@
 //! Enemies of different factions: whom they go for, and what becomes of the player meanwhile.
 
-use backup_sim::enemies::{Attack, Faction, Foe, HitBox, HitBoxes, Kind, Role, Stalks};
+use backup_sim::enemies::{Attack, Faction, Foe, HitBox, HitBoxes, Kind, Role, Stalks, Wits};
 use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
 use backup_sim::level::{Block, Level};
@@ -48,6 +48,7 @@ fn fighter(faction: Option<Faction>) -> Kind {
         calls: None,
         air: 0,
         keeps: 0,
+        wits: Wits::default(),
         attack: Attack {
             reach: 12.0,
             wind_up: 30,

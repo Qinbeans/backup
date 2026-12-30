@@ -1,0 +1,9 @@
+{
+  "id": "mkgl_wire_stock",
+  "name": "MkGL wire stock",
+  "description": "A thin arm with a bend, so that the eye comes up to the sight. Better than nothing.",
+  "price": 140,
+  "tags": ["attachment"],
+  "model": "mkgl_wire_stock.vox",
+  "changes": {"recoil": 0.56, "aimed": 0.5, "raise_ms": 1.15, "draw_ms": 1.15}
+}

@@ -22,7 +22,7 @@ use crate::protocol::{Command, Told};
 use crate::utils::angle::Turn;
 
 /// Whoever writes other bytes for the same things has another number.
-pub const VERSION: u8 = 2;
+pub const VERSION: u8 = 3;
 
 /// So many commands go into one message at most: those of a second.
 pub const MOST_COMMANDS: usize = crate::STEP_RATE as usize;

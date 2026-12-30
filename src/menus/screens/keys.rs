@@ -6,6 +6,7 @@ use crate::config::bindings::{Action, Bindings};
 pub enum Group {
     Moving,
     Guns,
+    Explosives,
     Other,
 }
 
@@ -14,6 +15,7 @@ impl Group {
         match self {
             Self::Moving => "Moving",
             Self::Guns => "Guns",
+            Self::Explosives => "Explosives",
             Self::Other => "Other",
         }
     }
@@ -44,6 +46,7 @@ impl Group {
                 Action::Fold,
                 Action::Light,
             ],
+            Self::Explosives => &[Action::Throw, Action::NextGrenade, Action::Launcher],
             // On the page of the guns there is no room for more.
             Self::Other => &[
                 Action::Melee,
@@ -69,6 +72,7 @@ pub fn page() -> Page {
         rows: vec![
             group(Group::Moving),
             group(Group::Guns),
+            group(Group::Explosives),
             group(Group::Other),
             Row::Choice("Usual keys", Act::UsualKeys),
             Row::Choice("Back", Act::Back),
@@ -122,7 +126,7 @@ mod tests {
     use crate::config::constants::PICTURE_HEIGHT;
     use crate::menus::pages::Pages;
 
-    const GROUPS: [Group; 3] = [Group::Moving, Group::Guns, Group::Other];
+    const GROUPS: [Group; 4] = [Group::Moving, Group::Guns, Group::Explosives, Group::Other];
 
     #[test]
     fn every_action_is_on_one_page_and_each_page_fits() {

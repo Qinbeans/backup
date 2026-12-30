@@ -1,0 +1,42 @@
+{
+  "_": "A drum: tube.holds is what is in there beside the round before the barrel, so that these are six. A pump of 0 ms says that nothing has to be worked by hand.",
+  "id": "mkgl",
+  "name": "MkGL",
+  "description": "Six rounds in a drum as wide as a plate. Each is put in by hand, and each is worth it.",
+  "price": 5200,
+  "tags": ["launcher", "gun"],
+  "model": "mkgl.rig.json",
+  "calibre": "core:40mm",
+  "tube": {"holds": 5, "shells": ["core:40mm_he", "core:40mm_dual", "core:40mm_buckshot"]},
+  "muzzle": {"round": "core:40mm_he", "speed": 76},
+  "selector": ["safe", "semi"],
+  "fire": {"rounds_per_minute": 110},
+  "recoil": {"up": 3.4, "side": 0.9, "recover_ms": 300, "jump": 8.0, "push": 0.05},
+  "spread": {"pellets": 2.6, "hip": 2.4, "aimed": 0.5},
+  "reload": [{"stage": "shell", "ms": 1150}, {"stage": "pump", "ms": 0}],
+  "check_ms": 2000,
+  "handling": {"held": [0.125, -0.2, -0.33], "eye": 0.24, "raise_ms": 520, "draw_ms": 1050, "stow_ms": 800},
+  "places": {
+    "sight": [
+      "core:mkgl_sight",
+      "core:red_dot",
+      "core:eyeotek_holo",
+      "core:maelstrom_sparq",
+      "core:maelstrom_venim",
+      "core:maelstrom_hughie",
+      "core:scalawag_leap"
+    ],
+    "handguard": ["core:mkgl_grip", "core:mkgl_rails"],
+    "adapter": ["core:mkgl_wire_stock", "core:mkgl_buffer_tube"],
+    "stock": ["core:mk4_stock", "core:novacain_stock", "core:giselle_stock", "core:mission_thirst_stock"],
+    "left": ["core:shurfire_torch"],
+    "right": ["core:lazer_box", "core:peck_15"],
+    "under": ["core:slanted_foregrip", "core:finger_stop", "core:leaning_tower", "core:crooked_stub"]
+  },
+  "comes_with": {"sight": "core:mkgl_sight", "handguard": "core:mkgl_grip", "adapter": "core:mkgl_wire_stock"},
+  "without": {
+    "sight": {"aimed": 2.0},
+    "stock": {"recoil": 1.8, "aimed": 2.0, "raise_ms": 0.85, "draw_ms": 0.85}
+  },
+  "needs": ["handguard"]
+}

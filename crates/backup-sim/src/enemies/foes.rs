@@ -144,7 +144,7 @@ impl Enemy {
         self.foe
     }
 
-    pub(super) fn as_foe(&self) -> Foe {
+    pub(crate) fn as_foe(&self) -> Foe {
         Foe::Enemy {
             who: self.number,
             before: self.before,
@@ -241,6 +241,8 @@ impl Enemy {
                 | Mood::Dazed
                 | Mood::Lobbing
                 | Mood::Calling
+                | Mood::Throwing
+                | Mood::Levelling
         )
     }
 
@@ -387,7 +389,7 @@ impl Foe {
     }
 
     /// As a number, to compare it by.
-    pub(super) fn number(self) -> u32 {
+    pub(crate) fn number(self) -> u32 {
         match self {
             Self::Player(0) => 0,
             // No enemy has had so many before them.

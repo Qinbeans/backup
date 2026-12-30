@@ -1,0 +1,22 @@
+{
+  "id": "g5",
+  "name": "G5",
+  "description": "A plain steel egg with a short fuse. It flies far, and its splinters do not. Go in after it.",
+  "price": 170,
+  "tags": ["grenade", "russian"],
+  "model": "g5.vox",
+  "grenade": {
+    "fuse_ms": 3700,
+    "speed": 21.5,
+    "bursts": {
+      "damage": 95,
+      "reach": 3.5,
+      "splinters": {
+        "count": 260,
+        "damage": 20,
+        "penetration": 8,
+        "reach": 11
+      }
+    }
+  }
+}

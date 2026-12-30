@@ -1,0 +1,10 @@
+{
+  "_": "ranges_to_m on a sight that enlarges nothing: a wheel with marks, which lowers the ring for rounds that fly in an arc.",
+  "id": "mkgl_sight",
+  "name": "MkGL sight",
+  "description": "A ring in a window, on a wheel with the distances on it. Turn it, or your round comes down short.",
+  "price": 380,
+  "tags": ["attachment", "main_sight"],
+  "model": "mkgl_sight.vox",
+  "dot": {"glass": [11, 11], "light": [255, 70, 30], "sets": [{"moa": 4, "ring": 90, "mark": "lines"}, {"moa": 4, "ring": 90, "mark": "lines", "bright": 0.45}], "ranges_to_m": 400}
+}

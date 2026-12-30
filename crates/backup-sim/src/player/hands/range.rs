@@ -28,6 +28,7 @@ pub const BALL: Round = Round {
     muffled: false,
     slows: 0,
     traces: [0; 2],
+    bursts: None,
 };
 pub const PISTOL: Weapon = Weapon {
     aim_steps: 10,
@@ -143,6 +144,9 @@ pub const NOTHING: Command = Command {
     elevate: 0,
     fold: false,
     strike: false,
+    throw: false,
+    choose: false,
+    under: false,
     weapon: 0,
 };
 pub const FIRE: Command = Command {

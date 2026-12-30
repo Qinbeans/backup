@@ -2,6 +2,7 @@
 
 use super::{Attack, Enemy, Foe, Friends, Load, Night, Whom};
 use crate::STEP;
+use crate::explosives::Danger;
 use crate::health::{Limb, Region};
 use crate::level::{BLOCK_SIZE, Level, Paths, collision::Body, collision::eased};
 use crate::party::MOST_PLAYERS;
@@ -96,6 +97,12 @@ pub enum Mood {
     Stamping,
     /// Its gun is empty, and it puts in another magazine.
     Loading,
+    /// About to throw a grenade.
+    Throwing,
+    /// About to fire a launcher.
+    Levelling,
+    /// Down behind something, until a grenade near by has gone off.
+    Ducking,
 }
 
 /// Where it is and what time it is.
@@ -106,6 +113,8 @@ pub(crate) struct Around<'a> {
     pub friends: Friends<'a>,
     /// The players as they are now, by their numbers. All about them is in `friends.party`.
     pub players: &'a [Option<Whom>; MOST_PLAYERS],
+    /// What lies around and will go off.
+    pub dangers: &'a [Danger],
     pub seed: u64,
     pub step: u64,
 }
@@ -169,6 +178,7 @@ impl Enemy {
         // It comes down whatever has become of whoever let it fly.
         self.shell_flies(around, events);
         if self.is_dead() {
+            self.lets_fall(around);
             return None;
         }
         self.flinching = self.flinching.saturating_sub(1);
@@ -180,8 +190,19 @@ impl Enemy {
             self.velocity = (self.position - before) * (1.0 / STEP);
             return None;
         }
-        let whom = self.choose(around, &mut rng, events);
         let before = self.position;
+        if self.runs_from(around, events) {
+            self.velocity = (self.position - before) * (1.0 / STEP);
+            return None;
+        }
+        let whom = self.choose(around, &mut rng, events);
+        if self.throws_at(around, &whom, &mut rng, events)
+            || self.launches_at(around, &whom, events)
+            || self.ducks(around, &whom)
+        {
+            self.velocity = (self.position - before) * (1.0 / STEP);
+            return None;
+        }
         let blow = match self.kind.stalks {
             Some(stalks) => self.stalk_on(&stalks, around, &whom, events),
             None => self.act(around, &whom, events),
@@ -391,7 +412,14 @@ impl Enemy {
             }
             Mood::Calling => self.call(around, whom, sees, events),
             // Only whoever hunts does this.
-            Mood::Searching | Mood::Stalking | Mood::Lobbing | Mood::Quaking | Mood::Dead => {}
+            Mood::Searching
+            | Mood::Stalking
+            | Mood::Lobbing
+            | Mood::Quaking
+            | Mood::Throwing
+            | Mood::Levelling
+            | Mood::Ducking
+            | Mood::Dead => {}
         }
         None
     }
@@ -664,6 +692,10 @@ impl Enemy {
     pub(super) fn go(&mut self, around: &mut Around, speed: f32, events: &mut Events) -> bool {
         let flat = |v: Vec3| Vec3::new(v.x, 0.0, v.z);
         let left = self.goal - self.position;
+        if self.holds_on() {
+            self.turn_to(self.goal);
+            return false;
+        }
         if flat(left).length() < THERE && left.y.abs() < BLOCK_SIZE {
             return true;
         }
@@ -797,5 +829,8 @@ wire!(
         Rearing,
         Stamping,
         Loading,
+        Throwing,
+        Levelling,
+        Ducking,
     }
 );

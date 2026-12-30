@@ -1,5 +1,6 @@
 //! What happens in a raid from outside: the commands of each step, and calls between them.
 
+use backup_sim::explosives::GRENADES;
 use backup_sim::health::{Armour, Limb, Medicine};
 use backup_sim::player::{KINDS, Loaded, Magazine, Posture};
 use backup_sim::protocol::Command;
@@ -27,6 +28,8 @@ pub enum Call {
         plates: [Armour; 2],
     },
     Burden(u32),
+    /// So many grenades of each kind.
+    Grenades([u8; GRENADES]),
     Treat(Medicine),
     /// The player goes through the things of this enemy, or through their own.
     Search(Option<u8>),
@@ -59,6 +62,7 @@ const SEARCH: u8 = 7;
 const CLOSE: u8 = 8;
 const END: u8 = 9;
 const OPEN: u8 = 10;
+const GRENADED: u8 = 11;
 
 // The upper half, for a step: what is different from the one before.
 const YAW: u8 = 0x10;
@@ -96,6 +100,10 @@ const CANTED: u8 = 16;
 const MAGNIFIER: u8 = 17;
 /// And the one for the goggles.
 const GOGGLES: u8 = 18;
+/// And those to throw a grenade, for another kind of them, and for the launcher under the gun.
+const THROW: u8 = 19;
+const CHOOSE: u8 = 20;
+const UNDER: u8 = 21;
 const SIGHTS: [(i8, i8); 5] = [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)];
 
 fn sight(command: &Command) -> usize {
@@ -129,6 +137,9 @@ fn keys(command: &Command) -> u32 {
         magnifier,
         fold,
         strike,
+        throw,
+        choose,
+        under,
         turn: _,
         elevate: _,
         weapon: _,
@@ -142,11 +153,14 @@ fn keys(command: &Command) -> u32 {
         | u32::from(canted) << CANTED
         | u32::from(magnifier) << MAGNIFIER
         | u32::from(goggles) << GOGGLES
+        | u32::from(throw) << THROW
+        | u32::from(choose) << CHOOSE
+        | u32::from(under) << UNDER
 }
 
 fn read_keys(keys: u32, command: &mut Command) -> Result<(), Wrong> {
     let sight = SIGHTS.get((keys >> SIGHT & 7) as usize);
-    let sight = sight.filter(|_| keys >> CANTED <= 7);
+    let sight = sight.filter(|_| keys >> CANTED < 1 << (UNDER + 1 - CANTED));
     let sight = sight.ok_or(Wrong::Broken("there is no such key"))?;
     let on = |bit: u8| keys & 1 << bit != 0;
     command.sprint = on(0);
@@ -165,6 +179,9 @@ fn read_keys(keys: u32, command: &mut Command) -> Result<(), Wrong> {
     command.canted = on(CANTED);
     command.magnifier = on(MAGNIFIER);
     command.goggles = on(GOGGLES);
+    command.throw = on(THROW);
+    command.choose = on(CHOOSE);
+    command.under = on(UNDER);
     (command.turn, command.elevate) = *sight;
     Ok(())
 }
@@ -243,6 +260,10 @@ pub fn write_call(to: &mut Vec<u8>, call: &Call) {
         Call::Burden(grams) => {
             to.push(BURDEN);
             number(to, u64::from(*grams));
+        }
+        Call::Grenades(left) => {
+            to.push(GRENADED);
+            to.extend(left);
         }
         Call::Treat(Medicine {
             heals,
@@ -361,6 +382,7 @@ pub fn read(from: &mut Reader, before: &Command) -> Result<Entry, Wrong> {
             plates: begin::read_armour(from)?,
         },
         BURDEN => Call::Burden(from.number()?),
+        GRENADED => Call::Grenades(from.array()?),
         TREAT => {
             let mends = from.is()?;
             let (heals, takes) = (from.number()?, from.number()?);
@@ -396,7 +418,7 @@ mod tests {
             for keys in [
                 0, 1, 0x80, 0xff, 0x155, 0x100, 0x200, 0x400, 0x800, 0xfff, 0x1000, 0x2000, 0x4000,
                 0x3fff, 0x5fff, 0x6000, 0x7fff, 0x8000, 0x9fff, 0x1_0000, 0x1_9fff, 0x2_0000,
-                0x3_9fff, 0x4_0000, 0x7_9fff,
+                0x3_9fff, 0x4_0000, 0x7_9fff, 0x8_0000, 0x10_0000, 0x20_0000, 0x3f_9fff,
             ] {
                 let mut now = Command {
                     yaw: Turn(u16::from(ways) * 400),
@@ -417,7 +439,7 @@ mod tests {
 
     #[test]
     fn there_are_no_other_keys() {
-        for keys in [5 << 13, 7 << 13, u64::from(u16::MAX), 1 << 19] {
+        for keys in [5 << 13, 7 << 13, u64::from(u16::MAX), 1 << 22] {
             let mut bytes = vec![STEP | KEYS];
             number(&mut bytes, keys);
             assert!(read(&mut Reader::new(&bytes), &Command::default()).is_err());

@@ -62,6 +62,9 @@ unless you put things on other keys:
 | F | search a body, and stop searching |
 | F, on a thing | in the stash and what you carry: show its details at the side, and hide them again. They change with what you point at, and a click on them shows it large. On a gun: open its window, and close it again |
 | 1, 2 | take out the weapons you wear |
+| 3 | a grenade: hold the key, and let go to throw it. Held only shortly, it is tossed a few metres. With the pin out, the left mouse button lets the lever go, so that it lies there for less time, and the right one puts the pin back |
+| 4 | the next kind of grenade that you carry |
+| 5 | the launcher under your rifle, and back to the rifle |
 | Tab | open what you carry, and close it |
 | Shift and click | on a thing: moves it to the other side, also in the stash |
 | Wheel, W and S, Page Up and Page Down | in a stash that is larger than the screen: scroll. The bar beside it can be dragged, and so can a thing over its edge |

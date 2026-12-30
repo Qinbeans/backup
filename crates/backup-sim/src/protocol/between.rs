@@ -51,6 +51,15 @@ impl Snapshot {
                 go(one, after, part);
             }
         }
+        for (one, after) in now.live.iter_mut().zip(&after.live) {
+            if let (Some(one), Some(after)) = (one.as_mut(), after)
+                && one.is_same(after)
+            {
+                one.at = one.at.lerp(after.at, part);
+                one.velocity = one.velocity.lerp(after.velocity, part);
+                one.flown = between(one.flown, after.flown, part);
+            }
+        }
         for portal in now.portals.iter_mut().flatten() {
             portal.since = portal.since.saturating_add(steps);
             portal.left = portal.left.saturating_sub(steps);

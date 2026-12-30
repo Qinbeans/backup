@@ -16,7 +16,8 @@ use std::collections::BTreeSet;
 
 use anyhow::Result;
 use backup_sim::STEP;
-use backup_sim::enemies::Enemy;
+use backup_sim::enemies::{Enemy, Mood};
+use backup_sim::explosives::Explosive;
 use backup_sim::health::Region;
 use backup_sim::level::Level;
 use backup_sim::protocol::Did;
@@ -40,7 +41,7 @@ use bearing::Bearing;
 pub use behind::Behind;
 pub use distant::Distant;
 use eyes::Eyes;
-pub use flames::Flames;
+pub use flames::{Flames, Place};
 use machine::Machine;
 use room::Room;
 pub use splashes::Splashes;
@@ -86,6 +87,8 @@ pub struct Creature {
     bearing: Bearing,
     /// Its last blow fell, or its last shot, so what it recovers from is that and not a hit.
     has_struck: bool,
+    /// The last thing that it did was to throw a grenade.
+    has_thrown: bool,
     /// So that no two shots look the same.
     shots: u32,
 }
@@ -169,6 +172,7 @@ impl Creature {
             before: 0,
             bearing: Bearing::new(who, 0),
             has_struck: false,
+            has_thrown: false,
             shots: 0,
         })
     }
@@ -176,20 +180,28 @@ impl Creature {
     pub fn follow(&mut self, did: Did) {
         match did {
             Did::Swung | Did::Sprayed => self.has_struck = true,
-            Did::Fired => {
+            Did::Fired | Did::Launched => {
                 self.has_struck = true;
                 self.shots += 1;
             }
-            Did::WoundUp | Did::Braced | Did::Reared | Did::Leaked => self.has_struck = false,
+            Did::WoundUp | Did::Braced | Did::Reared | Did::Leaked | Did::Levelled => {
+                self.has_struck = false
+            }
             Did::Noticed
             | Did::Stepped { .. }
             | Did::Charged
             | Did::Crashed
             | Did::Died
             | Did::Signalled
+            | Did::Pinned
+            | Did::Threw
+            | Did::Scared
             | Did::Called
             | Did::Quaked
             | Did::Stamped => {}
+        }
+        if !matches!(did, Did::Stepped { .. }) {
+            self.has_thrown = did == Did::Threw;
         }
     }
 
@@ -223,6 +235,21 @@ impl Creature {
         self.nozzle_at.get()
     }
 
+    /// The grenade in its hand while it is about to throw that, and where it is.
+    pub fn about_to_throw(&self, now: &Enemy) -> Option<(Explosive, Placed)> {
+        let throws = now.kind().wits.throws?;
+        if now.mood != Mood::Throwing {
+            return None;
+        }
+        let shape = &self.body.shape;
+        let (at, piece) = (shape.point("support")?, shape.piece_with("support")?);
+        let stance = self.stance(now, now, 0.0, 0.0);
+        let hand = self
+            .body
+            .put(&stance, piece, Vec3::new(at[0], at[1], at[2]));
+        Some((Explosive::Grenade(throws.grenade.kind), hand))
+    }
+
     /// Draw nothing of it, until it is shown again as it was.
     pub fn leave(&self) {
         self.nozzle_at.set(None);
@@ -250,7 +277,9 @@ impl Creature {
         let facing = Rotation::about(1, -facing * 360.0 / 65536.0);
         let shape = &self.body.shape;
         let own = self.bearing.time(time);
-        let (clip, seconds) = pose::of(shape, now, self.has_struck, part, own);
+        let throws = pose::throws(now, self.has_thrown, part);
+        let (clip, seconds) =
+            throws.unwrap_or_else(|| pose::of(shape, now, self.has_struck, part, own));
         // That it has them was checked when it was loaded.
         let mut moved = self.body.moved(clip, seconds);
         if self.machine.is_some() {

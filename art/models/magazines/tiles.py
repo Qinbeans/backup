@@ -121,6 +121,7 @@ FAMILIES = {
     "k9": Family((30, 32, 33), 8, lambda share: 1.2 * share, smooth, 1, 1),
     "shaft": Family((42, 43, 46), 8, lambda share: 2.4 * share**1.6, cuts, 2, 1),
     "thunderstorm": Family((40, 43, 48), 9, lambda share: 0.0, crossed, 1, 1),
+    "c11": Family((34, 36, 38), 8, lambda share: 0.0, smooth, 2, 2),
 }
 ALL = {
     "g9_magazine": ("g9", 1, 1), "g9_17_round_magazine": ("g9", 1, 0), "g9_33_round_magazine": ("g9", 2, 0), "g9_drum_magazine": ("g9", 2, "drum"),
@@ -135,6 +136,7 @@ ALL = {
     "k9_magazine": ("k9", 2, 6),
     "shaft_magazine": ("shaft", 2, 5), "threadcutter_magazine": ("shaft", 1, 0), "shaft_30_round_magazine": ("shaft", 2, 0),
     "thunderstorm_magazine": ("thunderstorm", 2, 4),
+    "c11_drum_magazine": ("c11", 2, "drum"),
 }
 
 
@@ -204,7 +206,11 @@ def drum(name, family, tiles):
         far, slant, size = (6, 4, 1) if name == "smg9" else (7, 5, 1.6)
         for x, y in ((far, 0), (-far, 0), (0, far), (0, -far), *((a * slant, b * slant) for a in (1, -1) for b in (1, -1))):
             disc(cells, (middle[0] + x, middle[1] + y), 2 if size > 1 else 1, lambda dx, dy, away: HULL if size > 1 and away > 1 else BRASS)
-    neck = 8 if name == "saba" else 6
+    if name == "c11":
+        # Three rounds as they lie in it, seen through its end.
+        for x, y in ((0, -4.4), (-4, 2.6), (4, 2.6)):
+            disc(cells, (middle[0] + x, middle[1] + y), 3, lambda dx, dy, away: bright(BRASS, 0.7) if away > 1.6 else BRASS)
+    neck = 8 if name in ("saba", "c11") else 6
     ends = high - 2 * half + 3
     mouth = 4 if name == "saba" else 2
     for y in range(mouth - 1, ends):

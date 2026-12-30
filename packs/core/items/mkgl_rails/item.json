@@ -1,0 +1,9 @@
+{
+  "id": "mkgl_rails",
+  "name": "MkGL rails",
+  "description": "The same old launcher, but with rails. Room for a torch, a laser and a grip of your choice.",
+  "price": 420,
+  "tags": ["attachment"],
+  "model": "mkgl_rails.vox",
+  "changes": {"raise_ms": 1.04}
+}

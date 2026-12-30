@@ -286,6 +286,7 @@ impl Hands {
             magnifier,
             fold,
             strike,
+            under,
         } = self.before;
         self.before = Pressed {
             fire: command.fire,
@@ -299,6 +300,7 @@ impl Hands {
             magnifier: command.magnifier,
             fold: command.fold,
             strike: command.strike,
+            under: command.under,
         };
         self.waiting |= command.fire && !fire;
         // One that comes near the end of another follows it.
@@ -321,6 +323,9 @@ impl Hands {
             self.break_off();
             (self.burst, self.crossing, self.swinging) = (0, false, false);
             self.let_go(&weapon);
+            return None;
+        }
+        if self.reach_beneath(command, under, events) {
             return None;
         }
         if command.mode && !mode {
@@ -512,6 +517,7 @@ impl Hands {
             if !can {
                 self.waiting = false;
                 let why = match inside.magazine {
+                    None if matches!(weapon.loading, Loading::Shells { .. }) => Why::Empty,
                     None => Why::NoMagazine,
                     Some(magazine) if magazine.rounds > 0 => Why::SlideBack,
                     Some(_) => Why::Empty,
@@ -536,7 +542,9 @@ impl Hands {
             (inside.chambered, inside.spent) = (false, true);
         } else {
             inside.chamber();
-            events.push(Event::Ejected);
+            if !weapon.has_drum() {
+                events.push(Event::Ejected);
+            }
         }
         let last = !inside.chambered && inside.rounds() == 0;
         // Held on, it clicks once when nothing more comes.
@@ -622,6 +630,9 @@ impl Hands {
                     inside.cleared = false;
                     if let Some(magazine) = &mut inside.magazine {
                         magazine.push(shell);
+                    }
+                    if weapon.has_drum() && !inside.chambered {
+                        inside.chamber();
                     }
                 }
                 self.next(weapon).ok()
@@ -754,6 +765,10 @@ impl Hands {
         if self.doing.is_some() {
             return;
         }
+        // Any round of a drum can be the next.
+        if weapon.has_drum() && !self.inside().chambered && self.inside().rounds() > 0 {
+            self.inside().chamber();
+        }
         let inside = *self.inside();
         // What was cleared on purpose stays so until something is wanted of the gun.
         let is_wanted = !inside.cleared || self.waiting || self.tapped;
@@ -793,8 +808,8 @@ impl Hands {
     fn next_shell(&self, weapon: &Weapon) -> Option<u8> {
         let last = self.loaded[usize::from(self.out)].last;
         let kinds = weapon.rounds.iter().flatten().map(|round| round.kind);
-        let left = kinds.filter(|&kind| self.shells(kind) > 0);
-        left.max_by_key(|&kind| (kind == last, self.shells(kind)))
+        let left = kinds.filter(|&kind| self.loose(kind) > 0);
+        left.max_by_key(|&kind| (kind == last, self.loose(kind)))
     }
 
     /// What a reload has to do now, from however the gun was left, or why it does nothing.
@@ -803,7 +818,8 @@ impl Hands {
         let is_changed = matches!(weapon.loading, Loading::Magazines { .. });
         // A tube is a part of its gun, and a magazine can be larger than the usual one.
         let own = inside.magazine.filter(|_| is_changed);
-        let is_full = inside.rounds() >= own.unwrap_or(weapon.magazine).holds;
+        let is_full = inside.rounds() >= own.unwrap_or(weapon.magazine).holds
+            && (inside.chambered || !weapon.has_drum());
         match weapon.loading {
             Loading::Shells { .. } if is_full => Err(Why::Full),
             Loading::Shells { .. } if self.next_shell(weapon).is_none() => Err(Why::NoShells),
@@ -1079,7 +1095,7 @@ mod tests {
             canted: None,
             ..TWO
         };
-        range.hands.carry(0, Some((without, loaded)));
+        range.hands.carry(0, Some((without, loaded)), None);
         assert_eq!(
             (range.hands.canted(), range.hands.has_canted()),
             (0.0, false)
@@ -1940,7 +1956,7 @@ mod tests {
         let tube = longer.magazine.unwrap();
         assert_eq!((tube.holds, tube.rounds), (8, 5));
         // Whatever the hands are given, there is never more in it than it holds.
-        range.hands.carry(0, Some((holding(5), loaded)));
+        range.hands.carry(0, Some((holding(5), loaded)), None);
         assert_eq!(range.hands.loaded(0), Some(short));
         // Guns with magazines are none of its business.
         let pistol = Loaded::with(PISTOL.magazine);

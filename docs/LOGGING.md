@@ -60,6 +60,7 @@ info!(event = "raid_ended", raid_id = %id, mode = "tunnels", wave = 7, outcome =
 - **What is made at the workbench** is `recipe_made`, with the `recipe` and the `rows` of the stash.
 - **The range** is `range_opened` and `range_closed`, with how many `shots` were fired and with how many `guns`.
   `targets_set_up` and `round_chosen` are what is done there. None of the events of a raid's beginning or end come from it, except `raid_loaded`.
+- **Whatever goes off** is `blast`, with `what` and where. `grenade_handled` is each thing done with one in the hand, and `launcher_chosen` the change to the launcher under a gun or back.
 - **The free kit** is `kit_given`, when the lounge opens for somebody without a gun who cannot pay for one.
 - **A large level** is drawn in parts that are made on the way. If one cannot be, that is `ground_missing`, a `warn` with the
   `error`, and the simple one that is seen from afar stays.

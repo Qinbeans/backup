@@ -83,7 +83,7 @@ pub struct Details {
 /// What something is compared with: its name, and how far along each axis it is.
 pub type Other = (String, Vec<f32>);
 
-fn number(what: &'static str, value: impl Into<String>) -> Number {
+pub(super) fn number(what: &'static str, value: impl Into<String>) -> Number {
     Number {
         what,
         value: value.into(),
@@ -106,7 +106,7 @@ fn along((from, to): (f32, f32), at: f32) -> f32 {
     ((at - from) / (to - from)).clamp(0.0, 1.0)
 }
 
-fn damage(pellets: u8, each: u16) -> String {
+pub(super) fn damage(pellets: u8, each: u16) -> String {
     if pellets > 1 {
         format!("{pellets} x {each}")
     } else {
@@ -334,7 +334,7 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
     let calibre = calibre_name(&calibre);
 
     let shares = vec![
-        f32::from(round.pellets) * f32::from(round.damage) / DAMAGE,
+        (f32::from(round.pellets) * f32::from(round.damage) / DAMAGE).min(1.0),
         (range / RANGE).min(1.0),
         rate / RATE,
         along(HANDLING, ready),
@@ -417,8 +417,8 @@ fn of_round(ammo: &Ammo) -> Vec<Number> {
 
 fn shape_of_round(ammo: &Ammo) -> Shape {
     let shares = vec![
-        f32::from(ammo.pellets) * f32::from(ammo.damage) / DAMAGE,
-        f32::from(ammo.penetration) / PENETRATION,
+        (f32::from(ammo.pellets) * f32::from(ammo.damage) / DAMAGE).min(1.0),
+        (f32::from(ammo.penetration) / PENETRATION).min(1.0),
         f32::from(ammo.speed) / SPEED,
         along(ROUND_KICK, ammo.recoil),
     ];
@@ -612,6 +612,9 @@ fn plain(item: Item) -> Result<Details> {
     let mut numbers = Vec::new();
     if item.hands.is_some() {
         numbers.push(number("Worn on", "hands"));
+    }
+    if let Some(grenade) = &item.grenade {
+        numbers.extend(super::blasts::grenade(grenade));
     }
     if let Some(medicine) = item.medicine {
         numbers.extend([

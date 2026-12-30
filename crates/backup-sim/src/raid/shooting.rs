@@ -175,6 +175,21 @@ impl Volley {
         (from < to).then_some([from, to])
     }
 
+    /// From where it leaves, and where it goes.
+    pub(super) fn begins(&self) -> (Vec3, Vec3) {
+        (self.from, ahead(self.yaw, self.pitch))
+    }
+
+    /// Metres for which the sight was set.
+    pub(super) fn zero(&self) -> f32 {
+        self.zero.into()
+    }
+
+    /// Draws what becomes of it.
+    pub(super) fn chances(&self) -> Rng {
+        self.rng
+    }
+
     fn is_done(&self) -> bool {
         self.landed.count_ones() >= u32::from(self.pellets)
     }

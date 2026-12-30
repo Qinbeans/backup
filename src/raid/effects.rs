@@ -111,6 +111,10 @@ impl Effects {
                 None if spent => self.say("Chamber: empty case"),
                 None => self.say("Chamber: empty"),
             },
+            Event::Beneath { is_under } => self.say(match is_under {
+                true => "Launcher",
+                false => "Rifle",
+            }),
             Event::ModeChanged { mode } => self.say(words::mode(mode)),
             // Nothing at all would look like a fault.
             Event::Refused { why } => {
@@ -128,7 +132,9 @@ impl Effects {
                     Why::Reloading => "Reloading",
                     Why::Full => "Full",
                     Why::NoSpare => "No spare magazine",
+                    Why::NoGrenades => "No grenades in your vest or backpack",
                     Why::NoShells => "No shells",
+                    Why::NoLauncher => "No launcher under this gun",
                     Why::NothingToSet => "Nothing to set on this sight",
                     Why::NothingToFold => "This stock does not fold",
                     Why::Lying => "Not while lying down",
@@ -177,7 +183,17 @@ impl Effects {
                 self.has_hobbled = true;
                 self.said = Some((HOBBLES.into(), HOBBLES_FOR));
             }
-            Event::Enemy { .. }
+            Event::GrenadeChosen { kind, left } => {
+                self.say(format!("{} x{left}", words::grenade(kind)));
+            }
+            Event::Cooks { .. } => self.say("The lever is off"),
+            Event::Unpinned { .. } => self.say("The pin is back in"),
+            Event::Pinned { kind } => self.say(words::grenade(kind)),
+            Event::Thrown { .. }
+            | Event::Bounced { .. }
+            | Event::Rolled { .. }
+            | Event::Exploded { .. }
+            | Event::Enemy { .. }
             | Event::Wounded { .. }
             | Event::Crossfire { .. }
             | Event::Hurt { .. }

@@ -58,6 +58,11 @@ pub struct Canted {
 /// How far the opening at the end of a magnifier is from its middle to its rim, in voxels.
 const MAGNIFIES: f32 = 6.0;
 
+/// Where rounds go into a launcher.
+pub const BREECH: &str = "breech";
+/// Where they come out of one that hangs under a gun.
+pub const LAUNCHES: &str = "launches";
+
 /// The same of a scope.
 fn opening(dot: &Dot) -> f32 {
     (dot.glass[0] / 2.0).min(7.0)
@@ -125,7 +130,7 @@ pub struct Plan {
     /// The bolt that is worked by hand after each shot, and its knob.
     pub bolt: Option<(usize, Vec3)>,
     /// Where shells go in, from below.
-    pub gate: Option<Vec3>,
+    pub gate: Option<(usize, Vec3)>,
     /// Where its sight is set, with its piece.
     pub knob: Option<(usize, Vec3)>,
     /// The stock and its middle, where a hand takes it to fold it.
@@ -220,7 +225,11 @@ impl Plan {
         let bolt = bolt.map(|(piece, at)| (piece, metres(minus(at, grip))));
         let port = need("port")?[2];
         let gate = surface(&shape, grip[0], port, false).filter(|_| magazine.is_none());
-        let gate = gate.map(|y| metres(minus([grip[0], y, port], grip)));
+        let gate = gate.map(|y| (0, metres(minus([grip[0], y, port], grip))));
+        // A launcher is loaded from behind, and so is one that hangs under a gun.
+        let breech = shape.piece_with(BREECH).zip(shape.point(BREECH));
+        let breech = breech.map(|(piece, at)| (piece, metres(minus(at, grip))));
+        let gate = breech.or(gate);
         let dot = first_dot(&items);
         let handling_eye = match dot {
             Some(dot) if dot.is_scope() => close(opening(dot)) + behind(&shape, aim, dot),

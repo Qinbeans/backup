@@ -1,6 +1,6 @@
 //! Who is in these raids, and where.
 
-use backup_sim::enemies::{Attack, HitBox, HitBoxes, Kind};
+use backup_sim::enemies::{Attack, HitBox, HitBoxes, Kind, Wits};
 use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
 use backup_sim::level::{Block, Level};
@@ -52,6 +52,7 @@ pub fn gunner() -> Kind {
         calls: None,
         air: 0,
         keeps: 0,
+        wits: Wits::default(),
         attack: Attack {
             reach: 20.0,
             wind_up: 30,
@@ -125,6 +126,7 @@ pub fn loadout(damage: u16) -> Loadout {
         muffled: false,
         slows: 0,
         traces: [0; 2],
+        bursts: None,
     };
     let gun = Weapon {
         aim_steps: 10,
@@ -209,6 +211,9 @@ const QUIET: Command = Command {
     elevate: 0,
     fold: false,
     strike: false,
+    throw: false,
+    choose: false,
+    under: false,
     light: false,
     goggles: false,
     weapon: 0,

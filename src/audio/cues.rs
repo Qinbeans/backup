@@ -10,6 +10,8 @@ use backup_sim::protocol::{By, Did, Event, Harm, Pace, Snapshot, Told, Why};
 use backup_sim::raid::Portal;
 use backup_sim::utils::vec3::Vec3;
 
+use super::blasts;
+
 /// Milliseconds from a shot, or a pump, until its case hits the floor.
 const FALLS: u32 = 550;
 /// Milliseconds from a shot until it has pushed a trigger forward again that does so.
@@ -73,6 +75,8 @@ pub enum Source {
     Portal,
     /// A strike with a gun, and what it meets.
     Strike,
+    /// Grenades, and whatever goes off.
+    Blast,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -110,7 +114,7 @@ pub struct Cues {
     /// The number of whoever plays, whose ears these are.
     pub me: u8,
     /// What the guns of the others are like, by the numbers of the players.
-    pub friends: [[Sounding; 2]; MOST_PLAYERS],
+    pub friends: [[Sounding; GUNS]; MOST_PLAYERS],
     heard: [Heard; MOST_PLAYERS],
 }
 
@@ -137,6 +141,9 @@ pub struct Sounding {
     /// It throws shells and not brass.
     pub shells: bool,
 }
+
+/// The two guns that somebody carries, and the launchers under those.
+pub const GUNS: usize = 4;
 
 /// What is heard while hands do something. As semi-automatic, `stays`, a pump does not move, and the bolt
 /// is let go instead.
@@ -226,7 +233,7 @@ fn land(surface: Surface) -> &'static str {
 
 /// Something loud is heard across a whole level, always from where it is: what is further off than
 /// `most` sounds as if it were only a little further than that.
-fn carried(ears: Vec3, at: Vec3, most: f32) -> Vec3 {
+pub(super) fn carried(ears: Vec3, at: Vec3, most: f32) -> Vec3 {
     let away = at - ears;
     let far = away.length();
     if far <= most {
@@ -324,11 +331,19 @@ fn others(me: u8, before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cu
                     Did::Died => (Source::Enemy(who), "die"),
                     // Something in it fills up, and then it beeps.
                     Did::Signalled => (Source::Enemy(who), "wind_up"),
-                    Did::Called => (Source::Enemy(who), "notice"),
                     Did::Quaked => (Source::Enemy(who), "quake"),
                     Did::Reared => (Source::Enemy(who), "rear"),
                     Did::Stamped => (Source::Enemy(who), "stamp"),
                     Did::Leaked => (Source::Enemy(who), "leak"),
+                    // It shouts, so that everybody around knows.
+                    Did::Called | Did::Scared | Did::Pinned => (Source::Enemy(who), "notice"),
+                    Did::Threw => (Source::Enemy(who), "swing"),
+                    Did::Levelled => (Source::Enemy(who), "notice"),
+                    Did::Launched => {
+                        let at = carried(now.players[me].eye(), at, GUN_FAR);
+                        add(Source::EnemyGun(who), "fire", Some(at));
+                        continue;
+                    }
                 };
                 add(source, name, Some(at));
             }
@@ -449,7 +464,7 @@ fn others(me: u8, before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cu
 }
 
 impl Cues {
-    pub fn new(me: u8, friends: [[Sounding; 2]; MOST_PLAYERS]) -> Self {
+    pub fn new(me: u8, friends: [[Sounding; GUNS]; MOST_PLAYERS]) -> Self {
         Self {
             me,
             friends,
@@ -465,7 +480,7 @@ impl Cues {
         now: &Snapshot,
         told: &[Told],
         fire: bool,
-        guns: [Sounding; 2],
+        guns: [Sounding; GUNS],
     ) -> Vec<Cue> {
         let me = self.me;
         let of = |who: u8| {
@@ -477,8 +492,10 @@ impl Cues {
             let is_own = told.who.is_none_or(|who| who == me);
             is_own || matches!(told.event, Event::Wounded { .. })
         };
+        let blasts = blasts::heard(me, now, told);
         let heard = told.iter().filter(is_heard).map(|told| told.event);
         let mut cues = others(me, before, now, &heard.collect::<Vec<_>>());
+        cues.extend(blasts);
         let own = told
             .iter()
             .filter(|told| told.who.is_none_or(|who| who == me));
@@ -569,6 +586,7 @@ fn struck(by: By, how: Harm) -> (Source, &'static str) {
         Harm::Fire => "burn",
         Harm::Blast => "blast",
         Harm::Quake => "shaken",
+        Harm::Splinter => "flesh",
     };
     (source, name)
 }
@@ -581,10 +599,11 @@ impl Heard {
         step: u64,
         events: &[Event],
         fire: bool,
-        guns: [Sounding; 2],
+        guns: [Sounding; GUNS],
     ) -> Vec<Cue> {
         let hands = &now.hands;
-        let out = hands.out();
+        let drawn = hands.out();
+        let out = drawn + if hands.is_under() { 2 } else { 0 };
         let Sounding { by_hand, shells } = guns.get(usize::from(out)).copied().unwrap_or_default();
         let gun = |name| Cue::here(Source::Gun(out), name);
         let mut cues = Vec::new();
@@ -643,7 +662,9 @@ impl Heard {
                     self.pulled = true;
                     cues.push(gun("dry_fire"));
                 }
-                Event::ModeChanged { .. } | Event::Ranged { .. } => cues.push(gun("selector")),
+                Event::ModeChanged { .. } | Event::Ranged { .. } | Event::Beneath { .. } => {
+                    cues.push(gun("selector"))
+                }
                 Event::Ejected => {
                     let name = if shells { "shell" } else { "brass" };
                     let due = step + u64::from(steps(FALLS));
@@ -670,6 +691,14 @@ impl Heard {
                 | Event::PortalClosed
                 | Event::Treated
                 | Event::Traced { .. }
+                | Event::Pinned { .. }
+                | Event::Unpinned { .. }
+                | Event::Cooks { .. }
+                | Event::Thrown { .. }
+                | Event::GrenadeChosen { .. }
+                | Event::Bounced { .. }
+                | Event::Rolled { .. }
+                | Event::Exploded { .. }
                 | Event::Escaped => {}
                 Event::Jumped
                 | Event::Bumped { .. }
@@ -686,7 +715,7 @@ impl Heard {
         if breathes && now.heaves() {
             cues.push(Cue::here(Source::Own, "heave"));
         }
-        if before.hands.out() != out && hands.loaded(out).is_some() {
+        if before.hands.out() != drawn && hands.loaded(drawn).is_some() {
             self.pulled = false;
             cues.push(gun("draw"));
         }
@@ -758,16 +787,19 @@ mod tests {
                 ("core:smg9_magazine", "core:9mm"),
                 ("core:saba_magazine", "core:00_buck"),
                 ("core:stanag_magazine", "core:5_56"),
+                ("core:c11_drum_magazine", "core:35mm_he"),
             ],
-            shells: vec!["core:00_buck"],
+            shells: vec!["core:00_buck", "core:40mm_he"],
             armour: Default::default(),
         };
         let mut raid = Raid::new(test_room(1), 1, &kit.rules().unwrap());
-        let sounding = folders.map(|gun| {
-            let by_hand = gun.ends_with("bernard") || gun.ends_with("add");
-            let shells = by_hand || gun.ends_with("saba");
+        let [first, second] = folders.map(|gun| {
+            let is_shotgun = gun.ends_with("bernard") || gun.ends_with("add");
+            let by_hand = is_shotgun || gun.ends_with("gl");
+            let shells = is_shotgun || gun.ends_with("saba");
             Sounding { by_hand, shells }
         });
+        let sounding = [first, second, Sounding::default(), Sounding::default()];
         let (mut cues, mut heard) = (Cues::default(), Vec::new());
         for (command, count) in held {
             for _ in 0..*count {
@@ -808,6 +840,9 @@ mod tests {
         magnifier: false,
         fold: false,
         strike: false,
+        throw: false,
+        choose: false,
+        under: false,
         turn: 0,
         elevate: 0,
         weapon: 0,
@@ -1011,6 +1046,9 @@ mod tests {
             "thunderstorm",
             "jukebox",
             "xrc",
+            "mkgl",
+            "mn40gl",
+            "c11",
         ];
         for (i, gun) in guns.iter().enumerate() {
             let other = guns[(i + 1) % guns.len()];
@@ -1036,6 +1074,9 @@ mod tests {
                 "k9" => "weapons/k9",
                 "jukebox" => "weapons/jukebox",
                 "xrc" => "weapons/xrc",
+                "mkgl" => "weapons/mkgl",
+                "mn40gl" => "weapons/mn40gl",
+                "c11" => "weapons/c11",
                 _ => "weapons/saba",
             };
             let heard = hear([folder(gun), folder(other)], &all);
@@ -1045,6 +1086,7 @@ mod tests {
             };
             let has = [gun, other].map(|name| in_folder(&format!("weapons/{name}/sounds")));
             let (cases, steps) = (in_folder("sounds/cases"), in_folder("sounds/steps"));
+            let blasts = in_folder("sounds/blasts");
             assert!(names(&heard).contains(&"draw") && names(&heard).contains(&"look_over"));
             let ends = |with| names(&heard).iter().any(|name| name.ends_with(with));
             assert!(ends("_walk") && ends("_run") && ends("_land"), "{heard:?}");
@@ -1053,6 +1095,7 @@ mod tests {
                     Source::Gun(weapon) => &has[usize::from(weapon)],
                     Source::Cases => &cases,
                     Source::Steps => &steps,
+                    Source::Blast => &blasts,
                     source => panic!("nobody else is there: {source:?}"),
                 };
                 // Not every gun has a charging handle and a selector.
@@ -1068,7 +1111,8 @@ mod tests {
         let now = raid.snapshot();
         let heard = |why| {
             let events = told([Event::Refused { why }]);
-            let cues = Cues::default().step(&now, &now, &events, false, [Sounding::default(); 2]);
+            let cues =
+                Cues::default().step(&now, &now, &events, false, [Sounding::default(); GUNS]);
             cues.iter().any(|cue| cue.name == "dry_fire")
         };
         assert!(heard(Why::OnSafe));
@@ -1087,7 +1131,7 @@ mod tests {
         let mut heard = Vec::new();
         let mut meets = |event| {
             let events = told([event]);
-            let guns = [Sounding::default(); 2];
+            let guns = [Sounding::default(); GUNS];
             let all = Cues::default().step(&now, &now, &events, false, guns);
             let own = all.into_iter().filter(|cue| cue.source == Source::Strike);
             let own: Vec<_> = own.map(|cue| cue.name).collect();
@@ -1147,7 +1191,7 @@ mod tests {
                 backup_sim::utils::angle::Turn(if step / 60 % 2 == 0 { 0x4000 } else { 0xc000 });
             let events = told(raid.step(&Command { yaw, ..command }));
             let now = raid.snapshot();
-            heard.extend(cues.step(&before, &now, &events, false, [Sounding::default(); 2]));
+            heard.extend(cues.step(&before, &now, &events, false, [Sounding::default(); GUNS]));
         }
         heard
     }
@@ -1245,7 +1289,7 @@ mod tests {
                 (commands[0], commands[1]) = (Some(NOTHING), Some(walks));
                 let told = raid.step_all(&commands);
                 let now = raid.snapshot();
-                let guns = [Sounding::default(); 2];
+                let guns = [Sounding::default(); GUNS];
                 let at = now.players[1].position;
                 let new = cues.step(&before, &now, &told, me == 1 && walks.fire, guns);
                 heard.extend(new.into_iter().map(|cue| (cue, at)));
@@ -1286,7 +1330,7 @@ mod tests {
             let before = raid.snapshot();
             let events = told(raid.step(&NOTHING));
             let now = raid.snapshot();
-            for cue in cues.step(&before, &now, &events, false, [Sounding::default(); 2]) {
+            for cue in cues.step(&before, &now, &events, false, [Sounding::default(); GUNS]) {
                 if let Source::Enemy(who) | Source::EnemyGun(who) = cue.source {
                     let at = now.enemies[usize::from(who)].unwrap().position;
                     assert!(

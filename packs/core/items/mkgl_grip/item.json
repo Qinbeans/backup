@@ -1,0 +1,8 @@
+{
+  "id": "mkgl_grip",
+  "name": "MkGL grip",
+  "description": "A band around the barrel and something to hold on to. The barrel gets hot, you know.",
+  "price": 90,
+  "tags": ["attachment"],
+  "model": "mkgl_grip.vox"
+}

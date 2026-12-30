@@ -1,6 +1,11 @@
 //! The fire that some of them spray, and what bursts out of their weak points: voxels that fly,
 //! grow, and go from white to a dark red. Walls stop them, as they stop the fire in the rules.
 
+mod blasts;
+
+pub use blasts::Place;
+use blasts::{Pieces, air::Airs};
+
 use anyhow::Result;
 use backup_sim::level::Level;
 use backup_sim::utils::rng::Rng;
@@ -13,15 +18,14 @@ use crate::render::voxel::Shade;
 use crate::render::voxel::boxes::{self, Part};
 
 /// Two of them can spray at once. The oldest go first.
-const MOST: usize = 480;
+const MOST: usize = 640;
 /// How many a second come out of a lance, and how fast, in metres a second.
 const FLOWS: f32 = 420.0;
 const FAST: f32 = 11.0;
 /// And how many while it does not spray.
 const PILOTS: f32 = 9.0;
-/// How many a second a shell leaves behind, and how many burst out of one.
+/// How many a second a shell leaves behind.
 const TRAILS: f32 = 45.0;
-const BLASTS: usize = 150;
 /// Seconds that one burns.
 const BURNS: f32 = 0.55;
 /// The same of smoke, how many of it come in a second, and its colours.
@@ -30,9 +34,9 @@ const PUFFS: f32 = 7.0;
 /// How many a second rise from a hot gun, at most.
 const WISPS: f32 = 14.0;
 const PALE: [[f32; 3]; 3] = [
-    [176.0, 174.0, 168.0],
-    [150.0, 148.0, 143.0],
-    [124.0, 122.0, 118.0],
+    [214.0, 214.0, 212.0],
+    [200.0, 200.0, 198.0],
+    [184.0, 184.0, 182.0],
 ];
 const SMOKE: [[f32; 3]; 3] = [[64.0, 60.0, 56.0], [48.0, 46.0, 44.0], [30.0, 30.0, 30.0]];
 /// Of dry ground, and of air that turns to mist.
@@ -101,6 +105,8 @@ enum Of {
 
 struct Lick {
     of: Of,
+    /// The light of the place, for what does not shine by itself.
+    lit: [f32; 3],
     mesh: Mesh3D,
     from: Vec3,
     ahead: Vec3,
@@ -112,6 +118,8 @@ struct Lick {
     /// How much of its colours it is ahead of the others.
     cools: f32,
     age: Option<f32>,
+    /// How many seconds there is of it, if that is not the usual.
+    lasts: f32,
 }
 
 pub struct Flames {
@@ -122,6 +130,10 @@ pub struct Flames {
     due: f32,
     /// Where the light of it is, and how bright, from 0 to 1.
     light: (Vec3, f32),
+    /// Seconds that it takes to go out.
+    fades: f32,
+    /// What is there of blasts.
+    pieces: Pieces,
 }
 
 impl Flames {
@@ -136,6 +148,7 @@ impl Flames {
             Ok(Lick {
                 mesh,
                 of: Of::Fire,
+                lit: [1.0; 3],
                 from: Vec3::ZERO,
                 ahead: Vec3::ZERO,
                 way: 0.0,
@@ -144,6 +157,7 @@ impl Flames {
                 turned: 0.0,
                 cools: 0.0,
                 age: None,
+                lasts: 0.0,
             })
         };
         Ok(Self {
@@ -152,6 +166,8 @@ impl Flames {
             rng: Rng::new(0xf1_a3e5),
             due: 0.0,
             light: (Vec3::ZERO, 0.0),
+            fades: FADES,
+            pieces: Pieces::new(camera, shader, manager)?,
         })
     }
 
@@ -166,6 +182,8 @@ impl Flames {
         let next = &mut self.all[self.next];
         (next.age, next.turned, next.cools) = (Some(0.0), turned, cools);
         next.of = Of::Fire;
+        next.lit = [1.0; 3];
+        next.lasts = 0.0;
         lick(next);
     }
 
@@ -199,6 +217,7 @@ impl Flames {
         // One light is all there is, and the nearest fire has it.
         let lit = at + ahead * AHEAD.min(reach);
         if self.light.1 < 1.0 || (lit - eye).length() <= (self.light.0 - eye).length() + 1.0 {
+            self.fades = FADES;
             self.light = (lit, 1.0);
         }
     }
@@ -281,8 +300,9 @@ impl Flames {
         });
     }
 
-    /// `delta` seconds of the smoke of a hot gun, which smokes this much, from 0 to 1.
-    pub fn wisp(&mut self, at: Vec3, much: f32, delta: f32) {
+    /// `delta` seconds of the smoke of a hot gun, which smokes this much: from 0 to 1, or more with a
+    /// silencer. `light` is that of the place.
+    pub fn wisp(&mut self, at: Vec3, much: f32, light: [f32; 3], delta: f32) {
         let come = WISPS * (0.3 + 0.7 * much);
         if self.rng.below(1000) as f32 >= come * delta * 1000.0 {
             return;
@@ -292,7 +312,13 @@ impl Flames {
             (lick.from, lick.ahead, lick.way) = (at, up.normalized(), 0.5);
             (lick.speed, lick.size) = (0.3, 0.3);
             lick.of = Of::Pale;
+            lick.lit = light;
         });
+    }
+
+    /// What blasts did to the air.
+    pub fn airs(&self) -> &Airs {
+        &self.pieces.airs
     }
 
     /// So many burst out of one place.
@@ -305,6 +331,7 @@ impl Flames {
                 (lick.speed, lick.size) = (speed, 0.7);
             });
         }
+        self.fades = FADES;
         self.light = (at, 1.0);
     }
 
@@ -319,24 +346,12 @@ impl Flames {
         });
     }
 
-    /// One comes down there, and it gets this far.
-    pub fn blast(&mut self, at: Vec3, wide: f32) {
-        for _ in 0..BLASTS {
-            let to = Vec3::new(self.about(), self.about().abs() * 0.8, self.about());
-            let (way, speed) = (wide * 0.6, 7.0 + 4.0 * self.about());
-            let size = 2.2 + self.about();
-            self.add(|lick| {
-                (lick.from, lick.ahead, lick.way) = (at, to.normalized(), way);
-                (lick.speed, lick.size) = (speed, size);
-            });
-        }
-        self.light = (at + Vec3::new(0.0, 0.8, 0.0), 1.0);
-    }
-
-    pub fn update(&mut self, eye: Vec3, delta: f32) {
+    pub fn update(&mut self, eye: Vec3, level: &Level, delta: f32) {
+        self.pieces.update(eye, level, delta);
         for lick in &mut self.all {
             let age = lick.age.map(|age| age + delta);
             let lasts = match lick.of {
+                _ if lick.lasts > 0.0 => lick.lasts,
                 Of::Smoke | Of::Pale => RISES,
                 Of::Dust => SETTLES,
                 Of::Fire | Of::Air => BURNS,
@@ -372,11 +387,12 @@ impl Flames {
             let shade = ((part + lick.cools) * colors.len() as f32) as usize;
             let shade = colors[shade.min(colors.len() - 1)];
             // Half is neutral.
-            let [r, g, b] = shade.map(|channel| (channel / 2.0) as u8);
+            let lit = |i: usize| (shade[i] / 2.0 * lick.lit[i].min(1.2)) as u8;
+            let [r, g, b] = [lit(0), lit(1), lit(2)];
             lick.mesh.set_tint(Color::new(r, g, b, SHINES));
             lick.mesh.set_active((at - eye).length() > NEAR);
         }
-        self.light.1 = (self.light.1 - delta / FADES).max(0.0);
+        self.light.1 = (self.light.1 - delta / self.fades).max(0.0);
     }
 
     /// Where it lights everything, and how brightly. It flickers with `time`, in seconds.

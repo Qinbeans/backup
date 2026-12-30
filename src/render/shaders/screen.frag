@@ -29,6 +29,14 @@ uniform float bare;    // 1 if what is beside it is seen with the eye alone
 uniform float coarse;  // how many lines the picture of the thermal scope has; 0 is without it
 // The round part in which that is so is in tubes.glsl, which goes before this.
 
+// Waves of blasts, which bend the world like hot air. Places are those of the light in a sight.
+uniform float waves;    // how many there are, up to 4
+uniform vec2 waveAt[4];
+uniform vec3 waveIs[4]; // how large and how wide it is, and how far it shifts the picture
+
+// The world seen a second time by whoever is dazed: how far aside and up, and how much of it.
+uniform vec3 doubled;
+
 out vec4 color;
 
 const int DITHER[16] = int[16](
@@ -80,8 +88,24 @@ float black(vec2 size) {
     return much * step(length(here - glass), halfGlass.x) * etched * min(strength * 4.0, 1.0);
 }
 
-ivec2 pixel(ivec2 size) {
-    return clamp(ivec2(fragTexCoord * vec2(size)), ivec2(0), size - 1);
+ivec2 pixel(vec2 there, ivec2 size) {
+    return clamp(ivec2(there * vec2(size)), ivec2(0), size - 1);
+}
+
+// How far waves shift the world here, and how much brighter it is where they press it together.
+vec3 bent(vec2 size) {
+    vec2 wide = vec2(size.x / size.y, 1.0);
+    vec2 here = (fragTexCoord * 2.0 - 1.0) * wide;
+    vec3 all = vec3(0.0);
+    for (int i = 0; i < int(waves); i++) {
+        vec2 from = here - waveAt[i];
+        float far = max(length(from), 1e-4);
+        float part = (far - waveIs[i].x) / waveIs[i].y;
+        float much = exp(-part * part);
+        all.xy -= from / far * much * waveIs[i].z;
+        all.z += much * part * waveIs[i].z;
+    }
+    return vec3(all.xy / wide * 0.5, all.z);
 }
 
 // The world in night vision or in a thermal scope: coarse, out of focus, or with halos around lights.
@@ -116,16 +140,29 @@ vec3 through(ivec2 at, ivec2 size) {
     return mix(seen, phosphor, veil * inside);
 }
 
+vec3 world(ivec2 at, ivec2 size) {
+    return phosphor == vec3(0.0) ? texelFetch(fine, at, 0).rgb : through(at, size);
+}
+
 void main() {
     ivec2 size = textureSize(texture0, 0);
     // By the pixels of the pictures and not the window's, or the pattern is too fine.
-    ivec2 at = pixel(size);
+    ivec2 at = pixel(fragTexCoord, size);
     vec4 near = texelFetch(texture0, at, 0);
     if (fineDrawn > 0.5 && near.a < 1.0) {
         // Its colours are multiplied by its alpha already.
         ivec2 lines = textureSize(fine, 0);
-        at = pixel(lines);
-        vec3 far = phosphor == vec3(0.0) ? texelFetch(fine, at, 0).rgb : through(at, lines);
+        at = pixel(fragTexCoord, lines);
+        vec3 bends = waves > 0.0 ? bent(vec2(lines)) : vec3(0.0);
+        ivec2 there = waves > 0.0 ? pixel(fragTexCoord + bends.xy, lines) : at;
+        vec3 far = world(there, lines);
+        if (doubled.z > 0.0) {
+            vec2 aside = doubled.xy * vec2(float(lines.y) / float(lines.x), 1.0) * 0.5;
+            // Past an edge it goes on as in a mirror.
+            vec2 second = 1.0 - abs(1.0 - abs(fragTexCoord + bends.xy + aside));
+            far = mix(far, world(pixel(second, lines), lines), doubled.z);
+        }
+        far *= 1.0 + clamp(bends.z * 6.0, -0.25, 0.4);
         near.rgb += far * (1.0 - near.a);
     }
     ivec3 full = ivec3(near.rgb * 255.0 + 0.5);

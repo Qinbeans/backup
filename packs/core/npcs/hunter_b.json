@@ -14,6 +14,7 @@
     "loot": 45
   },
   "inventory": [
+    {"item": "core:mk67", "loot": 35},
     {"item": "core:xrc_magazine_8_6_blk_copper", "loot": 80},
     {"item": "core:8_6_blk_copper", "loot": 50, "count": [5, 15]},
     {"item": "core:xrc_7_62_barrel", "loot": 5},
@@ -45,6 +46,15 @@
     "sees": 130,
     "hears": 16,
     "startled_ms": 600
+  },
+  "throws": {
+    "grenade": "core:mk67",
+    "from": 9,
+    "to": 28,
+    "after_ms": 6000,
+    "wind_up_ms": 1500,
+    "every_ms": 4000,
+    "percent": 30
   },
   "attack": {
     "reach": 75,

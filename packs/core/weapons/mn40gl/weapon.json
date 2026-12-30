@@ -1,0 +1,22 @@
+{
+  "_": "One round, straight in the barrel: a tube that holds none beside it. The one that goes under a rifle is items/mn40gl_rail.",
+  "id": "mn40gl",
+  "name": "MN40GL Mk2",
+  "description": "By Mechanique Nationale. One barrel, one round. Push it ahead, swing it out, and think first.",
+  "price": 2400,
+  "tags": ["launcher", "gun"],
+  "model": "mn40gl.rig.json",
+  "calibre": "core:40mm",
+  "tube": {"holds": 0, "shells": ["core:40mm_he", "core:40mm_dual", "core:40mm_buckshot"]},
+  "muzzle": {"round": "core:40mm_he", "speed": 76},
+  "selector": ["safe", "semi"],
+  "fire": {"rounds_per_minute": 60},
+  "recoil": {"up": 4.2, "side": 1.0, "recover_ms": 320, "jump": 9.0, "push": 0.055},
+  "spread": {"pellets": 2.4, "hip": 2.2, "aimed": 0.4},
+  "reload": [{"stage": "shell", "ms": 2500}, {"stage": "pump", "ms": 0}],
+  "check_ms": 1500,
+  "handling": {"held": [0.115, -0.18, -0.32], "eye": 0.24, "raise_ms": 340, "draw_ms": 640, "stow_ms": 480},
+  "places": {"sight": ["core:mn40gl_sight"]},
+  "comes_with": {"sight": "core:mn40gl_sight"},
+  "without": {"sight": {"aimed": 1.8}}
+}

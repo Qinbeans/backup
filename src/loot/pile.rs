@@ -53,6 +53,8 @@ struct Has<'a> {
     of: Option<(&'a Npc, &'a Health)>,
     /// The rounds that are left in its gun.
     left: u8,
+    /// The rounds of its launcher that it has fired.
+    launched: u8,
     chance: u64,
 }
 
@@ -89,16 +91,22 @@ impl Pile {
     /// A body that has not been searched yet. Broken armour is not worth finding.
     pub fn body(
         npc: &Npc,
-        (health, left): (&Health, u8),
+        (health, [left, grenades, launched]): (&Health, [u8; 3]),
         chance: u64,
         next: Id,
         catalogue: &Catalogue,
     ) -> Result<Self> {
+        // Those that it has thrown are gone.
+        let own = npc.things().filter(|thing| npc.is_thrown(thing));
+        let thrown = npc.grenades().saturating_sub(grenades);
+        let thrown: Vec<_> = own.take(thrown.into()).collect();
+        let is_left = |thing: &&Carried| !thrown.iter().any(|one| std::ptr::eq(*one, *thing));
         let has = Has {
-            loot: npc.loot(chance).collect(),
-            all: npc.things().collect(),
+            loot: npc.loot(chance).filter(is_left).collect(),
+            all: npc.things().filter(is_left).collect(),
             of: Some((npc, health)),
             left,
+            launched,
             chance,
         };
         let mut pile = Self::empty("On the body", next);
@@ -118,6 +126,7 @@ impl Pile {
             all: one.things.iter().collect(),
             of: None,
             left: 0,
+            launched: 0,
             chance,
         };
         let mut pile = Self::empty(&one.says, next);
@@ -131,8 +140,10 @@ impl Pile {
             all,
             of,
             left,
+            launched,
             chance,
         } = has;
+        let mut launched = u16::from(*launched);
         let (of, chance) = (*of, *chance);
         let percent = LEFT_IN + chance % (101 - LEFT_IN);
         // Of the gun in its hands it is known, and any other is as full as chance has it.
@@ -166,6 +177,14 @@ impl Pile {
             } else if catalogue.most(&item).is_some() {
                 let chance = chance ^ u64::from(self.things.things().count() as u32) << 16;
                 item.count = thing.count(item.count, chance);
+                if of.is_some_and(|(npc, _)| npc.is_launched(thing)) {
+                    let gone = launched.min(item.count);
+                    launched -= gone;
+                    item.count -= gone;
+                    if item.count == 0 {
+                        continue;
+                    }
+                }
                 // Spare ones are loaded like the one in the gun.
                 let same =
                     |other: &&&Carried| other.item == thing.item && !other.pattern.is_empty();
@@ -306,7 +325,14 @@ mod tests {
 
     fn body(npc: &Npc, health: &Health, chance: u64) -> Pile {
         let catalogue = placeholders::catalogue().unwrap();
-        Pile::body(npc, (health, 12), chance, 1, &catalogue).unwrap()
+        Pile::body(
+            npc,
+            (health, [12, npc.grenades(), 0]),
+            chance,
+            1,
+            &catalogue,
+        )
+        .unwrap()
     }
 
     fn kinds(pile: &Pile) -> Vec<(String, u16)> {
@@ -413,6 +439,7 @@ mod tests {
                 of: Some((&all, &health)),
                 chance: 0,
                 left: 0,
+                launched: 0,
             };
             let mut pile = Pile::empty("", 1);
             pile.fill(&has, &catalogue).unwrap();
@@ -441,6 +468,7 @@ mod tests {
                     all: all.clone(),
                     of: Some((&npc, &holds(70, 80))),
                     left: 30,
+                    launched: 0,
                     chance: 1,
                 };
                 let mut pile = Pile::empty("", 1);
@@ -496,6 +524,7 @@ mod tests {
                 all: things,
                 of: None,
                 left: 0,
+                launched: 0,
                 chance: 1,
             };
             let mut pile = Pile::empty("", 1);
@@ -559,6 +588,30 @@ mod tests {
             let mut model = Locker::unsaved().unwrap();
             model.stash = there.things;
             assert_eq!(model.gun(gun), npc.gun().unwrap());
+        }
+    }
+
+    /// The launcher is there, and what it fired is not.
+    #[test]
+    fn whoever_had_a_launcher_leaves_it_with_the_rounds_that_are_left() {
+        let fields = serde_json::json!({
+            "equipped": {"item": "core:mkgl", "loot": 100},
+            "inventory": [{"item": "core:40mm_he", "loot": 100, "count": [4, 4]}, {"item": "core:40mm_he", "loot": 100, "count": [2, 2]}],
+            "launches": {"round": "core:40mm_he", "from": 15, "to": 60, "wind_up_ms": 1500, "every_ms": 4000},
+            "attack": {"reach": 1.6, "wind_up_ms": 500, "recover_ms": 900, "damage": 20, "penetration": 5},
+        });
+        let npc = Npc::made_up("raider_b", fields).unwrap();
+        let catalogue = placeholders::catalogue().unwrap();
+        for (launched, left) in [(0, 6), (1, 5), (5, 1), (6, 0)] {
+            let own = (&holds(9, 9), [0, 0, launched]);
+            let pile = Pile::body(&npc, own, 1, 1, &catalogue).unwrap();
+            assert!(has(&pile, "mkgl").is_some());
+            let there = || pile.things.things().map(|(_, packed)| &packed.item);
+            let loose = there().filter(|item| item.kind == "placeholder:40mm_he");
+            let inside = there().flat_map(|item| catalogue.layers(item));
+            let inside = inside.map(|(_, many)| many);
+            let all = loose.map(|item| item.count).sum::<u16>() + inside.sum::<u16>();
+            assert_eq!(all, left, "after {launched}");
         }
     }
 

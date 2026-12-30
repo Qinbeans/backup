@@ -4,7 +4,7 @@ use std::borrow::Cow;
 
 use backup_sim::player::Mode;
 
-use super::pack;
+use super::{pack, placeholders};
 
 pub fn mode(mode: Mode) -> &'static str {
     match mode {
@@ -17,6 +17,13 @@ pub fn mode(mode: Mode) -> &'static str {
         Mode::Burst(3) => "3-round",
         Mode::Burst(_) => "4-round",
     }
+}
+
+/// The kind of grenade that has this number.
+pub fn grenade(kind: u8) -> &'static str {
+    let mut all = placeholders::grenades();
+    let own = all.nth(kind.into());
+    own.map_or("a grenade", |own| placeholders::looks(own).name)
 }
 
 /// The kind of round that has this number.

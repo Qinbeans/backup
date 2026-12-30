@@ -30,6 +30,12 @@ NEW_RIFLE = {
 SHELLS = {"00_buck": (160, 28, 18), "no_4_buck": (44, 112, 40), "slug": (170, 132, 24), "flechette": (36, 62, 170)}
 
 
+# Those of launchers: what flies, the band around it and its tip, and whether it is long in front.
+BIG = {
+    "40mm_he": ((150, 118, 40), (60, 64, 58), (190, 150, 50)), "40mm_dual": ((70, 82, 52), (196, 160, 60), (190, 150, 50)), "40mm_buckshot": ((40, 42, 46), (180, 176, 160), (40, 42, 46)),
+    "35mm_he": ((64, 74, 50), (196, 160, 60), (190, 150, 50)), "35mm_armour_piercing": ((38, 40, 44), (176, 36, 30), (60, 62, 68)), "35mm_splinter": ((110, 118, 124), (60, 90, 150), (150, 152, 150))}
+
+
 def bright(color, by):
     return tuple(min(255, int(c * by)) for c in color)
 
@@ -232,6 +238,39 @@ def shell(name, hull):
     return (across, length, across), turned(across, length, radius, color)
 
 
+def big(name, flies=False):
+    """As thick as a wrist. Its voxels are 1 mm, or as large as those of guns for one that flies, which has left its case."""
+    body, band, tip = BIG[name]
+    is_slim, is_buck = name.startswith("35mm"), name.endswith("buckshot")
+    wide, case = (18.5, 62) if is_slim else (20.5, 46)
+    out = 46 if is_slim else 14 if is_buck else 42
+    start, by = (case - 14, 0.4) if flies else (0, 1.0)
+
+    def radius(y):
+        y = start + y / by
+        if y < case:
+            return 0, by * (wide + 1.5 if y < 3 else wide)
+        along = (y - case) / out
+        if is_buck:
+            return 0, by * (wide - 1)
+        return 0, by * max(3, (wide - 1) * (1 - max(0, along - 0.35) ** 2 * 1.7))
+
+    def color(y, share, angle):
+        y = start + y / by
+        if y < case and not flies:
+            if y < 1 and share < 0.4:
+                return bright(NICKEL, 0.6) if share > 0.33 else NICKEL
+            return grain(bright((150, 152, 150), 0.7 if y in (3, 4) or y > case - 2 else 1.0), int(y) // 4, round(angle * 3))
+        along = (y - case) / out
+        if is_buck:
+            return grain(body, int(y) // 3, round(angle * 3))
+        return grain(tip if along > 0.72 else band if 0.12 < along < 0.24 else body, int(y) // 3, round(angle * 3))
+
+    long = int((case + out - start) * by)
+    across = 2 * math.ceil(by * (wide + 1.5))
+    return (across, long, across), turned(across, long, radius, color)
+
+
 def main(pack):
     for name, tip in (ROUNDS | RIFLE | SHORT_RIFLE | LONG_RIFLE | NEW_RIFLE).items():
         colors = {"t": tip, "T": bright(tip, 1.3), "b": BRASS, "B": SHINE, "c": CARD, "C": CARD_EDGE}
@@ -250,6 +289,15 @@ def main(pack):
         save(pack / "ammo" / name / "tile_round", ["BHHHHHH", "bhhhhhh", "bdddddd"], colors, {"round": [1, 0, 0]})
         save(pack / "ammo" / name / "tile_end", [".HH.", "HhhH", "hhhd", ".dd."], colors, {"round": [1, 2, 0]})
         write(pack / "ammo" / name / "round", *shell(name, hull))
+
+    for name, (body, band, tip) in BIG.items():
+        colors = {"t": tip, "h": body, "H": bright(body, 1.35), "d": bright(body, 0.65), "a": band, "b": (96, 98, 98), "B": (150, 152, 150), "c": CARD, "C": CARD_EDGE}
+        rows = [".tt...tt.", "Hhhd.Hhhd", "aaaa.aaaa", "Hhhd.Hhhd", "BBbb.BBbb", "BBbb.BBbb", "CCCCCCCCC", *["CcccccccC"] * 2, "CCCCCCCCC"]
+        save(pack / "ammo" / name / "tile", rows, colors)
+        save(pack / "ammo" / name / "tile_round", ["BBBHHat.", "BbbhhatT", "bbbddat."], colors | {"T": bright(tip, 1.3)}, {"round": [1, 0, 0]})
+        save(pack / "ammo" / name / "tile_end", [".BB.", "BttB", "Bttb", ".bb."], colors, {"round": [1, 2, 0]})
+        write(pack / "ammo" / name / "round", *big(name))
+        write(pack / "ammo" / name / "live", *big(name, flies=True))
 
 
 if __name__ == "__main__":

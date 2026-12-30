@@ -185,7 +185,13 @@ impl Playing {
                 return;
             };
             let carried = armed.as_ref().map(|one| (one.weapon, one.loaded));
-            raid.change(self.me, &Change::Carry { place, carried });
+            let under = armed.as_ref().and_then(|one| one.under);
+            let change = Change::Carry {
+                place,
+                carried,
+                under,
+            };
+            raid.change(self.me, &change);
             let gun = armed.as_ref().map(|one| &one.gun);
             if let Err(error) = self.carry(place, gun, manager) {
                 return self.stage.fail(error);
@@ -196,7 +202,7 @@ impl Playing {
 
     /// Nobody runs out of rounds there.
     fn refill(&mut self) {
-        let hands = self.player().hands;
+        let (hands, grenades) = (self.player().hands, self.player().grenades);
         let (Some(range), Some(raid)) = (&mut self.range, self.raid.range()) else {
             return;
         };
@@ -205,6 +211,30 @@ impl Playing {
         if let Some(change) = range.rack.refill(&hands) {
             raid.change(self.me, &change);
         }
+        if let Some(change) = range.rack.more_grenades(&grenades) {
+            raid.change(self.me, &change);
+        }
+    }
+
+    /// Nobody is hurt there, not even by their own grenades: they are as they were before the step.
+    pub(super) fn stay_well(&mut self, told: &mut Vec<Told>) {
+        let Some(raid) = self.raid.range().filter(|_| self.range.is_some()) else {
+            return;
+        };
+        let before = &self.before.players[self.me];
+        let mut now = raid.snapshot();
+        let player = &mut now.players[self.me];
+        if player.health == before.health && player.injuries == before.injuries {
+            return;
+        }
+        (player.health, player.injuries) = (before.health, before.injuries);
+        raid.show(&now);
+        told.retain(|told| {
+            !matches!(
+                told.event,
+                Event::Hurt { .. } | Event::Hobbled { .. } | Event::Fell { .. }
+            )
+        });
     }
 
     /// After each step: see to the targets, and tell what became of them.

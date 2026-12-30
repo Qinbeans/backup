@@ -1,6 +1,8 @@
 //! A machine that sees a player calls others to where that was.
 
-use backup_sim::enemies::{Attack, Calls, Enemy, Faction, HitBox, HitBoxes, Kind, Mood, PATTERN};
+use backup_sim::enemies::{
+    Attack, Calls, Enemy, Faction, HitBox, HitBoxes, Kind, Mood, PATTERN, Wits,
+};
 use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
 use backup_sim::level::{Block, Level};
@@ -53,6 +55,7 @@ fn bandit() -> Kind {
         calls: None,
         air: 0,
         keeps: 0,
+        wits: Wits::default(),
         attack: Attack {
             reach: 1.2,
             wind_up: 30,

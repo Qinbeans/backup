@@ -18,6 +18,7 @@ pub enum Setting {
     Wobble,
     Swim,
     Bob,
+    Shake,
     Aiming,
     Leaning,
     Master,
@@ -72,13 +73,14 @@ impl Setting {
         Self::Aiming,
         Self::Leaning,
     ];
-    pub const SHOWN: [Self; 6] = [
+    pub const SHOWN: [Self; 7] = [
         Self::Borderless,
         Self::Monitor,
         Self::FrameLimit,
         Self::Fps,
         Self::Compass,
         Self::CompassPanel,
+        Self::Shake,
     ];
     pub const HEARD: [Self; 3] = [Self::Master, Self::Music, Self::Sfx];
 
@@ -95,6 +97,7 @@ impl Setting {
             Self::Wobble => "Wobble",
             Self::Swim => "Texture swim",
             Self::Bob => "Gun swing",
+            Self::Shake => "Blast effects",
             Self::Aiming => "Aiming",
             Self::Leaning => "Lean tilt",
             Self::Master => "Master",
@@ -126,6 +129,7 @@ impl Setting {
             Self::Wobble => format!("{:.1}", settings.wobble),
             Self::Swim => percent(settings.swim),
             Self::Bob => percent(settings.bob),
+            Self::Shake => percent(settings.shake),
             Self::Aiming if settings.aim_stays => "press once".into(),
             Self::Aiming => "hold".into(),
             Self::Leaning if settings.lean_tilts => "on".into(),
@@ -175,6 +179,7 @@ impl Setting {
             Self::Wobble => settings.wobble = step(settings.wobble, 0.5),
             Self::Swim => settings.swim = step(settings.swim, 0.1),
             Self::Bob => settings.bob = step(settings.bob, 0.1),
+            Self::Shake => settings.shake = step(settings.shake, 0.1),
             Self::Aiming => settings.aim_stays = !settings.aim_stays,
             Self::Leaning => settings.lean_tilts = !settings.lean_tilts,
             Self::Master => settings.master = step(settings.master, 0.05),

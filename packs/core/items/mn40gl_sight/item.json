@@ -1,0 +1,9 @@
+{
+  "id": "mn40gl_sight",
+  "name": "MN40GL sight",
+  "description": "A frame that stands up, with a line for every fifty metres.",
+  "price": 160,
+  "tags": ["attachment", "main_sight"],
+  "model": "mn40gl_sight.vox",
+  "dot": {"glass": [9, 14], "light": [150, 220, 150], "sets": [{"moa": 4}, {"moa": 4, "bright": 0.45}], "ranges_to_m": 350}
+}

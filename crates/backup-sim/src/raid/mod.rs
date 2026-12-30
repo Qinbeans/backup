@@ -3,6 +3,7 @@
 mod bosses;
 mod changing;
 mod elites;
+mod launching;
 mod past;
 mod portal;
 mod roamers;
@@ -10,6 +11,7 @@ mod shooting;
 mod shots;
 mod stepping;
 mod striking;
+mod throwing;
 mod view;
 mod waves;
 
@@ -18,6 +20,7 @@ use std::thread;
 use past::Past;
 
 use crate::enemies::{Enemy, Kind};
+use crate::explosives::MOST_LIVE;
 use crate::health::{Health, Limb};
 use crate::level::collision::Body;
 use crate::level::{Block, Level, Paths};
@@ -99,6 +102,7 @@ impl Raid {
                 returns: None,
                 portals: [None; MOST_PORTALS],
                 flying: [None; FLYING],
+                live: [None; MOST_LIVE],
             }),
             paths: Vec::new(),
             waves: Vec::new(),
