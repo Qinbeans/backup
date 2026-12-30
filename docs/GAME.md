@@ -1503,21 +1503,24 @@ are at the top: **Traders**, **Market** and **Character**. The rest is a proposa
   | --- | --- | --- | --- | --- |
   | NIGHT NURSE | medicine | medicine | 100% | 50% |
   | FOREMAN | guns, magazines, rounds, parts | the same | 100% | 40% |
+  | BABUSHKA | Russian guns, their magazines, rounds, parts | the same | 100% | 50% |
   | MAGPIE | helmets, vests, backpacks | everything | 110% | 30% |
   | ACTUARY | insurance, which is WIP | nothing | | |
 
+- **BABUSHKA** (decided) sells what is Russian, and FOREMAN does not: he only takes it. She deals with nobody who has less
+  than 5 charisma, neither selling nor buying, and pays more for such things than he does. What is hers is tagged `russian`.
 - **Charisma opens traders and what they sell** (decided). The number is in the trader's own file, as `sells` by the
   charisma that each thing takes. What is closed is on the list all the same, dim, with what it takes where the price
   would be, so that there is something to look forward to. The gunbench only shows what can be bought or used. Whoever
   has a gun can always buy its usual magazine and rounds, wherever the gun is from. Things that are found are not limited,
   and the market does not ask. The table is a first try, to be balanced by playing:
 
-  | Charisma | FOREMAN | MAGPIE |
-  | --- | --- | --- |
-  | 3, from the start | G9, SMG9, Bernard, Saba, their parts and usual magazines, ball, hollow points, buckshot, slugs | Hard hat, helmet, soft armour, slick carrier, inserts up to IIIA, small bags, Tin |
-  | 5 | Mk4, Mk16, NovaCain, their parts, 5.56, dot sights, silencers, lasers, somewhat larger magazines | Plate carrier with level III, hiking pack, rucksack, Lockbox |
-  | 7 | Giselle, HYNA, ADD, Jukebox, XRC, .300, 8.6 BLK, 7.62 NATO, green tip, scopes, magnifiers | Combat and heavy helmets, assault carrier, level III+, night vision |
-  | 9 | Mk7, Canis, HUNTX, 6.8 Spicy, all that is armour piercing, the thermal scope, drums | Heavy suit, level IV, expedition pack |
+  | Charisma | FOREMAN | MAGPIE | BABUSHKA |
+  | --- | --- | --- | --- |
+  | 3, from the start | G9, SMG9, Bernard, Saba, their parts and usual magazines, ball, hollow points, buckshot, slugs | Hard hat, helmet, soft armour, slick carrier, inserts up to IIIA, small bags, Tin | closed |
+  | 5 | Mk4, Mk16, NovaCain, their parts, 5.56, dot sights, silencers, lasers, somewhat larger magazines | Plate carrier with level III, hiking pack, rucksack, Lockbox | K47, K74, K74U, K9, their parts and covers, 7.62x39, 5.45x39 and 9x39 ball, tracers, Kobold dot, silencers |
+  | 7 | Giselle, HYNA, ADD, Jukebox, XRC, .300, 8.6 BLK, 7.62 NATO, green tip, scopes, magnifiers | Combat and heavy helmets, assault carrier, level III+, night vision | Shaft, Threadcutter, Thunderstorm, their parts, 9x39 heavy and sniper, scopes, the largest magazines but drums |
+  | 9 | Mk7, Canis, HUNTX, 6.8 Spicy, all that is armour piercing, the thermal scope, drums | Heavy suit, level IV, expedition pack | The K47 drum, all that is armour piercing |
 
 - **Market** is players selling to each other. It is WIP until phase 6. Until
   then the tab says NO CARRIER, which is the WIP screen in the terminal's own words.

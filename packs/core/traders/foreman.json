@@ -36,16 +36,7 @@
       "core:mk16_trigger", "core:novacain_trigger", "core:gate_bolt", "core:novacain_bolt", "core:feather_bolt",
       "core:gate_handle", "core:novacain_handle", "core:rapture_handle", "core:gate_birdcage", "core:novacain_pig",
       "core:shurfire_prong", "core:titanic_brake", "core:silentco_hider", "core:jaymack_brake", "core:mk4_irons",
-      "core:mk16_handle", "core:novacain_irons", "core:dna_irons", "core:k47", "core:k74", "core:k74u", "core:k9",
-      "core:k47_magazine", "core:k47_20_round_magazine", "core:k74_magazine", "core:k74_20_round_magazine",
-      "core:k9_magazine", "core:7_62x39", "core:7_62x39_tracer", "core:5_45x39", "core:5_45x39_tracer", "core:9x39",
-      "core:kobold_dot", "core:midwife_mount", "core:woolverine_can", "core:k9_can", "core:k47_cover",
-      "core:k74_cover", "core:k74u_cover", "core:k9_cover", "core:fib_cover", "core:hind_leg_cover",
-      "core:hind_leg_u_cover", "core:k47_handguard", "core:k47_stock", "core:k47_grip", "core:k47_trigger",
-      "core:k47_slant", "core:k74_handguard", "core:k74_stock", "core:k74_grip", "core:k74_brake",
-      "core:k74u_handguard", "core:k74u_stock", "core:k74u_booster", "core:k9_handguard", "core:k9_stock",
-      "core:k9_grip", "core:k9_trigger", "core:k9_hider", "core:jaymack_brake_k47", "core:jaymack_brake_k74",
-      "core:midwife_guard", "core:jaymack_guard", "core:marshall_stock", "core:algae_trigger"
+      "core:mk16_handle", "core:novacain_irons", "core:dna_irons"
     ],
     "7": [
       "core:giselle", "core:hyna", "core:add", "core:jukebox", "core:xrc", "core:stanag_40_round_magazine",
@@ -67,12 +58,7 @@
       "core:jukebox_barrel", "core:jukebox_long_barrel", "core:jukebox_stock", "core:reptile_grip",
       "core:sherry_bomb", "core:sherry_bomb_xrc", "core:pork_shop", "core:xrc_barrel", "core:xrc_stub",
       "core:xrc_7_62_barrel", "core:xrc_7_62_long_barrel", "core:xrc_stock", "core:xrc_trigger",
-      "core:straight_answer", "core:shaft", "core:threadcutter", "core:thunderstorm", "core:k47_40_round_magazine",
-      "core:k74_45_round_magazine", "core:shaft_magazine", "core:shaft_30_round_magazine",
-      "core:threadcutter_magazine", "core:thunderstorm_magazine", "core:9x39_heavy", "core:9x39_sniper",
-      "core:peso_scope", "core:psst_scope", "core:dtt_k47", "core:quiet_handguard", "core:quiet_rail_guard",
-      "core:quiet_rail_cover", "core:shaft_stock", "core:birch_stock", "core:alloy_stock", "core:sleeve_grip",
-      "core:thunderstorm_can"
+      "core:straight_answer"
     ],
     "9": [
       "core:mk7", "core:canis", "core:huntx", "core:g9_drum_magazine", "core:smg9_drum_magazine",
@@ -86,8 +72,7 @@
       "core:mk7_backward_handle", "core:mk7_hider", "core:slacks_can", "core:huntx_barrel", "core:huntx_long_barrel",
       "core:huntx_6_8_pipe", "core:huntx_6_8_long_pipe", "core:huntx_stock", "core:huntx_fixed_stock",
       "core:huntx_trigger", "core:tuba_stage_trigger", "core:huntx_bolt", "core:greased_bolt", "core:huntx_brake",
-      "core:huntx_can", "core:k47_drum_magazine", "core:7_62x39_armour_piercing", "core:5_45x39_armour_piercing",
-      "core:9x39_armour_piercing"
+      "core:huntx_can"
     ]
   },
   "buys": ["gun", "attachment", "magazine", "ammo"],

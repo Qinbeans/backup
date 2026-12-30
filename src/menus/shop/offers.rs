@@ -455,6 +455,8 @@ pub(super) fn alike(id: Id, locker: &Locker) -> Vec<Id> {
 
 #[cfg(test)]
 mod tests {
+    use backup_sim::character::Stats;
+
     use super::*;
     use crate::menus::terminal::desk;
 
@@ -497,8 +499,12 @@ mod tests {
     #[test]
     fn every_name_fits_beside_its_price() {
         let locker = Locker::with_everything().unwrap();
+        // Also beside what it takes while it is closed.
+        let mut beginner = locker.clone();
+        beginner.charisma = Stats::FIRST;
         for trader in crate::content::traders::all() {
-            for offer in buying(trader, &locker) {
+            let closed = buying(trader, &beginner);
+            for offer in buying(trader, &locker).into_iter().chain(closed) {
                 assert_eq!(
                     offer.label(desk::room(&offer)),
                     offer.name,

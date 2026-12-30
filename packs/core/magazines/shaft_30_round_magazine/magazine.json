@@ -2,7 +2,7 @@
   "id": "shaft_30_round_magazine",
   "name": "Shaft 30-round magazine",
   "description": "Thirty rounds, made for a cousin. Nobody lies flat with it.",
-  "tags": ["magazine"],
+  "tags": ["magazine", "russian"],
   "price": 170,
   "calibres": ["core:9x39"],
   "holds": 30,

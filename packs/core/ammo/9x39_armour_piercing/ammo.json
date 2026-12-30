@@ -3,7 +3,7 @@
   "id": "9x39_armour_piercing",
   "name": "9x39 armour piercing",
   "description": "Steel all the way to the nose. As quiet as the other, and vests do not count.",
-  "tags": ["ammo"],
+  "tags": ["ammo", "russian"],
   "price": 420,
   "calibre": "core:9x39",
   "pellets": 1,

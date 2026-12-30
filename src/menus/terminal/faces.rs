@@ -9,6 +9,7 @@ const SKIN: Shade = [128, 96, 76];
 const WHITE: Shade = [255, 255, 255];
 const LINEN: Shade = [170, 176, 172];
 const RED: Shade = [190, 30, 24];
+const SCARF: Shade = [156, 36, 44];
 
 pub const SIZE: [i32; 2] = [26, 24];
 
@@ -35,6 +36,23 @@ const FOREMAN: &[Part] = &[
     ([5, 15, 2], [20, 17, 6], [190, 120, 24]),
     ([14, 9, 4], [18, 10, 5], LINEN),
     ([18, 9, 4], [19, 10, 5], RED),
+];
+/// A flowered headscarf in front of the carpet, and a glass of tea where one would see her.
+const BABUSHKA: &[Part] = &[
+    ([0, 0, 0], [26, 24, 1], WALL),
+    ([1, 6, 1], [25, 23, 2], [92, 30, 26]),
+    ([3, 8, 2], [23, 21, 3], [58, 22, 24]),
+    ([2, 0, 3], [24, 7, 5], [62, 58, 72]),
+    ([7, 5, 3], [19, 21, 5], SCARF),
+    ([8, 20, 3], [18, 22, 5], SCARF),
+    ([9, 8, 5], [17, 15, 6], SKIN),
+    ([8, 14, 5], [18, 18, 7], SCARF),
+    ([9, 19, 5], [11, 21, 6], LINEN),
+    ([14, 18, 5], [16, 20, 6], [220, 170, 60]),
+    ([12, 15, 7], [14, 17, 8], LINEN),
+    ([10, 3, 7], [16, 8, 9], [170, 130, 60]),
+    ([16, 4, 7], [18, 7, 8], [170, 130, 60]),
+    ([11, 8, 7], [15, 12, 9], [170, 78, 22]),
 ];
 /// A hood, and something that glints in it.
 const MAGPIE: &[Part] = &[
@@ -70,6 +88,7 @@ pub fn of(id: &str) -> &'static [Part] {
     match id {
         "night_nurse" => NURSE,
         "foreman" => FOREMAN,
+        "babushka" => BABUSHKA,
         "magpie" => MAGPIE,
         "actuary" => ACTUARY,
         _ => NOBODY,

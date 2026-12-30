@@ -3,6 +3,6 @@
   "name": "K9 grip",
   "description": "Black, rough, and a little too thin.",
   "price": 40,
-  "tags": ["attachment"],
+  "tags": ["attachment", "russian"],
   "part_of": {"gun": "core:k9", "piece": "grip"}
 }

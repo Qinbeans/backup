@@ -217,15 +217,23 @@ mod tests {
     #[test]
     fn every_trader_in_the_pack_loads_with_all_that_is_sold() {
         let ids: Vec<_> = open().unwrap().iter().map(|trader| trader.id).collect();
-        assert_eq!(ids, ["night_nurse", "foreman", "magpie", "actuary"]);
+        assert_eq!(
+            ids,
+            ["night_nurse", "foreman", "babushka", "magpie", "actuary"]
+        );
         let catalogue = placeholders::catalogue().unwrap();
         for trader in all() {
             for &kind in &trader.sells {
                 assert!(catalogue.value(&catalogue.new_item(kind)) > 0, "{kind}");
             }
         }
+        // What is Russian is hers, and he has all else.
+        let everything = placeholders::tagged().unwrap();
+        let (foreman, babushka) = (named("foreman"), named("babushka"));
+        let is_russian = |kind: &str| babushka.takes.contains(kind);
+        assert!(foreman.sells.iter().all(|kind| !is_russian(kind)));
+        assert!(babushka.sells.iter().all(|kind| is_russian(kind)));
         // Ammunition is what a beginner needs first.
-        let foreman = named("foreman");
         for (kind, _) in placeholders::loading() {
             let variant = kind.contains("magazine_");
             // This one can only be found.
@@ -240,11 +248,11 @@ mod tests {
             ]
             .contains(&kind.trim_start_matches("placeholder:"));
             let is_sold = is_filled || !variant && !is_found;
-            assert_eq!(foreman.sells.contains(&kind), is_sold, "{kind}");
+            let seller = if is_russian(kind) { babushka } else { foreman };
+            assert_eq!(seller.sells.contains(&kind), is_sold, "{kind}");
             assert!(foreman.takes.contains(kind), "{kind}");
         }
         assert!(named("actuary").sells.is_empty() && named("actuary").takes.is_empty());
-        let everything = placeholders::tagged().unwrap();
         assert_eq!(named("magpie").takes.len(), everything.len());
         assert_eq!(
             named("night_nurse").takes.iter().collect::<Vec<_>>(),
@@ -273,6 +281,8 @@ mod tests {
             ("mk4", 5),
             ("giselle", 7),
             ("mk7", 9),
+            ("k47", 5),
+            ("shaft", 7),
             ("level_iiia_insert", 3),
             ("level_iv_plate", 9),
             ("red_dot", 5),

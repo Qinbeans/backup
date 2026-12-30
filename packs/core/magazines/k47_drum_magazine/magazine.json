@@ -2,7 +2,7 @@
   "id": "k47_drum_magazine",
   "name": "K47 drum magazine",
   "description": "Seventy-five rounds, and a key to wind it up. Nobody runs far with it.",
-  "tags": ["magazine"],
+  "tags": ["magazine", "russian"],
   "price": 620,
   "calibres": ["core:7_62x39"],
   "holds": 75,

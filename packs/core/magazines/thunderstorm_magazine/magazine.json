@@ -2,7 +2,7 @@
   "id": "thunderstorm_magazine",
   "name": "Thunderstorm magazine",
   "description": "Twenty rounds, for this gun and no other.",
-  "tags": ["magazine"],
+  "tags": ["magazine", "russian"],
   "price": 95,
   "calibres": ["core:9x39"],
   "holds": 20,

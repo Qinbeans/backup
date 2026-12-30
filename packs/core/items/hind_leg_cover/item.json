@@ -4,7 +4,7 @@
   "name": "Hind Leg cover",
   "description": "A rail on a hinge where the rear sight was. A cam pulls it tight.",
   "price": 260,
-  "tags": ["attachment"],
+  "tags": ["attachment", "russian"],
   "model": "hind_leg_cover.vox",
   "not_with": ["core:midwife_mount", "core:kobold_dot", "core:peso_scope"],
   "changes": {"raise_ms": 1.02}

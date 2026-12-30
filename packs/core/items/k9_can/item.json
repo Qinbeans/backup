@@ -3,7 +3,7 @@
   "name": "K9 can",
   "description": "As long as the barrel. What is left of a shot is mostly the bolt. It goes over the K9 hider.",
   "price": 820,
-  "tags": ["attachment"],
+  "tags": ["attachment", "russian"],
   "model": "k9_can.vox",
   "needs": [["core:k9_hider"]],
   "calibres": ["core:9x39"],

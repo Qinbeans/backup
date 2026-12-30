@@ -3,6 +3,6 @@
   "name": "K9 trigger",
   "description": "No better than that of the others. It only looks so in black.",
   "price": 70,
-  "tags": ["attachment"],
+  "tags": ["attachment", "russian"],
   "part_of": {"gun": "core:k9", "piece": "trigger"}
 }

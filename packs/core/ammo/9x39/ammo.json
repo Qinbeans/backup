@@ -3,7 +3,7 @@
   "id": "9x39",
   "name": "9x39 ball",
   "description": "A pistol's quiet with a rifle's weight. It drops like a stone, so learn how far.",
-  "tags": ["ammo"],
+  "tags": ["ammo", "russian"],
   "price": 190,
   "calibre": "core:9x39",
   "pellets": 1,

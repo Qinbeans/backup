@@ -3,6 +3,6 @@
   "name": "K47 stock",
   "description": "Solid wood with a steel plate. Also opens crates.",
   "price": 90,
-  "tags": ["attachment"],
+  "tags": ["attachment", "russian"],
   "part_of": {"gun": "core:k47", "piece": "stock"}
 }

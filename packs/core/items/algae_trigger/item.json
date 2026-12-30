@@ -3,7 +3,7 @@
   "name": "Algae trigger",
   "description": "Short, light and even. It makes an old gun feel measured.",
   "price": 190,
-  "tags": ["attachment"],
+  "tags": ["attachment", "russian"],
   "model": "algae_trigger.vox",
   "changes": {"aimed": 0.86}
 }
