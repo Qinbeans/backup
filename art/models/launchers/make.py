@@ -323,6 +323,39 @@ def c11_scope():
     return s.wear([DARK], DULL, 0.008, 215), dict(sight=(-20, 10, BORE - 10), aim=(LEFT, -46, middle))
 
 
+def c11_ranging_scope():
+    """A deep housing like that of a camera, higher than the plain one: two windows in front, one of them small and coppery for what it measures
+    with, ribs that keep it cool, and a flared cup for the eye."""
+    middle, half = BORE + 42, 13
+    x = (LEFT - half, LEFT + half)
+    shape = outline((-30, BORE + 34), (-24, BORE + 24), (44, BORE + 21), (66, BORE + 28), (70, BORE + 38), (68, BORE + 54), (50, BORE + 66), (-14, BORE + 66), (-30, BORE + 58))
+    s = Solid().put((X > x[0]) & (X < x[1]) & shape, DARK)
+    # Slanted along its upper and lower edges.
+    s.put((abs(X - LEFT) + (Z - middle) > 32) & (X > x[0] - 2) & (X < x[1] + 2) & (Z > middle + 8), 0).put((abs(X - LEFT) - (Z - middle) > 28) & (X > x[0] - 2) & (X < x[1] + 2) & (Z < middle - 6) & (Y < 72) & (Y > -32), 0)
+    # A cover of another colour on each side, with a screw in every corner, and ribs over the top.
+    panel = outline((-18, BORE + 33), (44, BORE + 31), (56, BORE + 38), (54, BORE + 50), (-18, BORE + 52))
+    s.put((X > x[0] - 1) & (X < x[1] + 1) & panel, OLIVE_SHADE)
+    for y, z in ((-14, 36), (-14, 48), (44, 35), (48, 47)):
+        s.paint(((Y - y) ** 2 + (Z - BORE - z) ** 2 < 2.4) & (abs(X - LEFT) > half), WORN)
+    for y in range(14, 48, 6):
+        s.put((abs(X - LEFT) < 9) & (Y > y) & (Y < y + 3) & (Z > BORE + 63) & (Z < BORE + 68), DARK).paint((abs(X - LEFT) < 9) & (Y > y) & (Y < y + 3) & (Z > BORE + 67), EDGE)
+    # The same foot as the plain one has.
+    s.put(block((LEFT - 4, LEFT + 1), (2, 30), (BORE - 13, BORE + 26)), DARK).put(block((LEFT - 3, LEFT + 1), (2, 30), (BORE - 14, BORE - 2)), DARK)
+    # The windows, each deep in a frame.
+    s.put(tube(9, (60, 76), middle - 1, LEFT + 3), DARK).put(tube(7.4, (68, 77), middle - 1, LEFT + 3), 0).put(tube(7.4, (67, 68), middle - 1, LEFT + 3), GLASS)
+    s.put(tube(4.8, (58, 73), middle + 13, LEFT - 6), DARK).put(tube(3.2, (68, 74), middle + 13, LEFT - 6), 0).put(tube(3.2, (67, 68), middle + 13, LEFT - 6), COPPER)
+    # The lid of its battery at the side, and two buttons where a thumb gets to.
+    s.put(((Y + 10) ** 2 + (Z - BORE - 58) ** 2 < 36) & (X > x[0] - 5) & (X < x[0] + 2), DARK).paint((abs(Z - BORE - 58) < 1) & (abs(Y + 10) < 5) & (X < x[0] - 4), DULL)
+    for y in (-6, 2):
+        s.put(((X - LEFT) ** 2 + (Y - y) ** 2 < 6) & (Z > BORE + 64) & (Z < BORE + 68), RUBBER)
+    # Where the eye goes.
+    s.put(tube(9, (-46, -28), middle, LEFT), RUBBER)
+    for i in range(7):
+        s.put(tube(9 + i * 0.6, (-46 - i, -45 - i), middle, LEFT), RUBBER)
+    s.put(tube(7, (-53, -44), middle, LEFT), 0).put(tube(9.4, (-53, -50), middle, LEFT), 0).put(tube(7, (-45, -44), middle, LEFT), GROOVE)
+    return s.wear([DARK], DULL, 0.01, 216), dict(sight=(-20, 10, BORE - 10), aim=(LEFT, -46, middle))
+
+
 # --- MN40GL Mk2: a deep body of tan plastic around one short fat barrel, which slides ahead and swings out.
 def knobs(s, w, y, z, color):
     """Rows of small ones, for a wet glove."""
@@ -492,7 +525,7 @@ def main(pack):
     items = pack / "items"
     for name, (solid, points) in (("mkgl_sight", tilting_sight(TOP)), ("mkgl_wire_stock", mkgl_wire_stock()), ("mkgl_buffer_tube", mkgl_buffer_tube()),
                                    ("mkgl_grip", mkgl_grip()), ("mkgl_rails", mkgl_rails()),
-                                    ("c11_scope", c11_scope()), ("mn40gl_sight", ladder_sight()), ("mn40gl_rail", mn40gl_rail())):
+                                    ("c11_scope", c11_scope()), ("c11_ranging_scope", c11_ranging_scope()), ("mn40gl_sight", ladder_sight()), ("mn40gl_rail", mn40gl_rail())):
         write_part(items / name, name, solid, points)
 
 

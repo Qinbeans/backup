@@ -149,6 +149,14 @@ pub(super) const THINGS: &[Thing] = &[
         "items/c11_scope",
     ),
     part(
+        "placeholder:c11_ranging_scope",
+        ["C11 ranging scope", "Finder"],
+        1300,
+        [52, 56, 46],
+        2,
+        "items/c11_ranging_scope",
+    ),
+    part(
         "placeholder:mn40gl_rail",
         ["MN40GL rail", "MN40"],
         1340,

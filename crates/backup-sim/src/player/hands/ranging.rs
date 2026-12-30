@@ -2,17 +2,41 @@
 //! than that it is above.
 
 use super::{Hands, Weapon};
+use crate::STEP_RATE;
 use crate::protocol::{Command, Event};
+use crate::wire::wire;
 
 /// Metres for which every sight is set, unless it is a scope that was set for more.
 pub const NEAREST: u16 = 50;
 /// Metres from one distance to the next.
 pub const APART: u16 = 50;
+/// Steps from one time that a sight measures to the next.
+const MEASURES: u8 = (STEP_RATE / 4) as u8;
+
+/// What a sight is doing that measures how far off something is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Finder {
+    /// Steps until it does so again.
+    waits: u8,
+    /// Whether there was nothing the last time, or only something too far off.
+    is_lost: bool,
+}
+
+impl Finder {
+    pub fn number(self) -> u32 {
+        u32::from(self.waits) | u32::from(self.is_lost) << 8
+    }
+}
 
 impl Weapon {
-    /// How far off its scope is set after so many steps from the nearest, in metres.
-    fn range(&self, steps: u8) -> u16 {
-        NEAREST + APART * u16::from(steps.min(self.ranges.saturating_sub(1)))
+    /// How far off its scope is set after so many steps from the nearest, or after it has measured so
+    /// many metres, in metres.
+    fn range(&self, set: u16) -> u16 {
+        match (self.finds, set) {
+            (0, _) => NEAREST + APART * set.min(u16::from(self.ranges.saturating_sub(1))),
+            (_, 0) => NEAREST,
+            _ => set,
+        }
     }
 }
 
@@ -27,7 +51,46 @@ impl Hands {
     /// The same, if that can be changed.
     pub fn range(&self) -> Option<u16> {
         let weapon = self.weapon(self.out)?;
-        (weapon.ranges > 1).then(|| self.zero())
+        (weapon.ranges > 1 || weapon.finds > 0).then(|| self.zero())
+    }
+
+    /// How far its sight measures, if it does.
+    pub(super) fn finds(&self) -> Option<u16> {
+        let finds = self.weapon(self.out)?.finds;
+        (finds > 0).then_some(finds)
+    }
+
+    /// Whether its sight sets itself.
+    pub fn has_finder(&self) -> bool {
+        self.finds().is_some()
+    }
+
+    /// Whether that sight finds nothing where it points, and stays as it was set.
+    pub fn is_lost(&self) -> bool {
+        self.finder.is_lost
+    }
+
+    /// Let such a sight measure, once the eye is at it. `ahead` says how far off there is something, in
+    /// metres.
+    pub(crate) fn find(&mut self, ahead: impl FnOnce() -> Option<f32>) {
+        let looks = self.aimed() >= 1.0 && !self.is_aside() && !self.is_striking();
+        let Some(finds) = self.finds().filter(|_| looks) else {
+            self.finder = Finder::default();
+            return;
+        };
+        self.finder.waits = self.finder.waits.saturating_sub(1);
+        if self.finder.waits > 0 {
+            return;
+        }
+        let metres = ahead().map(|away| away.round() as u16);
+        let metres = metres.filter(|metres| (1..=finds).contains(metres));
+        self.finder = Finder {
+            waits: MEASURES,
+            is_lost: metres.is_none(),
+        };
+        if let Some(metres) = metres {
+            self.ranged[usize::from(self.out)] = metres;
+        }
     }
 
     /// Set it one step further, or nearer. That only takes a finger, with the eye at the glass,
@@ -37,10 +100,10 @@ impl Hands {
         if command.elevate == 0 || !looks || weapon.ranges < 2 {
             return;
         }
-        let last = weapon.ranges.saturating_sub(1);
+        let last = u16::from(weapon.ranges.saturating_sub(1));
         let steps = &mut self.ranged[usize::from(self.out)];
         let now = steps
-            .saturating_add_signed(command.elevate.signum())
+            .saturating_add_signed(command.elevate.signum().into())
             .min(last);
         if now != *steps {
             *steps = now;
@@ -49,6 +112,8 @@ impl Hands {
         }
     }
 }
+
+wire!(struct Finder { waits, is_lost });
 
 #[cfg(test)]
 mod tests {
@@ -59,6 +124,37 @@ mod tests {
         ranges: 4,
         ..PISTOL
     };
+
+    /// It sets itself for what is there, and keeps that while there is nothing.
+    #[test]
+    fn one_that_measures_sets_itself_and_says_when_it_cannot() {
+        let finds = Weapon {
+            finds: 600,
+            ..PISTOL
+        };
+        let mut range = Range::with([finds, SCOPED], &[]);
+        let look = |range: &mut Range, command, away, steps| {
+            for _ in 0..steps {
+                range.hands.find(|| away);
+                range.go(command, 1);
+            }
+            (range.hands.range(), range.hands.is_lost())
+        };
+        let hip = look(&mut range, NOTHING, Some(120.0), 40);
+        assert_eq!(hip, (Some(50), false), "without an eye at it");
+        assert_eq!(look(&mut range, AIM, Some(137.4), 60), (Some(137), false));
+        for nothing in [None, Some(601.0)] {
+            assert_eq!(look(&mut range, AIM, nothing, 20), (Some(137), true));
+        }
+        range.go(by(1), 1);
+        assert_eq!(range.hands.range(), Some(137), "no key sets it");
+        assert_eq!(look(&mut range, AIM, Some(16.0), 20), (Some(16), false));
+        range.go(Command { fire: true, ..AIM }, 1);
+        assert_eq!(range.shots[0].zero, 16);
+        // The other scope is as it was.
+        range.go(OTHER, 90);
+        assert_eq!(look(&mut range, OTHER, Some(80.0), 60), (Some(50), false));
+    }
 
     fn by(elevate: i8) -> Command {
         Command { elevate, ..AIM }

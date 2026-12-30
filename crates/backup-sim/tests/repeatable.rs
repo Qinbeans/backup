@@ -91,6 +91,7 @@ fn loadout() -> Loadout {
         check: 60,
         settings: 2,
         ranges: 1,
+        finds: 0,
         seen: 150,
         grip: 0,
         barrel: 0,

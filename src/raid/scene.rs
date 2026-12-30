@@ -2375,7 +2375,8 @@ impl Playing {
         let range = range.filter(|_| canted == 0.0);
         let range = range.filter(|_| aimed == 1.0 && !is_open && self.gone.is_none());
         let times = settings.range_hints;
-        let explains = range.is_some() && sets.is_none() && !crosses && !swings;
+        let has_finder = now.hands.has_finder();
+        let explains = range.is_some() && !has_finder && sets.is_none() && !crosses && !swings;
         if self.range_hint.update(explains, times, delta) {
             self.stage
                 .store()
@@ -2405,7 +2406,7 @@ impl Playing {
         let on_range = self.said_on_range(is_open, width);
         if let Some(writing) = &mut self.writing {
             writing.fps(self.stage.fps(), width);
-            writing.range(range, width);
+            writing.range(range, now.hands.is_lost(), width);
             let left = present.kills_left.filter(|left| *left > 0 && !is_open);
             let left = left.filter(|_| self.gone.is_none() && !self.pain.is_dead());
             writing.kills_left(left, width);

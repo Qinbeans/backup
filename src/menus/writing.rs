@@ -113,9 +113,10 @@ impl Writing {
     }
 
     /// Tell for how many metres a scope is set, low in the glass in the middle of a picture this
-    /// wide.
-    pub fn range(&self, metres: Option<u16>, width: f32) {
-        let words = metres.map(|metres| format!("{metres} m"));
+    /// wide. One that measures them `is_lost` while it finds nothing.
+    pub fn range(&self, metres: Option<u16>, is_lost: bool, width: f32) {
+        let found = if is_lost { "--- " } else { "" };
+        let words = metres.map(|metres| format!("{found}{metres} m"));
         let words = words.unwrap_or_default();
         let x = width / 2.0 - words.len() as f32 * 3.0;
         put(&self.range, &words, (x, RANGE_AT), PLAIN);

@@ -19,6 +19,7 @@ use crate::health::Armour;
 use crate::protocol::{Command, Event};
 use crate::utils::angle::Turn;
 use crate::wire::wire;
+use ranging::Finder;
 use striking::Strength;
 
 use beneath::PLACES;
@@ -133,8 +134,10 @@ pub struct Hands {
     loaded: [Loaded; PLACES],
     magazines: Magazines,
     shells: [u16; KINDS],
-    /// How many steps further than the nearest the scope of each is set.
-    ranged: [u8; PLACES],
+    /// How many steps further than the nearest the scope of each is set, or for how many metres it has
+    /// set itself.
+    ranged: [u16; PLACES],
+    finder: Finder,
     out: u8,
     raised: u16,
     /// Steps by which it is lowered, because the player sprints.
@@ -268,6 +271,7 @@ impl Hands {
             magazines,
             shells,
             ranged: [0; PLACES],
+            finder: Finder::default(),
             out: first,
             raised: 0,
             lowered: 0,
@@ -614,6 +618,7 @@ impl Hands {
             magazines,
             shells,
             ranged,
+            finder,
             out,
             raised,
             lowered,
@@ -702,6 +707,7 @@ impl Hands {
             .chain(loaded)
             .chain(weapons)
             .chain(magazines.numbers())
+            .chain(self.finds().map(|_| finder.number()))
     }
 }
 
@@ -727,7 +733,7 @@ fn loaded_first(mut weapon: Weapon, magazines: &Magazines, shells: &[u16; KINDS]
 
 wire!(struct Loaded { chambered, spent, magazine, round, last, cleared, turned, set, flipped, aside });
 wire!(struct Pressed { fire, aiming, mode, look_over, count, chamber, adjust, canted, magnifier, fold, strike, under });
-wire!(struct Hands { weapons, loaded, magazines, shells, ranged, out, raised, lowered, crowded, returning, aimed, lit, doing, before, waiting, tapped, wound_up, strength, is_weak, takes, canted, crossing, swinging, turning, burst, pushed, held, settling, cooling, recovering, shots });
+wire!(struct Hands { weapons, loaded, magazines, shells, ranged, finder, out, raised, lowered, crowded, returning, aimed, lit, doing, before, waiting, tapped, wound_up, strength, is_weak, takes, canted, crossing, swinging, turning, burst, pushed, held, settling, cooling, recovering, shots });
 
 #[cfg(test)]
 mod tests {

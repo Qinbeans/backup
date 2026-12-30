@@ -15,7 +15,7 @@
   "reload": [{"stage": "magazine_out", "ms": 1300}, {"stage": "magazine_in", "ms": 1900}, {"stage": "slide_forward", "ms": 1000}],
   "check_ms": 2400,
   "handling": {"held": [0.16, -0.21, -0.46], "eye": 0.24, "raise_ms": 820, "draw_ms": 1700, "stow_ms": 1300},
-  "places": {"sight": ["core:c11_scope"]},
+  "places": {"sight": ["core:c11_scope", "core:c11_ranging_scope"]},
   "comes_with": {"sight": "core:c11_scope"},
   "without": {"sight": {"aimed": 2.4, "raise_ms": 0.9}}
 }

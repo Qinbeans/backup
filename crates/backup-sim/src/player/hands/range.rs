@@ -52,6 +52,7 @@ pub const PISTOL: Weapon = Weapon {
     check: 50,
     settings: 1,
     ranges: 1,
+    finds: 0,
     seen: 100,
     grip: 0,
     barrel: 0,

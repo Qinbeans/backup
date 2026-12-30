@@ -33,8 +33,16 @@ used with other launchers under their handguards: *changed on purpose*.
 - 40 x 46 mm buckshot: 20 pellets of 1.3 g [15].
 - 35 x 32 mm: wounds within 10 to 11 m; there are ones for armour and ones with splinters [12][13].
 
+## The two sights of the 35 mm launcher
+
+- It is issued with an electro-optical sight that has a laser range finder and a small computer in it, which sets itself for the distance.
+  For the other version of the launcher the same sight is an extra, and that one also takes plain optics on its rail [12][13].
+- What it looks like, from photos in [12]: a deep box with slanted edges, about as long as the tube behind it is high, with ribs on
+  top, two windows in front, and a short eyepiece with a wide cup. How much it weighs and enlarges is not said.
+
 ## What is estimated
 
+- The weight of both sights of the C11 (600 and 1300 g), and that both enlarge three times.
 - The fuse of the Mk11 (4.5 s) and how far it is thrown.
 - All damage, how many splinters there are and what they go through. Real ones have far more and smaller splinters. In
   the game each stands for several, and they stop much earlier, as the maps are small.

@@ -31,6 +31,9 @@ pub struct Weapon {
     /// For how many distances its scope can be set. With fewer than two there is only the usual
     /// one.
     pub ranges: u8,
+    /// How far off it measures how far away something is, and sets itself for that, in metres. Most
+    /// sights cannot.
+    pub finds: u16,
     /// How far off an enemy sees somebody whose gun shines, in percent of the usual.
     pub seen: u16,
     /// How far its grip is in front of the eye, and its muzzle in front of that, in
@@ -99,7 +102,7 @@ impl Weapon {
     pub(super) fn canted(mut self) -> Self {
         if let Some(Canted { aim_steps, spread }) = self.canted {
             (self.aim_steps, self.spread[1]) = (aim_steps, spread);
-            (self.settings, self.ranges) = (1, 1);
+            (self.settings, self.ranges, self.finds) = (1, 1, 0);
         }
         self
     }
@@ -257,6 +260,7 @@ impl Weapon {
             check,
             settings,
             ranges,
+            finds,
             seen,
             grip,
             barrel,
@@ -311,7 +315,7 @@ impl Weapon {
             spread[0].into(),
             spread[1].into(),
             check.into(),
-            u32::from(settings) | u32::from(ranges.saturating_sub(1)) << 8,
+            u32::from(settings) | u32::from(ranges.saturating_sub(1)) << 8 | u32::from(finds) << 16,
             seen.into(),
             grip.into(),
             barrel.into(),
@@ -468,7 +472,7 @@ pub(super) fn share(much: u16, percent: u32) -> u16 {
     (u32::from(much) * percent).div_ceil(100) as u16
 }
 
-wire!(struct Weapon { aim_steps, draw, stow, magazine, loading, selector, between_shots, recoil, spread, rounds, check, settings, ranges, seen, grip, barrel, is_whole, fold, again, canted, magnifier, grams });
+wire!(struct Weapon { aim_steps, draw, stow, magazine, loading, selector, between_shots, recoil, spread, rounds, check, settings, ranges, finds, seen, grip, barrel, is_whole, fold, again, canted, magnifier, grams });
 wire!(struct Canted { aim_steps, spread });
 wire!(struct Magnifier { aim, spread });
 wire!(struct Again { between_shots, recoil, spread });

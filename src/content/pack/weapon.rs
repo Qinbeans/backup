@@ -589,6 +589,7 @@ impl Weapon {
             check: steps(self.check_ms),
             settings: first_dot(fitted).map_or(1, |dot| dot.settings() as u8),
             ranges: first_dot(fitted).map_or(1, Dot::ranges),
+            finds: (first_dot(fitted).and_then(|dot| dot.finds_range_to_m)).unwrap_or(0),
             canted: self.canted(fitted),
             magnifier: magnifier(fitted),
             // Of two that shine, the one that is seen from further off.

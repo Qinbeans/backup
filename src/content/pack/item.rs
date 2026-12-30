@@ -376,6 +376,8 @@ pub struct Dot {
     pub zoom: Vec<f32>,
     /// How far off it can be set for, in metres. Without it, it stays as it is.
     pub ranges_to_m: Option<u16>,
+    /// How far off it measures how far away something is, to set itself for that, in metres.
+    pub finds_range_to_m: Option<u16>,
     /// It shows how warm everything is, and no light.
     #[serde(default)]
     pub thermal: bool,
@@ -525,6 +527,12 @@ impl Dot {
             self.ranges_to_m
                 .is_none_or(|to| (2 * APART..=1000).contains(&to) && to % APART == 0),
             "dot: ranges_to_m is from 100 to 1000 in steps of {APART}"
+        );
+        ensure!(
+            self.finds_range_to_m.is_none_or(|to| {
+                (100..=1000).contains(&to) && self.is_scope() && self.ranges_to_m.is_none()
+            }),
+            "dot: finds_range_to_m is from 100 to 1000, for a scope without ranges_to_m"
         );
         ensure!(
             self.zoom.is_sorted(),

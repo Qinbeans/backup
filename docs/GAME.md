@@ -1189,6 +1189,9 @@ behind something, many at once, and doors that nobody wants to be the first thro
 
 - **Rounds need some metres:** 14 for 40 mm and 16 for 35 mm. Nearer they only hit, and do not go off.
 - **They fall.** Sights of launchers are set for the distance with the wheel, and the wheel's marks say how far.
+- **The C11 has two sights to choose from:** a scope that is set by hand, and a ranging scope at three times the price and twice the weight. That one measures
+  how far off it points four times a second, also at somebody, sets itself, and shows the distance below the glass. Beyond 600 metres and at
+  the sky it shows `---` and stays as it was.
 - **40 mm** comes as HE, as dual purpose with a jet for armour, and as buckshot. **35 mm** as HE, armour piercing and with more splinters.
 - **No short cut past a boss:** he takes two to four rounds that hit his head, or up to ten that do not. At most a few splinters of each burst
   count for the same limb, and his weak places are only weak to shots.
