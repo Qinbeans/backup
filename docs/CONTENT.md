@@ -684,12 +684,14 @@ A thing that is held up and read when it is inspected. The item and its model ar
 
 - **`says` can be changed freely**: nothing has to be made anew, and it is no part of what has to be equal to play together.
 - `picture` is drawn pixel for pixel, at most 292 by 184. `size` is how large it is.
+- `page_of` is only for a page: the map that it belongs to, such as `core:moor`. In the stash it says below a page how many
+  of those of its map one has. A page is found on that map only, and its id begins with the map's.
 - `hand` is a font beside the file: `print`, `pencil`, `ink`, `chalk`, `grease` or `pen`. `print`, `chalk` and `grease` have
   only capitals.
 - `at` is the upper left corner of a line, which is 11 pixels high. `cargo test papers` tells what does not fit, or is over
   something else.
-- The pictures come from `art/papers/make.py`, out of the ground plan of each level. Do not add anything that would help a
-  player.
+- The pictures come from `art/papers/make.py`, out of the ground plan of each level, and those of the pages from `pages.py`
+  beside it. Do not add anything that would help a player.
 
 ### Gloves
 

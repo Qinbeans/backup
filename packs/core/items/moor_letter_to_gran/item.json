@@ -1,0 +1,7 @@
+{
+  "id": "moor_letter_to_gran",
+  "name": "Moor letter to Gran",
+  "description": "A sheet of letter paper, folded.",
+  "price": 5,
+  "model": "moor_letter_to_gran.vox"
+}

@@ -1,0 +1,7 @@
+{
+  "id": "moor_relief_note",
+  "name": "Moor relief note",
+  "description": "The side of a carton, written on.",
+  "price": 5,
+  "model": "moor_relief_note.vox"
+}

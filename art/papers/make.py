@@ -4,6 +4,7 @@ this script.
 
 LEVELS is a folder with the ground plans, one for each map:
     cargo run -p backup-sim --example blocks -- 1 dam > LEVELS/dam.txt
+LEVELS can be `-` instead: then only the pages without a drawing are made, which are in pages.py.
 The papers leave out whatever would be of use: ways in and out, what can be searched, and who is there.
 Needs numpy, scipy and PIL."""
 import json
@@ -16,6 +17,7 @@ from PIL import Image
 from scipy.ndimage import gaussian_filter, map_coordinates
 
 import letters
+import pages
 from sheet import Land, Sheet, far, fitted, noise
 
 
@@ -307,14 +309,16 @@ def main(levels, pack):
     papers.mkdir(exist_ok=True)
     for hand in letters.HANDS:
         letters.save(hand, papers)
-    for make in (factory_floor_plan, forest_walking_map, dam_blueprint, moor_range_card, carpathia_weather_page):
-        name = make.__name__
-        picture = make(Land(Path(levels) / f"{name.split('_')[0]}.txt")).save(papers)
-        model, points = folded(name, picture, 24)
-        folder = Path(pack) / "items" / name
+    sheets = [make() for make in pages.ALL]
+    if levels != "-":
+        for make in (factory_floor_plan, forest_walking_map, dam_blueprint, moor_range_card, carpathia_weather_page):
+            sheets.append(make(Land(Path(levels) / f"{make.__name__.split('_')[0]}.txt")))
+    for sheet in sheets:
+        model, points = folded(sheet.name, sheet.save(papers), 24)
+        folder = Path(pack) / "items" / sheet.name
         folder.mkdir(exist_ok=True)
-        (folder / f"{name}.vox").write_bytes(model)
-        (folder / f"{name}.points.json").write_text(points)
+        (folder / f"{sheet.name}.vox").write_bytes(model)
+        (folder / f"{sheet.name}.points.json").write_text(points)
 
 
 if __name__ == "__main__":

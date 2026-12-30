@@ -209,8 +209,11 @@ impl View {
         if let Some(inspect) = &drag.inspected {
             self.clear();
             let looked_at = locker.stash.get(inspect.id);
-            if looked_at.is_some_and(|packed| self.paper.show(&packed.item.kind, width)) {
-                return Vec::new();
+            // In a raid there is only what they have with them, and what lies there.
+            let all = (!drag.in_raid).then_some(&locker.stash);
+            let paper = looked_at.and_then(|one| self.paper.show(&one.item.kind, all, width));
+            if let Some(words) = paper {
+                return words;
             }
             return self.closeup.show(locker, inspect, width);
         }

@@ -14,6 +14,7 @@
     {"item": "core:day_pack", "loot": 6},
     {"item": "core:tin", "loot": 6},
     {"item": "core:9mm", "loot": 12, "count": [6, 20]},
-    {"item": "core:00_buck", "loot": 10, "count": [3, 8]}
+    {"item": "core:00_buck", "loot": 10, "count": [3, 8]},
+    {"item": "core:moor_shop_list", "loot": 6, "on": "core:moor"}
   ]
 }

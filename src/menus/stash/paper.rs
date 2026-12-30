@@ -3,10 +3,12 @@
 use std::collections::BTreeSet;
 
 use anyhow::{Context, Result};
+use backup_sim::stash::Stash;
 use beam::{Color, Rectangle, Scene, Sprite, Text, Vector2};
 
 use super::inspect::panel;
 use super::layout::Area;
+use super::view::Words;
 use crate::content::{papers, placeholders};
 use crate::menus::boxes::Boxes;
 use crate::stage::Stage;
@@ -14,6 +16,8 @@ use crate::stage::Stage;
 /// Around the paper, so that its edge is seen before anything.
 const SHADOW: Color = Color::rgb(8, 10, 9);
 const EDGE: f32 = 2.0;
+/// From there to the words below it.
+const BELOW: f32 = 1.0;
 
 struct Sheet {
     kind: &'static str,
@@ -97,11 +101,10 @@ impl Paper {
         }
     }
 
-    /// Hold it up in a picture this wide, if this kind of thing is a paper. Returns whether it is.
-    pub fn show(&mut self, kind: &str, width: f32) -> bool {
-        let Some(sheet) = self.sheets.iter().find(|sheet| sheet.kind == kind) else {
-            return false;
-        };
+    /// Hold it up in a picture this wide, if this kind of thing is a paper. Returns the words below it
+    /// then: how many of the pages of a map there are in `all`, if those are all that the player has.
+    pub fn show(&mut self, kind: &str, all: Option<&Stash>, width: f32) -> Option<Vec<Words>> {
+        let sheet = self.sheets.iter().find(|sheet| sheet.kind == kind)?;
         let room = panel(width);
         let [wide, high] = sheet.size;
         let x = ((width - wide) / 2.0).round();
@@ -124,6 +127,14 @@ impl Paper {
             text.set_position(x + right, y + down);
             text.set_active(true);
         }
-        true
+        let has = |all: &Stash, kind: &str| all.things().any(|(_, one)| one.item.kind == kind);
+        let counted = all.and_then(|all| sheet.paper.counted(|kind| has(all, kind)));
+        let below = (x, y + high + EDGE + BELOW);
+        Some(
+            counted
+                .map(|words| Words::plain(&words, below))
+                .into_iter()
+                .collect(),
+        )
     }
 }
