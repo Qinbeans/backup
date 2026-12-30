@@ -10,7 +10,7 @@ use backup_sim::enemies::{Enemy, Faction};
 use backup_sim::level::Paths;
 use backup_sim::player::BODY;
 use backup_sim::protocol::{Command, Event, Harm};
-use backup_sim::raid::Raid;
+use backup_sim::raid::{Boss, Place, Raid, Wave};
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
 
@@ -30,39 +30,45 @@ fn solenya(raid: &Raid) -> Vec<Enemy> {
         .collect()
 }
 
-/// A chance with which Rick is there, or is not.
-fn chance(there: bool) -> u64 {
-    let all = (0..60).find(|chance| is_there(*chance) == there);
-    all.expect("it is neither always nor never")
-}
-
-fn is_there(chance: u64) -> bool {
-    let maps = maps::open().unwrap();
-    let map = maps.get(maps::Id::of("carpathia").unwrap().number());
-    let cast = Cast::of_raid(&map.unwrap().raid().unwrap(), 0, chance).unwrap();
-    (0..cast.most()).any(|who| cast.npc(who).id == "rick")
-}
-
 #[test]
-fn rick_is_there_in_some_raids_and_always_in_the_camp() {
-    let count = (0..200).filter(|chance| is_there(*chance)).count();
-    assert!((60..=100).contains(&count), "{count} of 200");
-    for there in [true, false] {
-        let raid = raid(chance(there), &Kit::default());
-        let level = raid.level();
-        let all = solenya(&raid);
-        let leaders = all.iter().filter(|one| one.leads());
-        assert_eq!(leaders.clone().count(), usize::from(there));
-        assert!(leaders.clone().all(|one| level.is_guarded(one.position)));
-        let guards = all.iter().filter(|one| !one.leads());
-        let near = guards.filter(|one| level.is_guarded(one.position));
-        assert!(near.count() >= 4, "{there}: the camp is guarded either way");
+fn four_of_them_hold_the_camp_and_rick_comes_there_with_others() {
+    let camp = raid(1, &Kit::default());
+    let all = solenya(&camp);
+    assert!(all.iter().all(|one| !one.leads()), "nobody leads them yet");
+    let there = |all: &[Enemy]| {
+        let near = all
+            .iter()
+            .filter(|one| camp.level().is_guarded(one.position));
+        near.count()
+    };
+    assert!(there(&all) >= 4);
+    let own = maps::open().unwrap();
+    let own = own.get(maps::Id::of("carpathia").unwrap().number());
+    let own = own.unwrap().raid().unwrap().boss.unwrap();
+    assert_eq!(
+        (own.who.as_str(), &own.comes[..]),
+        ("core:rick", &[5, 10][..])
+    );
+    let who = std::iter::once(own.who).chain(own.with.unwrap().of);
+    let who: Vec<String> = who
+        .map(|id| id.trim_start_matches("core:").into())
+        .collect();
+    let kinds = Cast::new(who.len(), &who).unwrap().kinds().unwrap();
+    let boss = Boss::new(kinds[..who.len()].to_vec(), vec![1], Place::Guarded);
+    let mut raid = Raid::new(camp.level().clone(), 1, &Kit::default().rules().unwrap())
+        .with_waves(vec![Wave::at_once(Vec::new())])
+        .with_boss(boss);
+    for _ in 0..STEP_RATE * 8 {
+        raid.step(&Command::default());
     }
+    let all = solenya(&raid);
+    assert_eq!((all.len(), there(&all)), (4, 4));
+    assert!(all[0].leads());
 }
 
 #[test]
 fn a_quiet_minute_leaves_them_where_they_are() {
-    let mut raid = raid(chance(true), &Kit::default());
+    let mut raid = raid(1, &Kit::default());
     let before = solenya(&raid);
     for _ in 0..STEP_RATE * 60 {
         raid.step(&Command::default());
@@ -212,12 +218,10 @@ fn shells_find_whoever_is_heard_and_stays_outside_the_wall() {
 fn a_jar_of_pickles_is_found_on_rick_and_sold_by_nobody() {
     let jar = "placeholder:pickles";
     let rick = Npc::load("rick").unwrap();
-    let has = |seed: &u64| {
-        let mut found = rick.loot(*seed);
-        found.any(|thing| placeholders::kind(&thing.item).unwrap() == jar)
-    };
-    let count = (0..1000).filter(has).count();
-    assert!((250..=450).contains(&count), "{count} of 1000");
+    for seed in 0..100 {
+        let mut found = rick.loot(seed);
+        assert!(found.any(|thing| placeholders::kind(&thing.item).unwrap() == jar));
+    }
     for trader in traders::all() {
         assert!(!trader.sells.contains(&jar), "{}", trader.id);
     }

@@ -237,16 +237,14 @@ pub fn fight(whom: &Whom, chance: u64, plan: Plan, kit: &Kit) -> Fight {
             let is_near = !boss.is_dead() && off(player.position) < 9.0;
             let hidden = |at: Vec3| all().all(|one| !level.is_seen(one.position + UP, at + UP));
             if is_weak || is_near || all().any(aims) {
-                let good = |at: &&Vec3| {
-                    let far = (**at - player.position).length();
-                    far < 14.0 && (boss.is_dead() || off(**at) > 11.0) && hidden(**at)
-                };
-                let near = places.iter().filter(good);
-                let near = near.min_by(|a, b| {
-                    let far = |at: &Vec3| (*at - player.position).length();
-                    far(a).total_cmp(&far(b))
-                });
+                let far = |at: &Vec3| (*at - player.position).length();
+                let good = |at: &&Vec3| far(at) < 14.0 && (boss.is_dead() || off(**at) > 11.0);
+                let mut near: Vec<&Vec3> = places.iter().filter(good).collect();
+                near.sort_by(|a, b| far(a).total_cmp(&far(b)));
+                // The nearest where none of them sees somebody.
                 goal = near
+                    .into_iter()
+                    .find(|at| hidden(**at))
                     .copied()
                     .unwrap_or(player.position * 2.0 - boss.position);
             } else if sees(&one) {
@@ -374,11 +372,13 @@ pub fn measure(whom: &Whom, plan: Plan, kit: &Kit) -> Measure {
     one
 }
 
-/// Both scripts for each of them, side by side.
+/// Both scripts for each of them, side by side, or only for the one that BOSS names.
 pub fn measure_all(all: &[Whom]) {
     let kit = good_gear();
     std::thread::scope(|scope| {
-        for whom in all {
+        let named = std::env::var("BOSS").ok();
+        let is_meant = |whom: &&Whom| named.as_ref().is_none_or(|named| named == whom.boss);
+        for whom in all.iter().filter(is_meant) {
             for plan in [Plan::Stands, Plan::Peeks] {
                 let kit = &kit;
                 scope.spawn(move || measure(whom, plan, kit));

@@ -10,7 +10,7 @@ use backup_sim::raid::{
 use backup_sim::utils::rng::Rng;
 use backup_sim::utils::vec3::Vec3;
 
-use super::pack::{self, Guarded, Npc};
+use super::pack::{self, Npc};
 
 /// Those of a raid without waves, in turns.
 const PLAIN: [&str; 2] = ["bandit_a", "bandit_b"];
@@ -182,13 +182,8 @@ impl Cast {
         for group in raid.roamers.iter().flat_map(|roamers| &roamers.groups) {
             let of = group.of.iter().map(&mut number);
             let of = of.collect::<Result<Vec<_>>>()?;
-            if let Some(Guarded { who, chance: often }) = &group.guards {
+            if group.holds {
                 party += 1;
-                // Whether they are there does not change who the others are.
-                if Rng::new(chance ^ 0x0ca5_7001).below(100) < *often {
-                    slots.push(number(who)?);
-                    parties.push((party, true));
-                }
                 slots.extend(draw(&of, group.count, &mut rng));
                 parties.extend((0..group.count).map(|_| (party, true)));
                 continue;
@@ -406,9 +401,13 @@ mod tests {
                     number + 1
                 );
             }
-            let all = [
-                "bandit", "breaker", "gunner", "raider", "ugv", "welder", "worker",
-            ];
+            // A map with a boss of its own has elites where others had been.
+            let own: &[&str] = match raid.boss {
+                Some(_) => &["elite"],
+                None => &["breaker", "gunner"],
+            };
+            let all = ["bandit", "raider", "ugv", "welder", "worker"];
+            let all: std::collections::BTreeSet<_> = all.iter().chain(own).collect();
             assert!(known.iter().eq(all), "{id}: {known:?}");
         }
     }
@@ -434,9 +433,13 @@ mod tests {
                 let [cast, others] =
                     [&raid, &without].map(|raid| Cast::of_raid(raid, 0, chance).unwrap());
                 let is_elite = |cast: &Cast, who| cast.npc(who).id.starts_with("elite_");
-                assert!(!(0..others.most()).any(|who| is_elite(&others, who)));
                 let mut here = vec![0; with.len()];
-                for who in (0..cast.most()).filter(|who| is_elite(&cast, *who)) {
+                // Those who are in a wave each time are not meant.
+                let is_drawn = |who: &usize| {
+                    is_elite(&cast, *who)
+                        && (*who >= others.first_boss() || !is_elite(&others, *who))
+                };
+                for who in (0..cast.most()).filter(is_drawn) {
                     *each.entry(cast.npc(who).id.clone()).or_default() += 1;
                     if who >= others.first_boss() {
                         let at = cast.timed[who - others.first_boss()];
@@ -453,7 +456,7 @@ mod tests {
                     });
                     here[wave.unwrap()] += 1;
                 }
-                for who in (0..others.most()).filter(|who| !is_elite(&cast, *who)) {
+                for who in (0..others.first_boss()).filter(|who| !is_elite(&cast, *who)) {
                     assert_eq!(cast.npc(who).id, others.npc(who).id);
                 }
                 for (with, count) in with.iter_mut().zip(here) {

@@ -201,7 +201,9 @@ fn ten_waves_can_be_played_to_the_end() {
             assert_eq!(wave.left, 0, "{map}, wave {number}: {wave:?}");
             assert!(wave.met < Some(60), "{map}, wave {number}: {wave:?}");
             // Whoever aims worse takes longer, and still has time for that.
-            assert!(wave.seconds < 180, "{map}, wave {number}: {wave:?}");
+            let is_boss = map != "dam" && [5, 10].contains(&number);
+            let most = if is_boss { 270 } else { 180 };
+            assert!(wave.seconds < most, "{map}, wave {number}: {wave:?}");
         }
     }
 }

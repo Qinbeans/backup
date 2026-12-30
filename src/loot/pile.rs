@@ -335,13 +335,7 @@ mod tests {
         let elite: Vec<_> = elite.map(|id| Npc::load(id).unwrap()).collect();
         let others = || casts.iter().flat_map(|cast| &cast.npcs);
         let others = || others().filter(|npc| !is_elite(&npc.id));
-        let rick = Npc::load("rick").unwrap(); // Not in every raid.
-        let npcs = || {
-            others()
-                .filter(|npc| npc.id != "rick")
-                .chain(&elite)
-                .chain([&rick])
-        };
+        let npcs = || others().chain(&elite);
         let ids: BTreeSet<_> = npcs().map(|npc| npc.id.as_str()).collect();
         let all = [
             "bandit_a",
@@ -356,8 +350,17 @@ mod tests {
             "elite_raider_mk4",
             "elite_raider_mk7",
             "elite_raider_saba",
-            "gunner_a",
+            "breaker_guard_giselle",
+            "breaker_guard_hyna",
+            "breaker_guard_saba",
             "gunner_b",
+            "gunner_guard_giselle",
+            "gunner_guard_hyna",
+            "gunner_guard_mk4",
+            "gunner_guard_mk7",
+            "rick_guard_k47",
+            "rick_guard_k74",
+            "rick_guard_shaft",
             "hind",
             "hunter",
             "hunter_quiet",
@@ -408,14 +411,6 @@ mod tests {
             pile.fill(&has, &catalogue).unwrap();
             assert_eq!(kinds(&pile).len(), 8 * there, "{}", npc.id);
         }
-        // The largest pack is rarely on the breaker.
-        let breaker = Npc::load("breaker_b").unwrap();
-        let has_one = |chance: &u64| {
-            let mut loot = breaker.loot(*chance);
-            loot.any(|thing| thing.item == "core:expedition_pack")
-        };
-        let with = (0..1000).filter(has_one).count();
-        assert!((20..90).contains(&with), "{with} of 1000");
     }
 
     /// Whatever a boss of a map and those with him wear, hold and carry is on their bodies each time, and there is
