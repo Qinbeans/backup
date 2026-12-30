@@ -17,6 +17,11 @@ const DEAF_FOR: f32 = 4.0;
 const DULL: f32 = 0.22;
 
 /// What somebody feels of the blasts around them.
+/// How much of the strongest blast it is to be run into, from 0 to 1.
+const RAMMED: f32 = 0.75;
+/// Whoever is as near as this to somebody who ran into someone was hit, in metres.
+pub const RAMS: f32 = 2.2;
+
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Blasts {
     dazed: Concussion,
@@ -43,6 +48,12 @@ impl Blasts {
         let near = 1.0 - away / (f32::from(burst.wide) / 10.0 * DEAFENS);
         let deaf = near.clamp(0.0, 1.0) * (0.5 + 0.5 * open);
         self.deaf = self.deaf.max(deaf);
+    }
+
+    /// Somebody large ran into one.
+    pub fn ram(&mut self) {
+        self.dazed.ram(RAMMED);
+        self.deaf = self.deaf.max(RAMMED / 2.0);
     }
 
     pub fn update(&mut self, delta: f32) {

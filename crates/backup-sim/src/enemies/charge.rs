@@ -1,5 +1,5 @@
 //! Running somebody down: whoever does it braces first, then goes nearly straight on, and if a
-//! wall is what ends it, stands there dazed.
+//! wall is what ends it, stands there dazed. Whoever is hit is as after a blast.
 
 use super::behaviour::{Around, Blow};
 use super::{Enemy, Mood, Whom};
@@ -71,7 +71,7 @@ impl Enemy {
         let is_met = Vec3::new(away.x, 0.0, away.z).length() < self.kind.body.half_width + TOUCHES
             && away.y.abs() < self.kind.body.height;
         if is_met && !whom.is_dead && self.sees(around, whom) {
-            events.push(self.did(Did::Swung));
+            events.push(self.did(Did::Rammed));
             self.become_(Mood::Recovering);
             return Some(Blow {
                 region: Region::Torso,

@@ -271,10 +271,11 @@ impl Sounds {
         for npc in cast.iter().flat_map(|cast| &cast.npcs) {
             let gun = npc.gun()?;
             let own = gun.as_ref().map(loud).transpose()?;
-            // What shoots without a gun of the pack has the sound of that beside its own.
+            // What shoots without a gun of the pack has the sound of that beside its own, and so has
+            // whoever lobs: how it goes off, flies and comes down.
             let folder = match gun {
-                Some(gun) => Some(pack.join(gun.folder).join("sounds")),
-                None => (npc.shoots() || npc.lobs()).then(|| pack.join(npc.sounds())),
+                Some(gun) if !npc.lobs() => Some(pack.join(gun.folder).join("sounds")),
+                _ => (npc.shoots() || npc.lobs()).then(|| pack.join(npc.sounds())),
             };
             let gun = folder.map(|folder| bank(&folder)).transpose()?;
             let voice = bank(&pack.join(npc.sounds()))?;

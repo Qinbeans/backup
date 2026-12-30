@@ -81,7 +81,19 @@ pub struct Concussion([Jolt; 4]);
 
 impl Concussion {
     pub fn feel(&mut self, burst: &Burst, away: f32, open: f32) {
-        let one = Jolt::of(burst, away, open);
+        self.add(Jolt::of(burst, away, open));
+    }
+
+    /// Somebody as large as a door ran into one. `much` is from 0 to 1.
+    pub fn ram(&mut self, much: f32) {
+        self.add(Jolt {
+            much,
+            lasts: LASTS * much.powf(SOONER),
+            age: 0.0,
+        });
+    }
+
+    fn add(&mut self, one: Jolt) {
         let weakest = self.0.iter_mut().min_by(|a, b| a.now().total_cmp(&b.now()));
         if let Some(weakest) = weakest.filter(|_| one.much > 0.0) {
             *weakest = one;

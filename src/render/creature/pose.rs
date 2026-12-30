@@ -16,6 +16,8 @@ const SEARCH: &str = "search";
 
 const THROW: &str = "throw";
 const MEND: &str = "mend";
+/// The shoulder down, to ram somebody.
+const LOWER: &str = "lower";
 
 const CLIPS: [&str; 6] = ["stand", "walk", "run", "startled", "hurt", "die"];
 
@@ -28,6 +30,8 @@ pub fn check(shape: &Shape, npc: &Npc) -> Result<()> {
         _ => &["wind_up", "swing"],
     };
     let charge: &[&str] = match npc.charges() {
+        // Whoever lobs braces for that.
+        true if npc.lobs() => &[LOWER, "charge", "dazed"],
         true => &["brace", "charge", "dazed"],
         false => &[],
     };
@@ -127,6 +131,7 @@ pub fn of(
         Mood::FallingBack => ("run", walked),
         // Down and up again, however long it takes for it.
         Mood::Mending => (MEND, since * mending(shape, enemy)),
+        Mood::Lowering => (LOWER, since),
         Mood::Lobbing => ("lob", since),
         Mood::Quaking => ("quake", since),
         Mood::Loading => ("reload", since),

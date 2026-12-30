@@ -316,7 +316,7 @@ fn others(me: u8, before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cu
                             (true, false) => continue,
                         }
                     }
-                    Did::Swung => (Source::Enemy(who), "swing"),
+                    Did::Swung | Did::Rammed => (Source::Enemy(who), "swing"),
                     Did::Fired => {
                         let at = carried(now.players[me].eye(), at, GUN_FAR);
                         add(Source::EnemyGun(who), "fire", Some(at));

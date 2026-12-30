@@ -106,6 +106,8 @@ pub enum Mood {
     /// Badly hurt, and running to where nobody sees it. There it treats the wound.
     FallingBack,
     Mending,
+    /// About to ram whoever is close, for one that braces for something else.
+    Lowering,
 }
 
 /// Where it is and what time it is.
@@ -425,6 +427,7 @@ impl Enemy {
             | Mood::Ducking
             | Mood::FallingBack
             | Mood::Mending
+            | Mood::Lowering
             | Mood::Dead => {}
         }
         None
@@ -840,5 +843,6 @@ wire!(
         Ducking,
         FallingBack,
         Mending,
+        Lowering,
     }
 );
