@@ -87,11 +87,18 @@ fn facts(offer: &Offer, details: Option<&Details>, gun: Option<Id>, locker: &Loc
             true => Tone::Worse,
             false => Tone::Better,
         };
-        let words = match width(fits) <= ROOM {
-            true => fits.clone(),
-            false => "Fits yours".into(),
-        };
-        last.push(Fact::Words(words, tone));
+        let refill = offer.refills.iter().find(|(id, _)| Some(*id) == gun);
+        let refill = refill.or(offer.refills.first());
+        if let Some((_, calibre)) = refill.filter(|_| offer.is_useless()) {
+            last.push(Fact::Words("Refill with".into(), tone));
+            last.push(Fact::Words(calibre.clone(), tone));
+        } else {
+            let words = match width(fits) <= ROOM {
+                true => fits.clone(),
+                false => "Fits yours".into(),
+            };
+            last.push(Fact::Words(words, tone));
+        }
     }
     if offer.id.is_none() {
         // What is loaded or fired says nothing by what is in the gun now.
@@ -178,6 +185,8 @@ fn in_the_way(there: There, locker: &Locker) -> Vec<Fact> {
 
 #[cfg(test)]
 mod tests {
+    use backup_sim::stash::{Grid, Stash};
+
     use super::*;
     use crate::content::traders;
     use crate::menus::screens::Screen;
@@ -220,5 +229,30 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_magazine_with_other_rounds_says_what_it_has_to_be_refilled_with() {
+        let mut locker = Locker::unsaved().unwrap();
+        let all = locker.catalogue.clone();
+        locker.stash = Stash::new(placeholders::STASH_SIZE);
+        let gun = all.new_item("placeholder:xrc");
+        let gun = locker.stash.add_anywhere(&gun, Grid::Stash, &all).unwrap();
+        placeholders::fit_usual(&mut locker.stash, gun, &all).unwrap();
+        let mut seen = 0;
+        for index in 0..traders::all().len() {
+            let mut counter = Counter::default();
+            counter.look(Screen::Buy(index), &locker);
+            for offer in counter.offers().iter().filter(|o| !o.refills.is_empty()) {
+                let facts = Known::new(offer, &counter, &locker).facts;
+                let words = ["Refill with", "8.6 BLK"];
+                let words = words.map(|words| Fact::Words(words.into(), Tone::Worse));
+                assert!(facts.windows(2).any(|two| two == words), "{facts:?}");
+                assert!(facts.iter().all(|fact| wide(fact) <= ROOM), "{facts:?}");
+                assert!(facts.len() <= LINES, "{facts:?}");
+                seen += 1;
+            }
+        }
+        assert_eq!(seen, 4);
     }
 }

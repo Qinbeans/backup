@@ -929,3 +929,30 @@ fn a_round_that_is_asked_for_twice_comes_out_once() {
     assert_eq!(shells(&world), first - 1);
     assert_eq!(world.whole(), before);
 }
+
+/// As the list of a gun does it, and with everything asked for twice.
+#[test]
+fn a_gun_that_is_unloaded_loses_and_doubles_no_round() {
+    let mut world = two();
+    world.wait(60);
+    let before = world.rounds();
+    let (gun, magazine) = (world.has(0, "g9"), world.has(0, "g9_magazine"));
+    let asks = [
+        Ask::Open(None),
+        Ask::Do(Deed::Across(magazine)),
+        Ask::Do(Deed::Clear(gun)),
+        Ask::Do(Deed::Clear(gun)),
+        Ask::Close,
+    ];
+    let last = world.last[0];
+    let asks: Vec<_> = (last + 1..).zip(asks).collect();
+    world.last[0] += asks.len() as u32;
+    for many in [3, asks.len(), asks.len()] {
+        let answers = world.store.hear(0, &asks[..many], &mut world.raid);
+        world.hears(answers.unwrap());
+        assert_eq!(world.rounds(), before);
+    }
+    world.wait(60);
+    assert_eq!(world.weapon(0, 0), Some(0), "nothing is left in it");
+    assert_eq!(world.rounds(), before);
+}

@@ -4,6 +4,7 @@
 use backup_sim::stash::{Id, Item, Kind, Place};
 
 use super::fits::LONGEST;
+use super::places;
 use crate::content::placeholders::looks;
 use crate::storage::stash::Locker;
 
@@ -34,7 +35,7 @@ pub fn one_of(kinds: &[String], gun: &Kind) -> String {
     let mut mounts = gun.mounts.iter();
     let whole = mounts.find(|mount| kinds.len() > 1 && mount.takes == kinds);
     if let Some(mount) = whole {
-        return format!("any {}", mount.name.replace('_', " "));
+        return format!("any {}", places::called(&mount.name));
     }
     // Something to aim with is at two places.
     let scopes = gun.mounts.iter().find(|mount| mount.name == "scope");
@@ -50,8 +51,30 @@ pub fn one_of(kinds: &[String], gun: &Kind) -> String {
         [] => "what nobody has".into(),
         [one] => (*one).into(),
         [one, other] => format!("{one} or {other}"),
+        // All of them, as long as that is short.
+        [one, two, three] if one.len() + two.len() + three.len() < 32 => {
+            format!("{one}, {two} or {three}")
+        }
         [one, more @ ..] => format!("{one} or {} others", more.len()),
     }
+}
+
+/// What has to go on before this place of a gun is there. None if it is there already.
+pub fn waits_for(locker: &Locker, gun: Id, at: u8) -> Option<String> {
+    let (stash, all) = (&locker.stash, &locker.catalogue);
+    if stash.has_place(gun, at, all) {
+        return None;
+    }
+    let kind = all.kind(&stash.get(gun)?.item)?;
+    let needs = &kind.mounts.get(usize::from(at))?.terms.needs;
+    let is_on = |first: &[String]| {
+        stash
+            .fitted(gun)
+            .any(|(.., on)| first.contains(&on.item.kind))
+    };
+    let missing = needs.iter().filter(|first| !is_on(first));
+    let missing: Vec<_> = missing.map(|first| one_of(first, kind)).collect();
+    Some(missing.join(" and "))
 }
 
 /// As many of these names as there is room for after the first words.
@@ -150,13 +173,23 @@ impl Needs {
         lines
     }
 
-    /// Why it does not go on now, in a line.
+    /// All that has to be done before it goes on, in the order in which that works.
     pub fn refusal(&self) -> Option<String> {
-        // What is missing itself comes before what is in the way of that.
-        if let Some(first) = self.any.first() {
-            return Some(format!("Needs first: {first}"));
+        let on = match (self.first.as_slice(), self.any.as_slice()) {
+            // Whatever would do instead is said as well.
+            ([] | [_], [any]) => any.clone(),
+            ([], any) => any.join(" and "),
+            (first, _) => {
+                let names: Vec<_> = first.iter().map(|first| first.name).collect();
+                names.join(", then ")
+            }
+        };
+        match (self.off.join(" and "), on) {
+            (off, on) if off.is_empty() && on.is_empty() => None,
+            (off, on) if on.is_empty() => Some(format!("First take off {off}")),
+            (off, on) if off.is_empty() => Some(format!("First put on {on}")),
+            (off, on) => Some(format!("First take off {off}, then put on {on}")),
         }
-        (!self.off.is_empty()).then(|| listed("Not together with:", &self.off))
     }
 }
 
@@ -194,26 +227,26 @@ mod tests {
                 "core:hyna",
                 "core:dtt_hyna",
                 vec!["Needs first: Second cut bolt"],
-                Some("Needs first: Second cut bolt"),
+                Some("First put on Second cut bolt"),
             ),
             // The one for the other calibre would not help.
             (
                 "core:hyna",
                 "core:sandbag_can",
                 vec!["Needs first: Jaymack brake"],
-                Some("Needs first: Jaymack brake"),
+                Some("First put on Jaymack brake"),
             ),
             (
                 "core:smg9",
                 "core:cheeky_stock",
                 vec!["Take off first: SMG9 stock", "Needs first: Rear rail"],
-                Some("Needs first: Rear rail"),
+                Some("First take off SMG9 stock, then put on Rear rail"),
             ),
             (
                 "core:smg9",
                 "core:rear_rail",
                 vec!["Take off first: SMG9 stock"],
-                Some("Not together with: SMG9 stock"),
+                Some("First take off SMG9 stock"),
             ),
         ] {
             let (now, why) = says(gun, part);
@@ -228,7 +261,7 @@ mod tests {
             .stash
             .add_anywhere(&item("core:mk4"), Grid::Stash, &all);
         let bare = Needs::of(&locker, gun.unwrap(), &item("core:side_eye"), None).unwrap();
-        assert_eq!(bare.refusal().unwrap(), "Needs first: any sight or scope");
+        assert_eq!(bare.refusal().unwrap(), "First put on any sight or scope");
         // A scope on a Saba: first a rail, and then a mount on that.
         let (lines, _) = says("core:saba", "core:maelstrom_rasor");
         assert!(

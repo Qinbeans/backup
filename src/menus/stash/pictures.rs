@@ -4,10 +4,11 @@ use anyhow::Result;
 use backup_sim::stash::{Id, Place, Size};
 use beam::{Camera3D, Manager, Mesh3D, Scene, Vector3};
 
+use super::flat;
 use super::layout::{Area, TILE};
 use crate::config::constants::PICTURE_HEIGHT;
 use crate::content::kit::Gun;
-use crate::content::models;
+use crate::content::models::{self, Whose};
 use crate::content::placeholders::{self, Loads};
 use crate::render::shaders::{PictureLook, PictureShader};
 use crate::render::voxel::{Fit, MeshArrays, Model, boxes};
@@ -116,6 +117,14 @@ impl Shown {
         match self {
             Self::Model(gun, magazine) => models::with_fitted(gun, *magazine),
             Self::Still(folder, round) => models::still(folder, [round.as_deref(), None]),
+        }
+    }
+
+    /// Which of its voxels belong to which of its places, if it is something with places.
+    pub fn whose(&self) -> Result<Option<Whose>> {
+        match self {
+            Self::Model(gun, magazine) => models::whose(gun, *magazine).map(Some),
+            Self::Still(..) => Ok(None),
         }
     }
 
@@ -231,7 +240,8 @@ impl Pictures {
             let at = match made.iter().position(same) {
                 Some(at) => at,
                 None => {
-                    let side = side(&thing, size, self.pixel)?;
+                    let is_part = locker.catalogue.is_fitted(&packed.item);
+                    let side = side(&thing, is_part, size, self.pixel)?;
                     made.push((thing.clone(), kind, side));
                     made.len() - 1
                 }
@@ -277,11 +287,15 @@ impl Pictures {
 }
 
 /// A thing with what is on it, as large as fits on its tiles.
-fn side(thing: &Shown, size: Size, pixel: f32) -> Result<MeshArrays> {
+fn side(thing: &Shown, is_part: bool, size: Size, pixel: f32) -> Result<MeshArrays> {
     let edge = thing.edge();
     let half = |tiles: u8| (f32::from(tiles) * TILE / 2.0 - edge) * pixel;
     let room = [half(size.wide), half(size.high)];
-    let side = thing.model()?.arrays(room, Fit::Sideways, FINE);
+    let mut model = thing.model()?;
+    if is_part && matches!(thing, Shown::Model(..)) {
+        model = flat::seen(model);
+    }
+    let side = model.arrays(room, Fit::Sideways, FINE);
     Ok(side.facing_sideways())
 }
 
