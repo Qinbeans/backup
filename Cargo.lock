@@ -82,7 +82,7 @@ dependencies = [
 
 [[package]]
 name = "backup"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "backup-recording",
@@ -98,18 +98,19 @@ dependencies = [
  "tungstenite",
  "ureq",
  "uuid",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
 name = "backup-recording"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "backup-sim",
 ]
 
 [[package]]
 name = "backup-sim"
-version = "0.7.0"
+version = "0.8.0"
 
 [[package]]
 name = "base64"

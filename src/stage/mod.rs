@@ -274,11 +274,16 @@ impl Stage {
         self.manager.close();
     }
 
+    /// What has gone wrong in a scene, if anything has.
+    pub fn failed(&self) -> Result<()> {
+        self.failure.take().map_or(Ok(()), Err)
+    }
+
     /// Run the game until it closes.
     pub fn run(&self, app: &App) -> Result<()> {
         app.run();
         // The window can be closed in the middle of a raid.
         self.save_character();
-        self.failure.take().map_or(Ok(()), Err)
+        self.failed()
     }
 }

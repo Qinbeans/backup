@@ -1,5 +1,5 @@
-version 0.7
+version 0.8
 recording 6
 messages v1
-rules 168d08adb847fc14
-numbers bb117010f49bdfe7
+rules 42264f5749accd9e
+numbers c32b7f9de76ad924

@@ -9,6 +9,7 @@ use backup_sim::utils::rng::Rng;
 
 use super::stash::Locker;
 use crate::content::placeholders::{self, STASH_SIZE};
+#[cfg(feature = "window")]
 use crate::menus::stash::layout::{LARGEST_PACK, LARGEST_POCKETS};
 use crate::online::things::{Contents, Thing, like_real_ones, stash as stash_of, things};
 use crate::trade::{Moved, moved as moved_now};
@@ -302,6 +303,7 @@ fn it_is_saved_and_goes_into_a_raid_and_home_to_a_full_stash() {
 }
 
 /// The hands know every magazine that anybody can have with them.
+#[cfg(feature = "window")]
 #[test]
 fn a_gun_can_be_loaded_with_every_magazine_that_there_is_room_for() {
     let tiles = |size: Size| usize::from(size.wide) * usize::from(size.high);

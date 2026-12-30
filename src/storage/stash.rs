@@ -371,7 +371,9 @@ impl Locker {
         let mut locker = Self::unsaved()?;
         ensure!(
             !is_newer(&path),
-            "What you own was saved by a newer version of the game. Please update this one"
+            file::Advice(
+                "What you own was saved by a newer version of the game. Please update this one"
+            )
         );
         if let Some(folder) = path.parent().filter(|_| path.ends_with(FILE))
             && !path.try_exists().unwrap_or(true)
@@ -387,6 +389,12 @@ impl Locker {
                 locker.was_helped = was_helped;
             }
             Ok(None) => {}
+            // It is not broken, and may be all that somebody has.
+            Err(error) if file::is_shut(&error) => {
+                return Err(error.context(file::Advice(
+                    "What you own cannot be read. Close whatever uses it and start again",
+                )));
+            }
             Err(error) => {
                 file::failed(&error);
                 file::put_aside(&path);
@@ -1559,6 +1567,17 @@ pub(super) mod tests {
         let again = Locker::at(path.clone()).unwrap();
         assert_eq!((places(&again), again.rows()), (before, 13));
         assert!(again.made.is_empty());
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn what_cannot_be_read_is_left_alone_and_nothing_new_begins() {
+        let (folder, path) = new_file();
+        // Nobody can read a folder as a file, whoever they are.
+        fs::create_dir_all(&path).unwrap();
+        let error = Locker::at(path.clone()).unwrap_err();
+        assert!(error.to_string().contains("cannot be read"), "{error:#}");
+        assert!(path.is_dir() && !path.with_extension("json.broken").exists());
         fs::remove_dir_all(folder).unwrap();
     }
 

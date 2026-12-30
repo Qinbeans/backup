@@ -32,6 +32,7 @@ use super::figure::{Figure, Spot};
 use super::friends::Acting;
 use super::hurt::Hurt;
 use super::input::{Aim, Keys, Stance, Weapons};
+use super::killer;
 use super::pain::{self, Pain};
 use super::recoil::Recoil;
 use super::script::Script;
@@ -602,6 +603,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
             compass: Compass::default(),
             compass_boxes: None,
             earned: Earned::default(),
+            killer: None,
             brought: things
                 .as_ref()
                 .and_then(|all| Some(all.pack(me)?.carried()))
@@ -732,6 +734,8 @@ struct Playing {
     compass_boxes: Option<Boxes>,
     /// What this raid has taught the player so far.
     earned: Earned,
+    /// Who or what the player died of, as the screen after that says it.
+    killer: Option<String>,
     /// How many of each kind of thing they came with.
     brought: BTreeMap<String, usize>,
     search: Option<Search>,
@@ -1183,6 +1187,9 @@ impl Playing {
             if is_over {
                 let mut pages = Pages::new(&[screen]);
                 let mut lines = pages.page().lines.clone();
+                if let Some(killer) = &self.killer {
+                    lines.insert(0, killer.clone());
+                }
                 lines.extend(self.earned.lines(&self.stage.character()));
                 pages.say(lines);
                 self.menu = Some(pages);
@@ -1621,7 +1628,15 @@ impl Playing {
                     self.splashes.add(at, eye, &wound, &self.lights, is_machine);
                     tracing::debug!(event = events::CROSSFIRE, who, by, wound = ?wound);
                 }
-                Event::Hurt { by, how, wound, .. } => {
+                Event::Hurt {
+                    by,
+                    how,
+                    wound,
+                    from,
+                } => {
+                    if wound.killed {
+                        self.killer = self.killed_by(by, how, from);
+                    }
                     let (who, player) = match by {
                         By::Enemy(who) => (Some(who), None),
                         By::Player(who) => (None, Some(who)),
@@ -1631,6 +1646,11 @@ impl Playing {
                     self.feel(&wound);
                 }
                 Event::Hobbled { wound } | Event::Fell { wound } => {
+                    if wound.killed {
+                        let fell = matches!(event, Event::Fell { .. });
+                        let words = if fell { killer::FELL } else { killer::HOBBLED };
+                        self.killer = Some(words.into());
+                    }
                     let how = Harm::Walking;
                     tracing::debug!(event = events::PLAYER_HURT, how = ?how, wound = ?wound);
                     self.feel(&wound);
@@ -1783,6 +1803,30 @@ impl Playing {
             shining.extend(friend.shining(&moment));
         }
         shining
+    }
+
+    /// What to say of whoever has killed the player from there. None if nobody knows who that is.
+    fn killed_by(&mut self, by: By, how: Harm, from: Vec3) -> Option<String> {
+        let metres = (from - self.player().position).length();
+        match by {
+            By::Enemy(who) => {
+                let npc = self.cast.as_ref()?.npc(who.into());
+                Some(killer::enemy(npc, how, metres))
+            }
+            By::Player(who) if usize::from(who) == usize::from(self.me) => {
+                Some("Your own shot".into())
+            }
+            By::Player(who) => {
+                let name = &self
+                    .raid
+                    .live()?
+                    .begins()
+                    .players
+                    .get(usize::from(who))?
+                    .name;
+                Some(killer::player(name, how, metres))
+            }
+        }
     }
 
     /// The player was hurt like this, which may have been the end.
@@ -1942,7 +1986,7 @@ impl Playing {
             let is_seen = sight.has(now.middle(), CREATURE)
                 && !self.behind.has(who, now, eye, self.raid.level());
             if is_seen {
-                let lights = (&*self.lights, bodies);
+                let lights = (self.raid.level(), &*self.lights, bodies);
                 creature.show(same.unwrap_or(now), now, part, time, eye, lights);
             } else {
                 creature.leave();

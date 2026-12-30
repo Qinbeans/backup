@@ -8,6 +8,7 @@ mod flames;
 mod injuries;
 mod machine;
 mod pose;
+mod room;
 mod splashes;
 
 use std::cell::Cell;
@@ -41,6 +42,7 @@ pub use distant::Distant;
 use eyes::Eyes;
 pub use flames::Flames;
 use machine::Machine;
+use room::Room;
 pub use splashes::Splashes;
 
 /// The edge of a voxel of the fire at a muzzle, and the steps for which that is there.
@@ -60,6 +62,7 @@ pub struct Creature {
     /// The pieces that are armour, and for what.
     covers: Vec<(Region, String)>,
     muzzle: Option<Muzzle>,
+    room: Room,
     /// What fire comes out of: the piece that it is on, and where, in voxels of the whole. And
     /// where that was when it was last shown, in metres.
     nozzle: Option<(usize, Vec3)>,
@@ -149,6 +152,7 @@ impl Creature {
             covers: covers.map(|(region, part)| (region, part.into())).collect(),
             body,
             muzzle,
+            room: Room::default(),
             tint: npc.tint,
             bare: BTreeSet::new(),
             who,
@@ -186,6 +190,7 @@ impl Creature {
             self.before = before;
             self.bearing = Bearing::new(self.who, before);
             self.bare.clear();
+            self.room.forget();
         }
     }
 
@@ -287,9 +292,15 @@ impl Creature {
         part: f32,
         time: f32,
         eye: Vec3,
-        (lights, sees): (&Lights, Sees),
+        (level, lights, sees): (&Level, &Lights, Sees),
     ) {
-        let stance = self.stance(before, now, part, time);
+        let mut stance = self.stance(before, now, part, time);
+        let muzzle = self.muzzle.as_ref().filter(|_| !now.is_dead());
+        if let Some((muzzle, held)) = muzzle.zip(self.body.gun(&stance)) {
+            let chest = before.middle().lerp(now.middle(), part);
+            let gun = (&held, muzzle.front.muzzle);
+            stance = self.room.keep(stance, level, gun, chest, time);
+        }
         let holds = |region: Region| now.health.armour[region as usize].holds > 0;
         let is_there = |name: &str| {
             let covers = self.covers.iter().find(|(_, part)| part == name);
