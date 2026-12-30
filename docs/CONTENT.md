@@ -273,7 +273,8 @@ The boss of a map, with those who guard them, is said by `boss`:
 - No wave waits for a boss who has a `place`, or is there from the beginning. For the others it does, as for everybody in it.
 - `with` can be left out. It is up to 8, as evenly from `of` as it goes, and all of these `hunts` as `guard`: they appear around
   the boss, stay as near as their `keeps`, are told where whoever the boss goes for is, and go round to the sides once the boss
-  is within 18 metres of them. Every other one with `tracks` runs at whoever loads or treats a wound. Those who were killed come again with the boss, and the
+  is within 18 metres of them. Every other one with `tracks` runs at whoever loads or treats a wound. Once the boss is dead those with
+  `tracks` come for the players. Those who were killed come again with the boss, and the
   others go on with the next one.
 - Everything that a boss and those with them wear, hold and carry has `"loot": 100`. A test looks at that for each map.
 

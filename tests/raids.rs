@@ -42,12 +42,13 @@ impl Player {
             magazines: vec![("core:smg9_magazine", "core:9mm"); 6],
             ..Kit::default()
         };
-        let cast = Cast::of_raid(&map.raid().unwrap(), 0, chance).unwrap();
+        let mut cast = Cast::of_raid(&map.raid().unwrap(), 0, chance).unwrap();
+        cast.stays = OPEN;
         let kinds = cast.kinds().unwrap();
         let raid = Raid::new(level, chance, &kit.rules().unwrap());
         let raid = raid.with_waves(cast.waves(&kinds));
         Self {
-            raid: raid.with_flood(cast.flood(&kinds), OPEN),
+            raid: cast.ends(raid, &kinds),
             ways,
             kit,
         }
@@ -62,7 +63,7 @@ impl Player {
         let seen = alive.filter_map(|one| {
             let head = one.feet() + Vec3::new(0.0, one.kind().eyes, 0.0);
             let is_open =
-                |at: &Vec3| (*at - eye).length() < 18.0 && self.raid.level().is_seen(eye, *at);
+                |at: &Vec3| (*at - eye).length() < 30.0 && self.raid.level().is_seen(eye, *at);
             [one.middle(), head].into_iter().find(is_open)
         });
         seen.min_by(|a, b| (*a - eye).length().total_cmp(&(*b - eye).length()))
@@ -157,7 +158,8 @@ fn play(map: &str, chance: u64, leaves: bool) -> (Vec<Played>, Vec<Event>) {
                     let wave = all.last_mut().unwrap();
                     wave.seconds = ((now.step - began) / u64::from(STEP_RATE)) as u32;
                     wave.came = now.enemies.iter().flatten().count();
-                    wave.left = alive().count();
+                    // Deer are of no wave.
+                    wave.left = alive().filter(|one| !one.is_game()).count();
                 }
                 Event::PortalClosed | Event::FloodComes | Event::Escaped => {}
                 _ => continue,
