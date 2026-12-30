@@ -412,6 +412,8 @@ fn played_in(mut raid: Raid, plan: &Plan, played: &[Then], treated: Option<u16>)
         let since = fired.map(|(at, last)| (step - at, last));
         let ago = since.map(|(steps, last)| (u64::from(steps), last));
         let holding = Holding {
+            throwing: None,
+            under: false,
             out: hands.out().into(),
             raised: hands.raised(),
             lowered: hands.lowered(),
@@ -983,6 +985,8 @@ fn no_muzzle_goes_into_a_wall() {
             let doing = doing.map(|d| (d.stage, f32::from(d.done) / f32::from(d.takes)));
             struck |= doing.is_some();
             let holding = Holding {
+                throwing: None,
+                under: false,
                 out: 0,
                 raised: hands.raised(),
                 lowered: 0.0,

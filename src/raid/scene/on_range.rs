@@ -185,7 +185,13 @@ impl Playing {
                 return;
             };
             let carried = armed.as_ref().map(|one| (one.weapon, one.loaded));
-            raid.change(self.me, &Change::Carry { place, carried });
+            let under = armed.as_ref().and_then(|one| one.under);
+            let change = Change::Carry {
+                place,
+                carried,
+                under,
+            };
+            raid.change(self.me, &change);
             let gun = armed.as_ref().map(|one| &one.gun);
             if let Err(error) = self.carry(place, gun, manager) {
                 return self.stage.fail(error);

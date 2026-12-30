@@ -33,6 +33,8 @@ pub struct Armed {
     pub gun: Gun,
     pub weapon: Weapon,
     pub loaded: Loaded,
+    /// The launcher under it.
+    pub under: Option<Weapon>,
 }
 
 pub struct Rack {
@@ -97,6 +99,7 @@ impl Rack {
         let dials = self.copy.stash.get(id).map(|packed| packed.item.dials);
         let loaded = Loaded::with(magazine).dialled(dials.unwrap_or_default(), &weapon);
         Ok(Some(Armed {
+            under: gun.under()?,
             gun,
             weapon,
             loaded,

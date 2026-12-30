@@ -42,14 +42,19 @@ impl Rules for Recorded {
                 inside,
                 chambers,
             } => self.restock(magazines, shells, inside, chambers),
-            Change::Carry { place, carried } => {
+            Change::Carry {
+                place,
+                carried,
+                under,
+            } => {
                 let carried = carried.zip(gun);
                 let carried =
                     carried.map(|((weapon, loaded), gun)| (book::named(gun), weapon, loaded));
-                self.carry(place, carried);
+                self.carry(place, carried, under);
             }
             Change::Wear { armour, plates } => self.wear(armour, plates),
             Change::Burden(grams) => self.burden(grams),
+            Change::Grenades(left) => self.grenades(left),
             Change::Treat(medicine) => return self.treat(medicine),
         }
         true

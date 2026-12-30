@@ -39,6 +39,9 @@ pub enum Action {
     Fold,
     Light,
     Goggles,
+    Throw,
+    NextGrenade,
+    Launcher,
     FirstGun,
     SecondGun,
     Inventory,
@@ -91,7 +94,7 @@ impl Bind {
 }
 
 impl Action {
-    pub const ALL: [Self; 30] = [
+    pub const ALL: [Self; 33] = [
         Self::Forward,
         Self::Back,
         Self::Left,
@@ -118,6 +121,9 @@ impl Action {
         Self::Fold,
         Self::Light,
         Self::Goggles,
+        Self::Throw,
+        Self::NextGrenade,
+        Self::Launcher,
         Self::FirstGun,
         Self::SecondGun,
         Self::Inventory,
@@ -153,6 +159,9 @@ impl Action {
             Self::Fold => "Fold stock",
             Self::Light => "Light or laser",
             Self::Goggles => "Goggles",
+            Self::Throw => "Throw grenade",
+            Self::NextGrenade => "Next grenade",
+            Self::Launcher => "Launcher",
             Self::FirstGun => "First gun",
             Self::SecondGun => "Second gun",
             Self::Inventory => "Inventory",
@@ -186,8 +195,11 @@ impl Action {
             Self::Further => Bind::key(266),  // Page Up
             Self::Nearer => Bind::key(267),   // Page Down
             Self::Fold => Bind::with_control(70),
-            Self::Light => Bind::key(67),      // C
-            Self::Goggles => Bind::key(78),    // N
+            Self::Light => Bind::key(67),       // C
+            Self::Goggles => Bind::key(78),     // N
+            Self::Throw => Bind::key(51),       // 3
+            Self::NextGrenade => Bind::key(52), // 4
+            Self::Launcher => Bind::with_control(66),
             Self::FirstGun => Bind::key(49),   // 1
             Self::SecondGun => Bind::key(50),  // 2
             Self::Inventory => Bind::key(258), // Tab
@@ -273,7 +285,10 @@ impl From<BTreeMap<String, String>> for Bindings {
                 | Action::Magnifier
                 | Action::Further
                 | Action::Nearer
-                | Action::Goggles => is_there && !names.contains_key(action.label()),
+                | Action::Goggles
+                | Action::Throw
+                | Action::NextGrenade
+                | Action::Launcher => is_there && !names.contains_key(action.label()),
                 _ => false,
             };
             let spare = SPARE.iter().filter(|_| is_later).map(|key| Bind::key(*key));

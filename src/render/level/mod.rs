@@ -23,7 +23,7 @@ use beam::{Camera3D, Manager};
 
 use baked::Baked;
 pub use light::{Lights, SODIUM, to_color};
-pub use marks::Marks;
+pub use marks::{Marks, soil};
 use material::Material;
 use meshes::{Meshes, tiles};
 use outdoors::land::{self, Near};

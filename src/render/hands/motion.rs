@@ -67,6 +67,7 @@ struct Moment {
 enum Kind {
     Fire,
     Reload,
+    Load,
     Pump,
     Check,
     Count,
@@ -105,6 +106,14 @@ impl Motion {
                         kind: Kind::Pump,
                         when: When::Between(None, None, part),
                     }),
+                    // A drum turns, or a barrel swings out.
+                    Stage::Shell if hands.has_drum() => Some(Moment {
+                        clip: LOAD,
+                        kind: Kind::Load,
+                        when: When::Between(None, None, part),
+                    }),
+                    // One looks at what is in there all at once.
+                    Stage::Chamber if hands.has_drum() => handling(Stage::Check, part, open, mode),
                     Stage::Chamber if by_bolt => Some(peeks(TURNS_AND_PEEKS, part)),
                     _ => handling(stage, part, open, mode),
                 })
@@ -316,6 +325,9 @@ fn seconds(gun: &Shape, Moment { clip, when, .. }: Moment) -> Result<f32> {
     })
 }
 
+/// The clip of a drum that turns on by one, or of a barrel that swings out.
+const LOAD: &str = "load";
+
 /// Whether a gun that has clips has every one, with every marker, that it takes.
 pub fn check(gun: &Shape) -> Result<()> {
     let fires = [("fire", &[][..]), ("fire_last", &[])];
@@ -331,9 +343,12 @@ pub fn check(gun: &Shape) -> Result<()> {
         ("reload", &[MAGAZINE_OUT, MAGAZINE_IN]),
         (WORK_BOLT, &[BACK]),
     ];
-    let loads = match (has_pump, gun.clip(WORK_BOLT).is_ok()) {
-        (true, _) => by_hand,
-        (_, true) => by_bolt,
+    let by_round = [("check_magazine", &[][..]), (LOAD, &[]), ("fire", &[])];
+    let has = |name| gun.clip(name).is_ok();
+    let loads = match (has_pump, has(WORK_BOLT), has(LOAD)) {
+        (true, ..) => by_hand,
+        (_, true, _) => by_bolt,
+        (_, _, true) => by_round,
         _ => by_magazine,
     };
     for (clip, markers) in fires.into_iter().chain(loads) {

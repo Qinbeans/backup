@@ -9,7 +9,7 @@ use super::casings::Casings;
 use super::dot::{Dot, Eye, Through, scoped};
 use super::flash::{self, Flash};
 use super::motion::Belongs;
-use super::plan::{Plan, Planned, VOXEL, is_seen};
+use super::plan::{LAUNCHES, Plan, Planned, VOXEL, is_seen};
 use super::scope::{self, Lens};
 use super::smoke::Smoke;
 use crate::content::pack::CANTED;
@@ -158,8 +158,11 @@ impl Gun {
             reticle.at = lens.at;
             reticle.glass = (lens.middle, [lens.radius; 2]);
         }
-        if let Some(muzzle) = self.plan.point("muzzle") {
-            let muzzle = self.on_piece(&carried, "muzzle", muzzle);
+        let launches = moment.under.then_some(LAUNCHES);
+        let mouths = launches.into_iter().chain(["muzzle"]);
+        let mut mouths = mouths.filter_map(|name| Some((name, self.plan.point(name)?)));
+        if let Some((name, muzzle)) = mouths.next() {
+            let muzzle = self.on_piece(&carried, name, muzzle);
             let flash = flash.filter(|_| self.plan.flash > 0.0);
             self.flash.show(flash, muzzle, carried.held.turn);
             self.muzzle = Some(muzzle);

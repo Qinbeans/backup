@@ -174,6 +174,8 @@ pub struct Moment {
     /// What hands do with it, and how much of that is done, from 0 to 1.
     pub doing: Option<(Stage, f32)>,
     pub motion: Motion,
+    /// The shots come out of what is under it.
+    pub under: bool,
 }
 
 /// The ways to hold a gun, apart from how near it is to the eye.

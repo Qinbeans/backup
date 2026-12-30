@@ -1,11 +1,13 @@
 //! Another player, as the rules say they are: with their own looks and what they have on.
 
 mod pose;
+mod throws;
 
 use std::cell::Cell;
 
 use anyhow::Result;
 use backup_sim::STEP;
+use backup_sim::explosives::Explosive;
 use backup_sim::party::Member;
 use backup_sim::player::{Player, Stage};
 use backup_sim::protocol::Event;
@@ -75,6 +77,8 @@ pub struct Friend {
     hurt: Option<u64>,
     died: Option<u64>,
     pointed: Cell<Option<Pointed>>,
+    /// Where their left hand is.
+    hand: Cell<Option<Vec3>>,
     /// How much the left hand is on the gun, from 0 to 1, and when that was, in seconds.
     holds: Cell<(f32, f32)>,
 }
@@ -162,6 +166,7 @@ impl Friend {
             hurt: None,
             died: None,
             pointed: Cell::new(None),
+            hand: Cell::new(None),
             holds: Cell::new((1.0, 0.0)),
         })
     }
@@ -240,6 +245,7 @@ impl Friend {
     /// Draw nothing of them, until they are shown again.
     pub fn leave(&self) {
         self.pointed.set(None);
+        self.hand.set(None);
         self.flash.hide();
         self.armed.iter().for_each(|armed| armed.body.hide());
     }
@@ -293,6 +299,12 @@ impl Friend {
             }
         };
         armed.body.show(&stance, &lit, &|_| true);
+        let shape = &armed.body.shape;
+        let hand = shape.point("support").zip(shape.piece_with("support"));
+        self.hand.set(hand.map(|([x, y, z], piece)| {
+            let at = Vec3::new(x, y, z);
+            armed.body.put(&stance, piece, at).by
+        }));
         let grip = armed.body.gun(&stance);
         let front = armed.front.as_ref().zip(grip);
         let pointed = front.map(|(front, grip)| Pointed {
@@ -322,8 +334,16 @@ impl Friend {
         let much = before + (wanted - before).clamp(-most, most);
         self.holds.set((much, time));
         let mends = player.treating.map_or(0.0, |one| one.lowered());
-        let much = much * (1.0 - mends);
+        let throws = player.grenades.throwing().map_or(0.0, |one| one.lowered());
+        let much = much * (1.0 - mends) * (1.0 - throws);
         much * much * (3.0 - 2.0 * much)
+    }
+
+    /// The grenade in their hand, and where that is, if they are shown and about to throw one.
+    pub fn about_to_throw(&self, now: &Member) -> Option<(Explosive, Vec3)> {
+        let throwing = now.player.grenades.throwing()?;
+        let at = self.hand.get().filter(|_| throwing.is_held())?;
+        Some((Explosive::Grenade(throwing.kind), at))
     }
 
     /// Where their gun smokes and how much, if it was fired too quickly and is shown. To be asked once

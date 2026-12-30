@@ -33,6 +33,8 @@ pub struct Settings {
     pub swim: f32,
     /// How much the gun swings with each step, from 0 to 1.
     pub bob: f32,
+    /// How much the view shakes when something goes off nearby, from 0 to 1.
+    pub shake: f32,
     /// Aim until the button is pressed again, and not only while it is held.
     pub aim_stays: bool,
     /// Tilt the view when leaning. It makes some people ill.
@@ -69,6 +71,7 @@ impl Default for Settings {
             wobble: 1.0,
             swim: 1.0,
             bob: 1.0,
+            shake: 1.0,
             aim_stays: false,
             lean_tilts: true,
             master: 0.8,
@@ -102,6 +105,7 @@ impl Settings {
             wobble: self.wobble.clamp(0.0, 6.0),
             swim: self.swim.clamp(0.0, 1.0),
             bob: self.bob.clamp(0.0, 1.0),
+            shake: self.shake.clamp(0.0, 1.0),
             aim_stays: self.aim_stays,
             lean_tilts: self.lean_tilts,
             master: self.master.clamp(0.0, 1.0),

@@ -10,6 +10,7 @@ use anyhow::{Context, Result};
 use backup_recording::{Begin, Recorded};
 use backup_sim::character::Stats;
 use backup_sim::enemies::Mood;
+use backup_sim::explosives::Explosive;
 use backup_sim::health::{Armour, Health, Limb, Wound};
 use backup_sim::injuries::Sway;
 use backup_sim::level::collision::Body;
@@ -25,6 +26,7 @@ use backup_sim::{STEP, STEP_RATE};
 use beam::{Camera3D, Manager, Scene, SceneBehavior};
 use uuid::Uuid;
 
+use super::blasts::{self, Blasts};
 use super::clock::Clock;
 use super::compass::Compass;
 use super::effects::Effects;
@@ -71,6 +73,7 @@ use crate::render::hands::{Hands, Holding, Motion, Through, scope::Glass};
 use crate::render::level::{Building, Lights, Marks, SODIUM, Shown, Sight, Sky};
 use crate::render::portal::Gates;
 use crate::render::shaders::{Look, Reticle};
+use crate::render::thrown::Thrown;
 use crate::render::tracers::Tracers;
 use crate::render::view::{self, Head};
 use crate::render::vision::{self, Goggles, Sees, Veil, Vision};
@@ -245,6 +248,7 @@ pub struct Added {
     pub flames: Flames,
     pub distant: Distant,
     pub tracers: Tracers,
+    pub thrown: Thrown,
     pub gates: Gates,
     pub floor: Floor,
     /// By their numbers in the rules.
@@ -529,6 +533,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
         flames,
         distant,
         tracers,
+        thrown,
         gates,
         floor,
         creatures,
@@ -568,6 +573,9 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
             script,
             recoil: Recoil::default(),
             effects: Effects::default(),
+            blasts: Blasts::default(),
+            warning: None,
+            thrown,
             sight_hint: SightHint::default(),
             range_hint: SightHint::default(),
             canted_hint: SightHint::default(),
@@ -685,6 +693,11 @@ struct Playing {
     script: Option<Script>,
     recoil: Recoil,
     effects: Effects,
+    blasts: Blasts,
+    /// The marks for grenades that lie near.
+    warning: Option<Boxes>,
+    /// What flies or lies there and has not gone off yet.
+    thrown: Thrown,
     sight_hint: SightHint,
     range_hint: SightHint,
     canted_hint: SightHint,
@@ -1518,7 +1531,7 @@ impl Playing {
             &told,
             command.fire,
             self.aim.yaw,
-            volume,
+            volume * self.blasts.hears(),
         );
         self.tracers.follow(&now, &told, self.raid.level());
         for &Told { who, event } in &told {
@@ -1566,6 +1579,21 @@ impl Playing {
                     self.flames.blast(at, BLAST);
                     tracing::debug!(event = events::ENEMY_ACTED, did = "Burst");
                 }
+                Event::Exploded { what, at, .. } => {
+                    self.go_off(what, at);
+                    tracing::debug!(event = events::BLAST, what = ?what, x = at.x, y = at.y, z = at.z);
+                }
+                Event::Pinned { .. }
+                | Event::Unpinned { .. }
+                | Event::Cooks { .. }
+                | Event::Thrown { .. }
+                | Event::GrenadeChosen { .. } => {
+                    tracing::debug!(event = events::GRENADE_HANDLED, what = ?event);
+                }
+                Event::Bounced { .. } => {}
+                Event::Beneath { is_under } => {
+                    tracing::debug!(event = events::LAUNCHER_CHOSEN, is_under);
+                }
                 Event::Struck { hit } => {
                     self.mark(&hit);
                     tracing::trace!(event = events::SHOT_STRUCK, block = ?hit.block);
@@ -1596,6 +1624,11 @@ impl Playing {
                     );
                 }
                 Event::Ranged { metres } => {
+                    let hands = now.players[self.me].hands;
+                    // It stands in a scope, but not in any other sight.
+                    if hands.is_under() || !self.hands.has_scope(hands.out().into()) {
+                        self.effects.say(format!("{metres} m"));
+                    }
                     tracing::debug!(event = events::SCOPE_RANGED, metres);
                 }
                 Event::ModeChanged { mode } => {
@@ -1710,6 +1743,25 @@ impl Playing {
             Some(Err(error)) => self.stage.fail(error),
             None => {}
         }
+    }
+
+    /// Something has gone off: fire, dirt and smoke, and what one feels of it.
+    fn go_off(&mut self, what: Explosive, at: Vec3) {
+        let (eye, wide) = (self.player().eye(), blasts::wide(what));
+        let level = self.raid.level();
+        let under = level.first_hit(at, Vec3::new(0.0, -1.0, 0.0));
+        let is_low = (at - under.at).length() < 1.0;
+        let soil = is_low.then(|| crate::render::level::soil(under.block));
+        let to = at - eye;
+        let open = level.first_hit(eye, to.normalized()).at - eye;
+        let is_open = open.length() + 0.3 > to.length();
+        self.flames.go_off(at, wide, soil);
+        if is_low {
+            self.mark(&under);
+        }
+        self.blasts.feel(blasts::away(eye, at), wide, is_open);
+        let (_, volume) = self.stage.settings().volumes();
+        self.sounds.ring(volume * self.blasts.rings());
     }
 
     fn mark(&mut self, hit: &Hit) {
@@ -1917,7 +1969,7 @@ impl Playing {
         let heaved = between(heaved[0], heaved[1], part);
         eye.y += heaved * HEAVES * (1.0 - fallen);
         let closer = 1.0 + (CLOSER - 1.0) * aimed;
-        let (out, setting) = (now.hands.out().into(), now.hands.setting());
+        let (out, setting) = (now.hands.out().into(), now.hands.on_the_gun().setting());
         let canted = between(before.hands.canted(), now.hands.canted(), part);
         let aside = between(before.hands.aside(), now.hands.aside(), part);
         let looks = [aimed, canted, aside];
@@ -1935,12 +1987,16 @@ impl Playing {
             0.0
         };
         let roll = between(roll, FALLEN_ROLL, fallen);
-        let pitch = looking.pitch * (1.0 - fallen);
+        let [up, right, over] = self
+            .blasts
+            .shaken(self.time)
+            .map(|much| much * settings.shake);
+        let pitch = (looking.pitch + up) * (1.0 - fallen);
         let head = Head {
             eye,
-            yaw: looking.yaw,
+            yaw: looking.yaw + right,
             pitch,
-            roll,
+            roll: roll + over,
         };
         view::aim(&self.camera, head);
         let air = self.air.at(self.raid.time());
@@ -2032,6 +2088,14 @@ impl Playing {
         self.distant.show(&self.raid, eye, field, self.time);
         self.tracers
             .show(self.raid.level(), eye, field, time, look.fog_range[1]);
+        let live = [&*self.before, &present].map(|state| &state.live);
+        let held = present.enemies.iter().zip(&self.creatures);
+        let held = held.filter_map(|(enemy, creature)| creature.about_to_throw(enemy.as_ref()?));
+        let friends = self.friends.iter().filter(|(who, _)| *who != self.me);
+        let friends =
+            friends.filter_map(|(who, friend)| friend.about_to_throw(present.players.get(*who)?));
+        self.thrown
+            .show(live, held.chain(friends), part, &self.lights);
         self.burn(delta, eye);
         let (at, fire) = self.flames.light(time);
         self.stage.shader.fire(at, fire);
@@ -2053,7 +2117,12 @@ impl Playing {
             } else {
                 now.hands.raised()
             } * (1.0 - fallen)
-                * (1.0 - now.treating.map_or(0.0, |treating| treating.lowered())),
+                * (1.0 - now.treating.map_or(0.0, |treating| treating.lowered()))
+                * (1.0
+                    - now
+                        .grenades
+                        .throwing()
+                        .map_or(0.0, |throwing| throwing.lowered())),
             aimed,
             canted,
             aside,
@@ -2074,8 +2143,10 @@ impl Playing {
             thrown: between(before.hands.recoiling(), now.hands.recoiling(), part),
             above: between(before.hands.above(), now.hands.above(), part),
             doing,
+            throwing: now.grenades.throwing(),
             nudged: self.effects.nudged(),
-            motion: Motion::of(&now.hands, fired, doing),
+            under: now.hands.is_under(),
+            motion: Motion::of(&now.hands.on_the_gun(), fired, doing),
             flash: self.effects.flash(step),
             ejects,
             shots: self.effects.shots(),
@@ -2136,6 +2207,11 @@ impl Playing {
             if let Some(gone) = self.gone {
                 pain::out(gone / GOES, red, width);
             }
+        }
+        if let Some(boxes) = &mut self.warning {
+            let live = present.live.iter().flatten().copied();
+            let live = live.filter(|_| !is_open && !is_over);
+            blasts::warning::show(live, (eye, looking.yaw), self.time, boxes, width);
         }
         let near = self.near();
         let is_searching = self.is_searching();
@@ -2290,6 +2366,7 @@ impl SceneBehavior for Playing {
         // What is drawn later is on top.
         self.before_the_eyes = Some(Boxes::new(scene, vision::BOXES));
         self.red = Some(Boxes::new(scene, 16));
+        self.warning = Some(Boxes::new(scene, blasts::warning::BOXES));
         self.body_boxes = Some(Boxes::new(scene, self.figure.most()));
         self.compass_boxes = Some(Boxes::new(scene, Compass::MOST));
         if let Some(Err(error)) = self.search.as_mut().map(|s| s.init(scene, &self.stage)) {
@@ -2351,6 +2428,7 @@ impl SceneBehavior for Playing {
         }
         self.recoil.push(&mut self.aim, delta);
         self.effects.update(delta);
+        self.blasts.update(delta);
         self.marks.update(delta);
         self.splashes.update(delta);
         self.flames.update(self.player().eye(), delta);

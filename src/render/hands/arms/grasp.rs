@@ -216,8 +216,8 @@ impl Grasp {
             (At::Shells, ..) => {
                 let [there, leaves] = LOADS;
                 let near = eased(part / there) * (1.0 - eased((part - leaves) / (1.0 - leaves)));
-                let gate = plan.gate.unwrap_or_default();
-                hand(Pose::Hold, 0, gate + FETCHED * (1.0 - near))
+                let (piece, gate) = plan.gate.unwrap_or_default();
+                hand(Pose::Hold, piece, gate + FETCHED * (1.0 - near))
             }
             (At::Ring, ..) => {
                 let mut pieces = plan.shape.pieces.iter();

@@ -245,7 +245,7 @@ impl Poser<'_> {
             None => pose,
         };
         if !self.seen.has_gun {
-            return mended(self.clip("stand", snapped(self.seen.time % 3.2)));
+            return self.throws(mended(self.clip("stand", snapped(self.seen.time % 3.2))));
         }
         let own = match hands.doing() {
             Some(done) => {
@@ -266,7 +266,20 @@ impl Poser<'_> {
                 pose = blend(pose, self.clip(clip, 0.0), much);
             }
         }
-        mended(pose)
+        self.throws(mended(pose))
+    }
+
+    /// With the arm that throws a grenade, if they do that.
+    fn throws(&self, mut pose: Pose) -> Pose {
+        if let Some(throwing) = self.seen.player.grenades.throwing() {
+            let turned = super::throws::turned(&throwing);
+            for (name, turn) in ["arm_left", "forearm_left"].into_iter().zip(turned) {
+                let own = self.find(name);
+                let to = Placed { turn, ..pose[own] };
+                pose[own] = blended(pose[own], to, throwing.lowered());
+            }
+        }
+        pose
     }
 
     fn find(&self, name: &str) -> usize {

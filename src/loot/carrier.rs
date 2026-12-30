@@ -3,8 +3,7 @@
 use std::collections::BTreeSet;
 
 use anyhow::Result;
-use backup_sim::health::Health;
-use backup_sim::player::{Hands, Loaded, Weapon};
+use backup_sim::player::{Loaded, Player, Weapon};
 use backup_sim::protocol::Change;
 use backup_sim::stash::{Id, Place, Slot, Stash};
 use backup_sim::utils::vec3::Vec3;
@@ -26,6 +25,8 @@ pub struct Armed {
     pub gun: Gun,
     pub weapon: Weapon,
     pub loaded: Loaded,
+    /// The launcher under it.
+    pub under: Option<Weapon>,
 }
 
 /// The places of weapons that have changed, with what is there now.
@@ -102,9 +103,10 @@ impl Carrier {
 
     /// Write down what they have fired and loaded, and what their armour has taken since. While
     /// something is open, what was worn before still protects, and is hit.
-    pub fn count(&mut self, kinds: &Kinds, hands: &Hands, health: &Health) {
+    pub fn count(&mut self, kinds: &Kinds, player: &Player) {
+        let hands = &player.hands;
         let before = self.open.is_some().then(|| self.pack.stash.clone());
-        self.write_down(kinds, hands, health);
+        self.write_down(kinds, player);
         // What came out of a gun when none went in, or a smaller one, lies in the hands until there is
         // room for it.
         if hands.doing().is_none() {
@@ -113,7 +115,9 @@ impl Carrier {
         self.is_stale |= before.is_some_and(|before| before != self.pack.stash);
     }
 
-    fn write_down(&mut self, kinds: &Kinds, hands: &Hands, health: &Health) {
+    fn write_down(&mut self, kinds: &Kinds, player: &Player) {
+        let (hands, health) = (&player.hands, &player.health);
+        keeping::count_grenades(&mut self.pack, &player.grenades);
         if self.open.is_none() {
             self.guards = self.pack.guards();
         }
@@ -141,6 +145,7 @@ impl Carrier {
                 self.flips[usize::from(place)] = loaded.dials()[2] != 0;
                 let gun = gun.clone();
                 anyhow::Ok(Armed {
+                    under: gun.under()?,
                     gun,
                     weapon,
                     loaded,
@@ -172,6 +177,11 @@ impl Carrier {
         })
     }
 
+    /// The grenades that they have within reach.
+    pub fn grenades(&self) -> Change {
+        Change::Grenades(self.pack.grenades())
+    }
+
     /// What everything that they have with them weighs.
     pub fn burden(&self) -> Change {
         Change::Burden(self.pack.grams())
@@ -186,7 +196,9 @@ impl Carrier {
     }
 
     /// Everything that somebody dead had. Only what is secured is left with them.
-    pub fn fall(&mut self, kinds: &Kinds, hands: &Hands, health: &Health) -> Result<Fallen> {
+    pub fn fall(&mut self, kinds: &Kinds, player: &Player) -> Result<Fallen> {
+        let (hands, health) = (&player.hands, &player.health);
+        keeping::count_grenades(&mut self.pack, &player.grenades);
         self.pack.wear_down(&self.pack.guards(), health);
         let guns = (&mut self.weapons, &mut self.flips);
         keeping::count(&mut self.pack, kinds, guns, hands);
@@ -219,8 +231,9 @@ impl Carrier {
     /// Everything that they have, to take home. The guns are made safe: what was ready to fire goes back
     /// to the others in there if those have room for it. A magazine that they still have in their hands, without room for it, goes back into
     /// its gun, and the smaller one that is in there into a pocket.
-    pub fn home(mut self, kinds: &Kinds, hands: &Hands, health: &Health) -> Locker {
-        self.write_down(kinds, hands, health);
+    pub fn home(mut self, kinds: &Kinds, player: &Player) -> Locker {
+        let hands = &player.hands;
+        self.write_down(kinds, player);
         let (_, left) = keeping::take_in(&mut self.pack, kinds, hands);
         for item in left {
             if !keeping::put_back(&mut self.pack, &item) {
@@ -281,8 +294,7 @@ mod tests {
 
     fn home(carrier: Carrier, raid: &Raid) -> Locker {
         let player = &raid.state().players[0];
-        let (hands, health) = (&player.hands, &player.health);
-        carrier.home(&Kinds::load().unwrap(), hands, health)
+        carrier.home(&Kinds::load().unwrap(), player)
     }
 
     #[test]
@@ -320,12 +332,12 @@ mod tests {
         let player = &raid.state().players[0];
         assert!(player.hands.is_flipped());
         let is_flipped = |pack: &Locker| pack.stash.get(gun).unwrap().item.is_flipped();
-        carrier.count(&kinds, &player.hands, &player.health);
+        carrier.count(&kinds, player);
         assert!(is_flipped(&carrier.pack), "folded in the hands");
         // Opened in the inventory: the hands do not fold it again.
         let (stash, catalogue) = (&mut carrier.pack.stash, &carrier.pack.catalogue);
         stash.flip(gun, catalogue).unwrap();
-        carrier.count(&kinds, &player.hands, &player.health);
+        carrier.count(&kinds, player);
         assert!(!is_flipped(&carrier.pack));
         assert!(carrier.has_changed(), "and they hear of it");
         assert!(!is_flipped(&home(carrier, &raid)));

@@ -4,7 +4,9 @@
 
 mod dna;
 mod eight_six;
+mod explosives;
 mod k_rifles;
+mod launchers;
 mod long_rifles;
 mod magazines;
 mod night;
@@ -29,6 +31,9 @@ use super::kit::Gun;
 use super::models::Shape;
 use super::pack;
 use crate::logging::events;
+
+pub use explosives::{count as count_grenades, grenade, grenade_rules, grenades, grenades_of};
+pub use launchers::bursting;
 
 /// The place for a magazine on every gun that takes any. It is not in the files of the guns, as
 /// it follows from what feeds them.
@@ -1456,6 +1461,8 @@ fn base() -> impl Iterator<Item = &'static Thing> {
         rifles::THINGS,
         dna::THINGS,
         eight_six::THINGS,
+        explosives::THINGS,
+        launchers::THINGS,
         long_rifles::THINGS,
         night::THINGS,
         k_rifles::THINGS,
@@ -2143,6 +2150,9 @@ mod tests {
                 "placeholder:bernard" => 13,
                 "placeholder:add" => 16,
                 "placeholder:g9" => 5,
+                "placeholder:mkgl" => 7,
+                "placeholder:c11" => 2,
+                "placeholder:mn40gl" => 1,
                 _ => 0,
             };
             assert_eq!(mounts.len(), places, "{kind}");

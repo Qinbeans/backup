@@ -2,6 +2,7 @@
 //! and onto guns.
 
 mod bag;
+mod blasts;
 mod card;
 mod contents;
 mod context;

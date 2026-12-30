@@ -1,6 +1,8 @@
 //! The fire that some of them spray, and what bursts out of their weak points: voxels that fly,
 //! grow, and go from white to a dark red. Walls stop them, as they stop the fire in the rules.
 
+mod blasts;
+
 use anyhow::Result;
 use backup_sim::level::Level;
 use backup_sim::utils::rng::Rng;
@@ -13,7 +15,7 @@ use crate::render::voxel::Shade;
 use crate::render::voxel::boxes::{self, Part};
 
 /// Two of them can spray at once. The oldest go first.
-const MOST: usize = 480;
+const MOST: usize = 640;
 /// How many a second come out of a lance, and how fast, in metres a second.
 const FLOWS: f32 = 420.0;
 const FAST: f32 = 11.0;
@@ -49,6 +51,8 @@ const OFF: f32 = 0.08;
 /// What it lights around it, and how far ahead of where it comes out.
 const LIGHT: [f32; 3] = [1.7, 0.78, 0.22];
 const AHEAD: f32 = 1.6;
+/// How fast what is thrown up falls, in metres a second for each second.
+const FALLS: f32 = 9.8;
 /// Seconds that its light takes to go out.
 const FADES: f32 = 0.25;
 
@@ -86,6 +90,10 @@ struct Lick {
     /// How much of its colours it is ahead of the others.
     cools: f32,
     age: Option<f32>,
+    /// How many seconds there is of it, if that is not the usual.
+    lasts: f32,
+    /// If it is thrown up and falls: its colour.
+    falls: Option<[f32; 3]>,
 }
 
 pub struct Flames {
@@ -119,6 +127,8 @@ impl Flames {
                 turned: 0.0,
                 cools: 0.0,
                 age: None,
+                lasts: 0.0,
+                falls: None,
             })
         };
         Ok(Self {
@@ -141,6 +151,7 @@ impl Flames {
         let next = &mut self.all[self.next];
         (next.age, next.turned, next.cools) = (Some(0.0), turned, cools);
         (next.is_smoke, next.is_pale) = (false, false);
+        (next.lasts, next.falls) = (0.0, None);
         lick(next);
     }
 
@@ -256,7 +267,11 @@ impl Flames {
     pub fn update(&mut self, eye: Vec3, delta: f32) {
         for lick in &mut self.all {
             let age = lick.age.map(|age| age + delta);
-            let lasts = if lick.is_smoke { RISES } else { BURNS };
+            let lasts = match lick.lasts {
+                0.0 if lick.is_smoke => RISES,
+                0.0 => BURNS,
+                own => own,
+            };
             lick.age = age.filter(|age| *age < lasts);
             let Some(age) = lick.age else {
                 lick.mesh.set_active(false);
@@ -265,7 +280,11 @@ impl Flames {
             let age = (age * POSES).floor() / POSES;
             let part = age / lasts;
             let gone = (lick.speed * age).min(lick.way);
-            let rises = Vec3::new(0.0, part * part * 0.35, 0.0);
+            let rises = match lick.falls {
+                Some(_) => -FALLS / 2.0 * age * age,
+                None => part * part * 0.35,
+            };
+            let rises = Vec3::new(0.0, rises, 0.0);
             // What a wall stopped spreads out there.
             let stopped = lick.way < lick.speed * age;
             let grows = SMALL + (LARGE - SMALL) * (part * 1.5).min(1.0);
@@ -282,7 +301,7 @@ impl Flames {
                 _ => &COLORS,
             };
             let shade = ((part + lick.cools) * colors.len() as f32) as usize;
-            let shade = colors[shade.min(colors.len() - 1)];
+            let shade = lick.falls.unwrap_or(colors[shade.min(colors.len() - 1)]);
             // Half is neutral.
             let [r, g, b] = shade.map(|channel| (channel / 2.0) as u8);
             lick.mesh.set_tint(Color::new(r, g, b, SHINES));
