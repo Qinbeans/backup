@@ -1,0 +1,15 @@
+{
+  "model": "jukebox_magazine.vox",
+  "size": [
+    12,
+    35,
+    72
+  ],
+  "points": {
+    "magazine": [
+      6.0,
+      15.0,
+      50.0
+    ]
+  }
+}

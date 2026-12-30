@@ -105,3 +105,49 @@ impl Magazine {
 fn percent(by: f32) -> u8 {
     (by * 100.0).round() as u8
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeMap;
+
+    /// The rules, recordings and whoever reads them tell magazines apart by nothing else, so the same
+    /// two numbers would turn one into the other.
+    #[test]
+    fn no_two_of_a_family_hold_as_many() {
+        let folder = paths::core_pack().unwrap().join("magazines");
+        let mut known: BTreeMap<_, String> = BTreeMap::new();
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let name = entry.unwrap().file_name().into_string().unwrap();
+            let magazine = Magazine::load(&format!("core:{name}")).unwrap();
+            let is = (magazine.family().unwrap(), magazine.holds);
+            if let Some(other) = known.insert(is, name.clone()) {
+                panic!("{name} and {other} are the same to the rules");
+            }
+        }
+        assert!(known.len() > 30);
+    }
+
+    /// Each comes with its own, and the magazines of all three go into any of them.
+    #[test]
+    fn the_mk7_the_jukebox_and_the_xrc_share_all_their_magazines() {
+        let guns = ["mk7", "jukebox", "xrc"].map(|gun| {
+            let magazines = super::super::Weapon::load(&format!("weapons/{gun}"));
+            let mut magazines = magazines.unwrap().magazines;
+            assert_eq!(magazines[0], format!("core:{gun}_magazine"));
+            magazines.sort();
+            magazines
+        });
+        assert_eq!(guns[0].len(), 6);
+        assert!(guns.iter().all(|all| *all == guns[0]));
+        let [usual, light, steel] = ["mk7", "jukebox", "xrc"]
+            .map(|gun| Magazine::load(&format!("core:{gun}_magazine")).unwrap());
+        assert!(light.changes.magazine_ms < usual.changes.magazine_ms);
+        assert!(light.holds < usual.holds && usual.holds < steel.holds);
+        assert!(
+            [&light, &steel]
+                .iter()
+                .all(|m| m.calibres == usual.calibres)
+        );
+    }
+}

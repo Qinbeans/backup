@@ -253,6 +253,7 @@ mod tests {
                 seen += 1;
             }
         }
-        assert_eq!(seen, 4);
+        // Those of the Mk7 with 6.8, and that of the XRC with 7.62 NATO.
+        assert_eq!(seen, 5);
     }
 }

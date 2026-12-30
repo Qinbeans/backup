@@ -14,7 +14,7 @@
     "loot": 45
   },
   "inventory": [
-    {"item": "core:mk7_10_round_magazine_8_6_blk_copper", "loot": 80},
+    {"item": "core:xrc_magazine_8_6_blk_copper", "loot": 80},
     {"item": "core:8_6_blk_copper", "loot": 50, "count": [5, 15]},
     {"item": "core:xrc_7_62_barrel", "loot": 5},
     {"item": "core:bandage", "loot": 80},

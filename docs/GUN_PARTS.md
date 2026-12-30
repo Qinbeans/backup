@@ -517,7 +517,7 @@ Made, in 9x39. The first two are one gun with two backs, and the silencer that i
 ## Jukebox and XRC (rifles, roughly a Q Boombox and a Robinson XCR-M)
 
 Made. The research is in [research/2026-12-28-jukebox-and-xrc.md](research/2026-12-28-jukebox-and-xrc.md). Both fire 8.6 BLK, one shot at a time,
-from the magazine of the Mk7, and barrels with violet rings are for that. The first part in each place is what the gun comes with.
+each from a magazine of its own or from that of the Mk7, and barrels with violet rings are for that. The first part in each place is what the gun comes with.
 
 | Place | Part | On | Effect | Weight | Based on |
 | --- | --- | --- | --- | --- | --- |
@@ -536,13 +536,17 @@ from the magazine of the Mk7, and barrels with violet rings are for that. The fi
 | | XRC stock | XRC | Folds to the left | 480 g | Robinson FAST |
 | | Midwife stock | XRC | as on the HYNA. Does not fold | 380 g | with the maker's rail adapter |
 | Grip | Reptile grip | Jukebox, XRC | time to aim -3%, hip spread -3% | 90 g | Reptilia CQG |
-| Magazine | Mk7 magazine | both, and the Mk7 | 20 rounds | 190 g | SR-25 pattern |
+| Magazine | Jukebox magazine | all three | 18 rounds, 12% quicker to change, time to aim -5% | 140 g empty (estimate) | SR-25 pattern, of plastic |
+| | XRC magazine | all three | 22 rounds, in a heavier one | 250 g empty (estimate) | SR-25 pattern, of steel |
+| | Mk7 magazine | all three | 20 rounds | 190 g | SR-25 pattern |
 | | Mk7 10-round, 25-round and drum magazine | the same | 10, 25 and 50 rounds | 110, 185, 680 g | Magpul's, and a drum |
 | Trigger | XRC trigger | XRC | | 90 g | XCR, two stages |
 | | Straight answer | XRC | aimed spread -8% | 90 g | XCR, the straight one |
 
 - **From the AR-15s:** sights, scopes, grips, torch, laser and foregrips go on both. The XRC comes with a Gate grip. Triggers, DTTs, stocks and
   barrels of others do not, as with the real ones.
+- **All six magazines go into the Jukebox, the XRC and the Mk7,** with 6.8 Spicy, 7.62 NATO or 8.6 BLK in them, and the barrel decides what is
+  fired. The Jukebox and the XRC come with their own. Real ones hold 20: 18 and 22 are made up, so that each is something else.
 - **The Jukebox's trigger, charging handle and handguard** cannot be changed: all are its own, and nobody makes others.
 - **Changed on purpose:** the XRC is 4 cm shorter behind than the real one, so that no stock reaches the eye. Neither real one comes with sights.
 - **Not in the game:** the gas settings of both, a Jukebox with 8 in, and the XRC in 6.5 Creedmoor.

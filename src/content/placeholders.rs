@@ -1472,9 +1472,9 @@ fn base() -> impl Iterator<Item = &'static Thing> {
 
 /// What feeds a gun: first what it names, and then the same rounds in larger and smaller magazines.
 fn feeds(gun: &Thing) -> Vec<&'static str> {
-    let named = gun.fed_by.iter().copied();
-    let others = named.clone().flat_map(magazines::sizes_of);
-    named.chain(others).collect()
+    let others = gun.fed_by.iter().copied().flat_map(magazines::sizes_of);
+    let others = others.filter(|other| !gun.fed_by.contains(other));
+    gun.fed_by.iter().copied().chain(others).collect()
 }
 
 /// What a gun without anything on it weighs, or something that goes on one, by its folder in the
@@ -2048,9 +2048,11 @@ mod tests {
                 Some(Loads::Magazine(id, round)) => {
                     let round = Ammo::load(round).unwrap().name;
                     let magazine = Magazine::load(id).unwrap();
-                    // One that takes several calibres says it if it is not the first.
+                    // One that takes several calibres says it if it is not the first, and that of another gun always.
                     let calibre = pack::calibre_name(&magazine.calibres[0]);
-                    let kind = round.strip_prefix(calibre).unwrap_or(&round);
+                    let usual = round.strip_prefix(calibre);
+                    let kind = usual.filter(|_| !magazines::is_of_a_gun(id));
+                    let kind = kind.unwrap_or(&round);
                     format!("{}, {}", magazine.name, kind.trim())
                 }
                 Some(Loads::Rounds(id)) => Ammo::load(id).unwrap().name,

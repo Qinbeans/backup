@@ -1158,6 +1158,8 @@ flowchart LR
   empty places have a +. Small parts have a dot while the pointer is on the gun, and what waits for another part
   has a faint + once the place of that one is pointed at. A click chooses a place, and "Take it off" below its list does
   that. What only traders have is behind one line, and says who sells it.
+- **The Mk7, the Jukebox and the XRC share their magazines**, decided, and each comes with its own: 20 rounds; 18 that are quicker to
+  change and to aim with; and 22 that weigh more.
 - **Magazines that come with other rounds** are in a trader's list for a gun too, if it takes them with its own: "Unload it,
   load 8.6 BLK". They do not count as fitting before that.
 - **Rails are one standard**, so a light or foregrip fits any gun that has a rail.

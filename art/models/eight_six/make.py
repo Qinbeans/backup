@@ -1,6 +1,6 @@
 """The Jukebox and the XRC, and every part that is made for them. Run from this folder: make.py ../../../packs/core
 
-Their magazine is that of the Mk7. The scripts of the long rifles and the AR-15s have to be beside this folder."""
+Each has a magazine of its own, and takes that of the Mk7. The scripts of the long rifles and the AR-15s have to be beside this folder."""
 import sys
 from pathlib import Path
 
@@ -10,9 +10,9 @@ import jukebox
 import muzzles
 import xrc
 from common import BOLT, BORE, GREY, BRIGHT, GRIP, MAGAZINE, NICKEL, NICKEL_DARK, ROUND, START, STEEL, TRIGGER, write_part, write_rig
-from mk7 import magazine
 from moves import CLIPS
 
+MAGAZINES = {"jukebox": jukebox.jukebox_magazine, "xrc": xrc.xrc_magazine}
 
 
 def pieces(gun, own):
@@ -23,7 +23,7 @@ def pieces(gun, own):
         "barrel": (barrel, START, dict(muzzle=(0, end, BORE))),
         "charging_handle": (gun.charging_handle(), gun.HANDLE, dict(pull=(0, -8, 91)) if gun is jukebox else {}),
         "selector": (common.selector(gun.SELECTOR[1], gun.SELECTOR[2], 5), gun.SELECTOR, {}),
-        "magazine": (magazine(), MAGAZINE, dict(round=ROUND)),
+        "magazine": (MAGAZINES[gun.__name__](), MAGAZINE, dict(round=ROUND)),
         "round": (common.cartridge(), ROUND, {}),
     } | own
 
@@ -40,6 +40,9 @@ def main(pack):
         made = pieces(gun, own)
         on = {piece: "body" for piece in made if piece != "body"} | {"round": "magazine"}
         write_rig(weapons / gun.__name__, gun.__name__, title, made, on, CLIPS[gun.__name__])
+    for magazine in MAGAZINES.values():
+        name = magazine.__name__
+        write_part(Path(pack) / "magazines" / name, name, magazine(), dict(magazine=MAGAZINE))
     for make in muzzles.MUZZLES:
         write_part(items / make.__name__, make.__name__, *muzzles.made(make))
     for make in barrels.OTHERS:

@@ -19,7 +19,7 @@
     "loot": 45
   },
   "inventory": [
-    {"item": "core:mk7_magazine_8_6_blk_subsonic", "loot": 80},
+    {"item": "core:jukebox_magazine_8_6_blk_subsonic", "loot": 80},
     {"item": "core:8_6_blk_subsonic", "loot": 50, "count": [5, 20]},
     {"item": "core:8_6_blk_copper", "loot": 15, "count": [3, 10]},
     {"item": "core:bandage", "loot": 90},

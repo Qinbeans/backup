@@ -69,3 +69,15 @@ def charging_handle():
     s = Solid().put(block((-9, -5), (y - 4, y + 4), (z - 1, z + 1)), STEEL).put(block((-11, -8), (y - 5, y + 5), (z - 3, z + 2)), BLACK)
     s.put(cross(2.6, (-19, -10), y, z - 0.5), BLACK)
     return s.paint(cross(2.6, (-19, -12), y, z - 0.5) & ((X - 0.5) % 2 < 1), BLACK_EDGE)
+
+
+def xrc_magazine():
+    """Twenty-two, in folded steel: two long hollows pressed into each side, bright where it rubs, and a flat plate below."""
+    s = Solid()
+    s.put(side(4.8, (48.6, 72), (79.4, 72), (79.4, 38), (81.4, 14), (83.8, -4), (55.8, -8), (52, 14), (48.6, 38)), GREEN)
+    for y in (55, 67):
+        s.paint((abs(X) > 4) & outline((y, 46), (y + 6, 46), (y + 11, -2), (y + 5, -2)), GREEN_DARK)
+        s.paint((abs(X) > 4) & outline((y + 6, 46), (y + 7, 46), (y + 12, -2), (y + 11, -2)), GREEN_EDGE)
+    s.paint((abs(X) > 4) & (Z > 44) & (Z < 46), STEEL)
+    s.put(side(5.4, (84.8, -4.4), (85.2, -7.4), (54.2, -11.6), (54.4, -8.6)), STEEL).paint((Z < -4) & (abs(X) > 4.4), STEEL_EDGE)
+    return s.put(box(3.4, (50, 78), (69, 73)), 0).put(box(3, (50, 77), (67, 69)), STEEL)
