@@ -60,6 +60,7 @@ unless you put things on other keys:
 | Control and F | fold the stock of the gun in your hands, or open it. Folded, it kicks much more and is quicker to raise. In the stash and the backpack, right click the gun |
 | C | switch the torch or the laser on the gun on and off, if it has one. Their beams are seen in dust and fog. Enemies see you from further off while it is on |
 | F | search a body, and stop searching |
+| F, on a thing | in the stash and what you carry: show its details at the side, and hide them again. They change with what you point at, and a click on them shows it large |
 | 1, 2 | take out the weapons you wear |
 | Tab | open what you carry, and close it |
 | Shift and click | on a thing: moves it to the other side, also in the stash |

@@ -1137,8 +1137,13 @@ So from now on guns are modelled in separate parts, which animation needs anyway
 ### Showing stats
 
 Decided: a gun's stats are shown as a **radar diagram**. In the stash, in a raid and on bodies,
-right-click a thing and choose "Details"; for a gun it is on F in its window. Decided: nothing opens by itself
+F shows them beside the stash, or a right click on a thing and "Details". Decided: nothing opens by itself
 while the pointer lies somewhere, as that is in the way while thinking.
+
+- **The details are a panel in a fixed place,** and the stash can be used beside it. It is about whatever was pointed at or
+  chosen last, until F hides it. First come at most six numbers, green if they are better than with what is worn or
+  fitted now and red if they are worse, then what the thing goes on and what has to be done first, and then the
+  rest. A click on it shows the thing large. It has small letters of its own, six pixels high.
 
 - **Everything says what it is.** Guns, rounds and armour have a diagram and numbers, parts say what
   they change and whether that is good, and the rest has a description.
@@ -1146,9 +1151,10 @@ while the pointer lies somewhere, as that is in the way while thinking.
   with the plates in it, and says for front and back what is there. Points left are on its tile.
 - **Inspect.** Right-click a thing and choose "Inspect" to see its model large, with everything that is
   fitted to it: drag to turn it, drag with the right button to move it, and use the wheel to get closer.
-- **A gun has one window for all of it**, "Inspect", also by clicking twice or with F: a window that can be moved, with
+- **A gun has one window for all of it**, "Inspect", also by clicking twice: a window that can be moved, with
   the places of the gun marked. Parts are dragged into it and out of it, or a place is clicked and a part chosen, which
-  shows what gets better or worse before it is fitted.
+  shows what gets better or worse before it is fitted. A part that has to come off first is lit up in yellow, and a gun
+  that refuses a part for that opens its own window.
 - **Papers are held up to be read** instead, pixel for pixel. In a raid it goes on meanwhile.
 - **Not for what has not been found yet**, on a body that is still being searched.
 

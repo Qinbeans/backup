@@ -352,12 +352,10 @@ impl Search {
 
     pub fn update(&mut self, input: &Input, delta: f32) {
         let was_at_work = self.drag.work.is_some();
-        let had_window = self.drag.parts.as_ref().map(|parts| parts.gun);
         let moved = self.drag.go_on(input, &mut self.pack, delta);
         self.pack.stash.keep_unknown(&mut self.pack.unknown);
-        // One key may both tell more of a gun and end the search.
-        let has_window = self.drag.parts.as_ref().map(|parts| parts.gun);
-        self.has_used_key = input.details && (had_window.is_some() || has_window.is_some());
+        // One key may both tell more of a thing and end the search.
+        self.has_used_key = self.drag.has_used_key();
         self.has_changed |= moved;
         self.clicked |= moved && was_at_work;
         let said = self.said.map(|(words, left)| (words, left - delta));
@@ -706,8 +704,9 @@ mod tests {
     }
 
     #[test]
-    fn the_key_that_opens_the_window_of_a_gun_does_not_end_the_search() {
+    fn the_key_that_shows_the_details_of_a_thing_does_not_end_the_search() {
         let mut search = Search::new(Locker::dressed(), Stats::default(), 1);
+        search.drag.in_raid = true;
         let (gun, _) = layout::slot(Slot::FirstWeapon);
         let mut press = |pointer| {
             let input = Input {
@@ -718,12 +717,13 @@ mod tests {
                 ..Input::default()
             };
             search.update(&input, 0.1);
-            (search.has_used_key(), search.drag.parts.is_some())
+            (search.has_used_key(), search.drag.details().is_some())
         };
         assert_eq!(press((2.0, 2.0)), (false, false));
         assert_eq!(press((gun.x + 5.0, gun.y + 5.0)), (true, true));
-        // The next one tells the details, wherever the pointer is.
-        assert_eq!(press((2.0, 2.0)), (true, true));
+        // The next one hides them, wherever the pointer is, and only then it can end.
+        assert_eq!(press((2.0, 2.0)), (true, false));
+        assert_eq!(press((2.0, 2.0)), (false, false));
     }
 
     #[test]

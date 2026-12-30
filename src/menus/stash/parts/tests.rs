@@ -264,7 +264,6 @@ fn escape_goes_back_one_step_at_a_time() {
     step(&mut drag, &mut locker, |input| input.choose = true);
     step(&mut drag, &mut locker, |input| input.details = true);
     assert!(drag.details().is_some());
-    assert!(drag.close() && drag.details().is_none());
     let state = |drag: &Drag| {
         drag.parts
             .as_ref()
@@ -277,6 +276,7 @@ fn escape_goes_back_one_step_at_a_time() {
     assert_eq!(state(&drag), Some((false, false)));
     assert!(drag.close());
     assert!(drag.parts.is_none() && !drag.asks() && !drag.close());
+    assert!(drag.details().is_some(), "only its key hides that");
 }
 
 #[test]
@@ -819,4 +819,22 @@ fn clicks_in_the_same_spot_take_nothing_off() {
         }
         assert_eq!(locker.stash, before);
     }
+}
+
+#[test]
+fn a_gun_that_wants_something_else_first_is_shown_instead_of_the_other_one() {
+    let (mut locker, gun) = with(&["smg9", "rear_rail"]);
+    let all = locker.catalogue.clone();
+    let (other, rail) = (id(&locker, "smg9"), id(&locker, "rear_rail"));
+    placeholders::fit_usual(&mut locker.stash, other, &all).unwrap();
+    let second = Place::Worn(Slot::SecondWeapon);
+    locker.stash.put(other, second, &all).unwrap();
+    let mut drag = looks_at(&mut locker, gun);
+    let (slot, _) = layout::slot(Slot::SecondWeapon);
+    let to = (slot.x + 5.0, slot.y + 5.0);
+    let from = lies_at(&locker, rail);
+    take(&mut drag, &mut locker, from, to);
+    assert!(!let_go(&mut drag, &mut locker, to));
+    assert!(drag.refused().is_some());
+    assert_eq!(drag.parts.as_ref().map(|parts| parts.gun), Some(other));
 }

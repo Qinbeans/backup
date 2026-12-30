@@ -16,6 +16,34 @@ pub struct Change {
     pub tone: Tone,
 }
 
+impl Change {
+    /// The number before and after, without what stays the same behind both.
+    pub fn values(&self) -> String {
+        let Self { now, then, .. } = self;
+        // Some only have a name, and some are new.
+        if then.is_empty() || now == "-" {
+            return then.clone();
+        }
+        if then == "-" {
+            return "no more".into();
+        }
+        let end = |words: &str| {
+            [", ", " "].into_iter().find_map(|by| {
+                let at = words.rfind(by)?;
+                words[..at]
+                    .chars()
+                    .any(|c| c.is_ascii_digit())
+                    .then_some(at)
+            })
+        };
+        let now = match (end(now), end(then)) {
+            (Some(a), Some(b)) if now[a..] == then[b..] => &now[..a],
+            _ => now,
+        };
+        format!("{now} > {then}")
+    }
+}
+
 /// The numbers of a gun of which less is better. Of those here more is.
 const LESS: &[&str] = &["Ready in", "Kick", "Reload", "Weight"];
 const MORE: &[&str] = &[
@@ -25,6 +53,10 @@ const MORE: &[&str] = &[
     "Rate",
     "Holds",
     "Base speed",
+    "Speed",
+    "Points",
+    "Level",
+    "Room",
 ];
 
 /// The number that a value begins with.
@@ -40,7 +72,7 @@ fn first(value: &str) -> Option<f32> {
     })
 }
 
-fn tone(what: &str, now: &str, then: &str) -> Tone {
+pub fn tone(what: &str, now: &str, then: &str) -> Tone {
     let (Some(now), Some(then)) = (first(now), first(then)) else {
         return Tone::Plain;
     };

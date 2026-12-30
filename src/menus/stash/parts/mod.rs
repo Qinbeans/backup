@@ -11,6 +11,7 @@ use std::collections::BTreeSet;
 
 use backup_sim::stash::{Id, Stash};
 
+pub use compare::{Change, changes, tone};
 pub use draw::Drawn;
 use list::{From, Row};
 
@@ -119,6 +120,10 @@ pub struct Parts {
     /// not meant for what is there now.
     chose: Option<(f32, f32)>,
     rows: Vec<Row>,
+    /// Whether the panel beside it tells all of what is chosen or pointed at.
+    pub is_told_beside: bool,
+    /// The place and the row that the panel was told of.
+    told: (Option<u8>, Option<usize>),
     /// What those were made from.
     known: Option<(Option<u8>, bool, Stash)>,
 }
@@ -156,6 +161,8 @@ impl Parts {
             buys: false,
             chose: None,
             rows: Vec::new(),
+            is_told_beside: false,
+            told: (None, None),
             known: None,
         }
     }
@@ -472,6 +479,45 @@ impl Parts {
         }
     }
 
+    pub fn chosen_place(&self) -> Option<u8> {
+        self.at
+    }
+
+    /// What there are details of in a row.
+    fn about(&self, row: usize) -> Option<Subject> {
+        match self.rows.get(row)?.from {
+            From::There(id) | From::Yours(id, _) => Some(Subject::Thing(id)),
+            From::Trader(_, _, kind) => Some(Subject::New(kind)),
+            From::Folded(_) => None,
+        }
+    }
+
+    /// The same for what is at a point: a row, or a part on the gun.
+    pub fn subject(&self, point: (f32, f32)) -> Option<Subject> {
+        if self.has_list() {
+            let mut seen = (0..SEEN).filter(|down| self.line(*down).holds(point));
+            if let Some(down) = seen.next() {
+                return self.about(down + self.top);
+            }
+        }
+        let at = self.pointed(point)?;
+        let part = self.places.iter().find(|spot| spot.at == at)?.part;
+        part.map(Subject::Thing)
+    }
+
+    /// The same for what was chosen since this was asked last: a row, or what is at a place.
+    pub fn take_chosen(&mut self) -> Option<Subject> {
+        let now = (self.at, self.row);
+        if std::mem::replace(&mut self.told, now) == now {
+            return None;
+        }
+        if let Some(row) = self.row {
+            return self.about(row);
+        }
+        let spot = self.places.iter().find(|spot| Some(spot.at) == self.at)?;
+        spot.part.map(Subject::Thing)
+    }
+
     fn name_of(&self, at: u8) -> &str {
         let spot = self.places.iter().find(|spot| spot.at == at);
         spot.map_or("", |spot| &spot.name)
@@ -675,11 +721,9 @@ impl Parts {
             return self.wish();
         }
         if input.details {
-            return Wish::Details(match self.chosen().map(|row| &row.from) {
-                Some(From::There(id) | From::Yours(id, _)) => Subject::Thing(*id),
-                Some(From::Trader(_, _, kind)) => Subject::New(kind),
-                Some(From::Folded(_)) | None => Subject::Thing(self.gun),
-            });
+            let pointed = self.subject(input.pointer);
+            let chosen = pointed.or_else(|| self.about(self.row?));
+            return Wish::Details(chosen.unwrap_or(Subject::Thing(self.gun)));
         }
         Wish::Nothing
     }

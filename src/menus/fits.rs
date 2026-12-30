@@ -138,6 +138,11 @@ impl Fits {
         &self.refills
     }
 
+    /// The places that it goes to, each with the names of what has them. Rounds have no place.
+    pub fn places(&self) -> &[(String, Vec<&'static str>)] {
+        &self.places
+    }
+
     /// Those of the player's things.
     pub fn takers(&self) -> &[Id] {
         &self.takers

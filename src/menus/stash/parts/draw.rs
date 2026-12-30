@@ -4,11 +4,11 @@ use anyhow::Result;
 use backup_sim::stash::{Id, Item, Place};
 use beam::{Color, Scene};
 
-use super::super::card::{covers, lines};
 use super::super::details::Tone;
 use super::super::drag::{Held, Target};
 use super::super::inspect::{Closeup, EDGE, FAINT, NAME, PLAIN, frame};
 use super::super::layout::Area;
+use super::super::lines::{covers, lines};
 use super::super::view::{WAITS, Words};
 use super::compare::{self, Change};
 use super::list::{self, From, Row};
@@ -45,14 +45,7 @@ fn cut(words: &str, wide: f32) -> String {
 
 /// The number before and after, without what stays the same behind both.
 fn said(change: &Change) -> String {
-    let Change {
-        what, now, then, ..
-    } = change;
-    let now = match (now.split_once(", "), then.split_once(", ")) {
-        (Some((first, a)), Some((_, b))) if a == b => first,
-        _ => now,
-    };
-    format!("{what} {now} > {then}")
+    format!("{} {}", change.what, change.values())
 }
 
 fn color(tone: Tone) -> Color {
@@ -139,7 +132,8 @@ impl Drawn {
         Ok(self.changes.as_ref().map_or(&[], |(_, changes)| changes))
     }
 
-    /// The window over the tiles. `words` are all that there are, and those behind it go. `why` is
+    /// The window over the tiles. `words` are all that there are, and those behind it go. `off` are the
+    /// parts that have to come off first for what is held, pointed at or was refused, and `why` is
     /// what stands below the tiles when something was refused, and moves up here if it is short.
     #[allow(clippy::too_many_arguments)]
     pub fn show(
@@ -147,6 +141,7 @@ impl Drawn {
         locker: &Locker,
         parts: &Parts,
         held: Option<&Held>,
+        off: &[Id],
         why: Option<&str>,
         pointer: (f32, f32),
         closeup: &mut Closeup,
@@ -207,8 +202,16 @@ impl Drawn {
         };
         // Whether there is a place for it, and whether it can go there now.
         let goes = parts.places.iter().filter_map(|spot| takes(spot.at)).max();
+        let is_off = |spot: &list::Spot| spot.part.is_some_and(|part| off.contains(&part));
         let lit = parts.places.iter().filter(|spot| spot.part.is_some());
-        let lit = lit.filter_map(|spot| Some((spot.place.clone(), color_of(spot.at)?)));
+        let lit = lit.filter_map(|spot| {
+            let color = if is_off(spot) {
+                Some(WAITS)
+            } else {
+                color_of(spot.at)
+            };
+            Some((spot.place.clone(), color?))
+        });
         let lit: Vec<_> = lit.collect();
         let shown = (parts.whose.as_ref(), lit.as_slice());
         let name = closeup.show_in(locker, parts.gun, &parts.turning, room, parts.width, shown);
@@ -219,6 +222,7 @@ impl Drawn {
                 continue;
             };
             let is_there = match held {
+                _ if is_off(spot) => true,
                 Some(_) => takes(at).is_some(),
                 None => parts.is_shown(at, pointer),
             };
@@ -226,6 +230,7 @@ impl Drawn {
                 continue;
             }
             let color = match color_of(at) {
+                _ if is_off(spot) => WAITS,
                 Some(color) if held.is_some() || spot.part.is_some() => color,
                 Some(_) => CHOSEN,
                 None if spot.waits.is_some() => FAINT,
@@ -385,7 +390,10 @@ impl Drawn {
             let off = list::comes_off(locker, row, parts.gun, at);
             let off = needs::comes_off(locker, &off).unwrap_or_default();
             below.extend(lines(&off, wide).into_iter().map(|line| (line, WORSE)));
-            let changes = self.changes(locker, parts.gun, at, row);
+            let changes = match parts.is_told_beside {
+                true => Ok(&[][..]),
+                false => self.changes(locker, parts.gun, at, row),
+            };
             let mut changes: Vec<_> = changes.unwrap_or_default().iter().collect();
             // What is better or worse matters more than what is only different.
             changes.sort_by_key(|change| change.tone == Tone::Plain);
@@ -394,20 +402,24 @@ impl Drawn {
                     .iter()
                     .map(|change| (said(change), color(change.tone))),
             );
-            if below.is_empty() {
+            if below.is_empty() && !parts.is_told_beside {
                 below.push(("Changes no number".into(), PLAIN));
             }
         }
         for (i, (line, color)) in below.iter().take(LINES).enumerate() {
             write(&cut(line, wide), x, first + i as f32 * ROW, *color);
         }
+        let key = match parts.is_told_beside {
+            true => "",
+            false => "   F: details",
+        };
         let foot = match &row.from {
             // What is not theirs says so before anything else.
-            From::Trader(trader, ..) => format!("Buy in Terminal: {trader}"),
+            From::Trader(trader, ..) => format!("Sold in Terminal: {trader}"),
             From::Folded(_) => "Enter: show them".into(),
-            _ if row.why.is_some() => "F: details".into(),
-            From::There(_) => "Again: take it off   F: details".into(),
-            From::Yours(..) => "Again: fit it   F: details".into(),
+            _ if row.why.is_some() => key.trim_start().into(),
+            From::There(_) => format!("Again: take it off{key}"),
+            From::Yours(..) => format!("Again: fit it{key}"),
         };
         write(&foot, x, first + LINES as f32 * ROW, EDGE);
     }

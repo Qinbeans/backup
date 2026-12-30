@@ -4,9 +4,10 @@ use anyhow::{Result, ensure};
 use backup_sim::stash::Id;
 use beam::{Camera3D, Color, Manager, Mesh3D, Scene, Vector3};
 
-use super::card::lines;
 use super::details::Details;
 use super::layout::Area;
+use super::lines::lines;
+use super::making::{Making, Wanted};
 use super::pictures::Shown;
 use super::view::Words;
 use crate::content::models::Whose;
@@ -15,7 +16,7 @@ use crate::menus::boxes::Boxes;
 use crate::menus::input::Input;
 use crate::menus::turning::{ROOM, Turning};
 use crate::render::shaders::CloseShader;
-use crate::render::voxel::{MeshArrays, Model, Shade, boxes};
+use crate::render::voxel::{MeshArrays, Model, boxes};
 use crate::stage::Stage;
 use crate::storage::stash::Locker;
 
@@ -94,10 +95,8 @@ struct Seen {
     shown: Shown,
     name: String,
     about: String,
-    /// The places whose parts are lit up, each in its colour.
-    lit: Vec<(String, Color)>,
-    /// How many of the parts it takes.
-    parts: usize,
+    /// What the parts show, if they show it already, and how many of them it takes.
+    made: Option<(Wanted, usize)>,
 }
 
 /// Draws it, over everything else.
@@ -107,16 +106,8 @@ pub struct Closeup {
     shader: CloseShader,
     parts: Vec<Part>,
     seen: Option<Seen>,
+    making: Making,
     manager: Manager,
-}
-
-/// A colour of a part that is lit up: also what is black is seen then, and its shape stays.
-fn brighter([r, g, b]: Shade, light: Color) -> Shade {
-    let mix = |own: u8, light: u8| {
-        let own = f32::from(own);
-        (own * 0.6 + f32::from(light) * 0.5).min(255.0) as u8
-    };
-    [mix(r, light.r), mix(g, light.g), mix(b, light.b)]
 }
 
 /// How large a voxel is, so that a model of this size has room.
@@ -151,6 +142,7 @@ impl Closeup {
             shader,
             parts,
             seen: None,
+            making: Making::default(),
             manager: stage.manager.clone(),
         })
     }
@@ -169,22 +161,35 @@ impl Closeup {
         lit: &[(String, Color)],
     ) -> Result<()> {
         let shown = Shown::of(id, locker);
-        let is_same =
-            |seen: &Seen| seen.id == id && Some(&seen.shown) == shown.as_ref() && seen.lit == lit;
-        if self.seen.as_ref().is_some_and(is_same) {
-            return Ok(());
+        let is_same = |seen: &Seen| seen.id == id && Some(&seen.shown) == shown.as_ref();
+        if !self.seen.as_ref().is_some_and(is_same) {
+            // Another gun is not seen in the place of this one, but this one as it was before is.
+            let before = self.seen.take().filter(|seen| seen.id == id);
+            let (Some(shown), Some(details)) = (shown, Details::of(locker, id)?) else {
+                return Ok(());
+            };
+            self.seen = Some(Seen {
+                id,
+                shown,
+                name: details.name,
+                about: details.about,
+                made: before.and_then(|seen| seen.made),
+            });
         }
-        self.seen = None;
-        let (Some(shown), Some(details)) = (shown, Details::of(locker, id)?) else {
+        let Some(seen) = &mut self.seen else {
             return Ok(());
         };
-        let mut model = shown.solid()?;
-        for (place, color) in lit {
-            if let Some(whose) = whose {
-                whose.colour(&mut model, place, |shade| brighter(shade, *color));
-            }
+        let is_wanted = |(made, _): &(Wanted, usize)| made.shown == seen.shown && made.lit == lit;
+        if seen.made.as_ref().is_some_and(is_wanted) {
+            return Ok(());
         }
-        let made = meshes(&model);
+        let wanted = Wanted {
+            shown: seen.shown.clone(),
+            lit: lit.to_vec(),
+        };
+        let Some(made) = self.making.get(&wanted, whose)? else {
+            return Ok(());
+        };
         ensure!(made.len() <= self.parts.len(), "it takes too many meshes");
         for (i, Part { node, key }) in self.parts.iter().enumerate() {
             node.set_active(i < made.len());
@@ -192,14 +197,7 @@ impl Closeup {
                 node.set_mesh(&self.manager, key, mesh.upload()?)?;
             }
         }
-        self.seen = Some(Seen {
-            id,
-            shown,
-            name: details.name,
-            about: details.about,
-            lit: lit.to_vec(),
-            parts: made.len(),
-        });
+        seen.made = Some((wanted, made.len()));
         Ok(())
     }
 
@@ -223,7 +221,7 @@ impl Closeup {
             return Default::default();
         };
         turning.aim(&self.camera, &self.shader, room, width);
-        self.camera.set_active(seen.parts > 0);
+        self.camera.set_active(seen.made.is_some());
         seen.name.clone()
     }
 
@@ -249,7 +247,7 @@ impl Closeup {
         let foot = area.y + area.high - LINE - 3.0;
         write(HOW, foot, FAINT);
         let Some(Seen {
-            name, about, parts, ..
+            name, about, made, ..
         }) = &self.seen
         else {
             return words;
@@ -269,13 +267,13 @@ impl Closeup {
             ..area
         };
         inspect.turning.aim(&self.camera, &self.shader, room, width);
-        self.camera.set_active(*parts > 0);
+        self.camera.set_active(made.is_some());
         words
     }
 }
 
 /// All of a model, around the origin.
-fn meshes(model: &Model) -> Vec<MeshArrays> {
+pub fn meshes(model: &Model) -> Vec<MeshArrays> {
     let size = model.size();
     model.whole(voxel(size), size.map(|n| n as f32 / 2.0))
 }
@@ -324,6 +322,37 @@ mod tests {
             for corner in made.iter().flat_map(|part| part.vertices.chunks_exact(3)) {
                 assert!(corner[0].hypot(corner[2]) <= ROOM[0] * 1.001, "{kind}");
                 assert!(corner[1].abs() <= ROOM[1] * 1.001, "{kind}");
+            }
+        }
+    }
+
+    /// How long it takes to make a gun's picture again, step by step, as nothing may hold up a frame.
+    #[test]
+    #[ignore = "it only measures"]
+    fn how_long_it_takes() {
+        use backup_sim::stash::Slot;
+        let locker = crate::menus::stash::details::tests::one_of_each();
+        let slots = [Slot::FirstWeapon, Slot::SecondWeapon];
+        for id in slots.into_iter().filter_map(|slot| locker.worn(slot)) {
+            for _ in 0..3 {
+                let mut then = std::time::Instant::now();
+                let mut step = || {
+                    let took = then.elapsed().as_micros();
+                    then = std::time::Instant::now();
+                    took
+                };
+                let shown = Shown::of(id, &locker).unwrap();
+                let details = Details::of(&locker, id).unwrap().unwrap();
+                let details = (details.name, step());
+                let model = shown.solid().unwrap();
+                let solid = step();
+                shown.whose().unwrap().unwrap();
+                let places = step();
+                let many = meshes(&model).len();
+                println!(
+                    "{details:?} solid {solid} whose {places} meshes {many} {} us",
+                    step()
+                );
             }
         }
     }

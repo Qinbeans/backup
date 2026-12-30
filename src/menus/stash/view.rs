@@ -3,13 +3,14 @@ use backup_sim::stash::{Grid, Id, Place, Refusal, Size, Slot};
 use beam::{Color, Manager, Scene};
 
 use super::bag::{self, Bag};
-use super::card::{Card, covers, lines};
 use super::digits;
 use super::drag::{Drag, Subject, Target};
 use super::inspect::{self, Closeup};
 use super::layer::{EMPTY, GRID, LIGHT, Layer, REFUSED, WORDS, behind, grown, label, thing};
 use super::layout::{self, Area, Seen, TILE};
 use super::letters;
+use super::lines::{covers, lines};
+use super::panel::Panel;
 use super::paper::Paper;
 use super::parts::{self, Parts};
 use super::pictures::Pictures;
@@ -77,9 +78,10 @@ pub struct View {
     /// The window of a gun, below the model that it shows.
     parts: parts::Drawn,
     closeup: Closeup,
+    /// The details of one thing, under what is held.
+    panel: Panel,
     held: Boxes,
     held_picture: Pictures,
-    card: Card,
     paper: Paper,
 }
 
@@ -154,9 +156,9 @@ impl View {
             inside,
             parts: parts::Drawn::new(scene),
             closeup: Closeup::new(&close, scene, stage)?,
+            panel: Panel::new(&format!("{name}, details"), scene, stage)?,
             held: Boxes::new(scene, Self::MOST_HELD),
             held_picture: Pictures::new(&held, scene, stage, locker, more, |_| true)?,
-            card: Card::new(scene),
             paper: Paper::new(scene, stage)?,
         })
     }
@@ -173,7 +175,7 @@ impl View {
         self.inside.clear();
         self.held.clear();
         self.held_picture.clear();
-        self.card.clear();
+        self.panel.clear();
         self.closeup.clear();
         self.parts.clear();
         self.paper.clear();
@@ -246,34 +248,22 @@ impl View {
             let why = why.flatten();
             let why = why.map(|(words, _)| words);
             let closeup = &mut self.closeup;
+            let off = in_the_way(locker, drag, parts.gun, pointer);
+            let why = why.as_deref();
             self.parts
-                .show(locker, parts, held, why.as_deref(), pointer, closeup, words);
+                .show(locker, parts, held, &off, why, pointer, closeup, words);
+        }
+        if let Some(area) = drag.panel() {
+            let subject = drag.details();
+            let is_known = |subject: &Subject| !matches!(subject, Subject::Thing(id) if locker.unknown.contains(id));
+            let about = (subject.filter(is_known), drag.against());
+            let in_raid = drag.in_raid || drag.to_try;
+            self.panel
+                .show(locker, about, in_raid, (area, width), words);
         }
         if let Some(context) = &drag.context {
             words.retain(|words| !context.covers(words.at));
         }
-        let Some(subject) = drag.details() else {
-            return;
-        };
-        let area = match subject {
-            _ if drag.parts.is_some() => drag.parts.as_ref().map(Parts::area),
-            Subject::New(_) => None,
-            Subject::Thing(id) if locker.unknown.contains(&id) => None,
-            Subject::Thing(id) => locker.stash.get(id).and_then(|packed| {
-                let (stash, all) = (&locker.stash, &locker.catalogue);
-                layout::area(id, packed.place, drag.seen(), stash, all)
-            }),
-            Subject::Place(..) => None,
-        };
-        let Some(area) = area else { return };
-        self.card.show(
-            locker,
-            subject,
-            drag.in_raid || drag.to_try,
-            area,
-            width,
-            words,
-        );
     }
 
     fn show_things(
@@ -306,8 +296,7 @@ impl View {
             letters::write(&mut self.tiles.numbers, at, "Pockets", SELECTED);
         }
         if let Some((said, color)) = said(locker, drag, pointer) {
-            let parts = drag.parts.as_ref().map(Parts::area);
-            words.extend(below(&said, color, parts, width));
+            words.extend(below(&said, color, over(drag), width));
         }
         if let Some(bag) = &drag.bag {
             self.window(locker, drag, bag, pointer, &mut words);
@@ -337,7 +326,8 @@ impl View {
         });
         let is_behind = |area: &Area| {
             let window = drag.parts.as_ref().map(Parts::area);
-            window.is_some_and(|window| window.meets(*area))
+            let mut over = [window, drag.panel()].into_iter().flatten();
+            over.any(|window| window.meets(*area))
         };
         let selected = selected.filter(|(area, _)| !is_behind(area));
         if let Some((area, color)) = selected {
@@ -436,6 +426,32 @@ impl View {
         let ink = if is_on_it { NOT_WORN } else { SELECTED };
         write("x", (cross.x + 3.0, cross.y), ink);
     }
+}
+
+/// What is over the line below everything else: the window of a gun, or the panel.
+fn over(drag: &Drag) -> Option<Area> {
+    let parts = drag.parts.as_ref().map(Parts::area);
+    parts.or_else(|| drag.panel())
+}
+
+/// The parts of the gun in the window that have to come off for what is held or pointed at, or for what
+/// it has just refused.
+fn in_the_way(locker: &Locker, drag: &Drag, gun: Id, pointer: (f32, f32)) -> Vec<Id> {
+    let (stash, all) = (&locker.stash, &locker.catalogue);
+    let refused = drag.refused().filter(|(to, _)| to.on() == Some(gun));
+    let refused = refused.and_then(|_| drag.refused_what());
+    let held = drag.held.map(|held| held.id);
+    let part = refused.or(held).or_else(|| drag.under(pointer, stash, all));
+    let part = part.filter(|id| !locker.unknown.contains(id));
+    let needs = part.and_then(|part| {
+        let item = &stash.get(part)?.item;
+        stash.takes(gun, item, Some(part), all).err()?;
+        Needs::of(locker, gun, item, Some(part))
+    });
+    let off = needs.map(|needs| needs.off).unwrap_or_default();
+    let on = stash.fitted(gun);
+    let on = on.filter(|(.., on)| off.contains(&looks(&on.item.kind).name));
+    on.map(|(_, id, _)| id).collect()
 }
 
 /// What is said below everything else: in one line, or beside the window of a gun in two. The first
@@ -863,6 +879,13 @@ mod tests {
         assert!(lit(&locker, &drag, (0.0, 0.0)).contains(&(rail, WAITS)));
         assert!(is_refused_by(&drag, smg));
         assert!(!is_refused_by(&drag, mk4));
+        // What has to come off the gun first is lit up on it.
+        let off = in_the_way(&locker, &drag, smg, (0.0, 0.0));
+        let names: Vec<_> = off
+            .iter()
+            .map(|id| looks(&locker.stash.get(*id).unwrap().item.kind).name)
+            .collect();
+        assert_eq!(names, ["SMG9 stock"]);
     }
 
     #[test]
