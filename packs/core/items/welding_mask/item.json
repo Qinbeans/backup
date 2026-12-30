@@ -1,0 +1,9 @@
+{
+  "id": "welding_mask",
+  "name": "Welding mask",
+  "description": "One half of it. The other half was not needed any more.",
+  "price": 1300,
+  "tags": ["armour"],
+  "model": "welding_mask.vox",
+  "armour": {"limb": "head", "level": "III", "lasts": 10}
+}

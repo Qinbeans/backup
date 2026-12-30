@@ -23,8 +23,8 @@
   "inventory": [
     {"item": "core:saba_drum_magazine_slug", "loot": 100},
     {"item": "core:slug", "loot": 100, "count": [20, 20]},
-    {"item": "core:level_iv_plate", "loot": 100},
-    {"item": "core:level_iv_plate", "loot": 100},
+    {"item": "core:leather_apron", "part": "apron", "fitted": {"front": "core:level_iv_plate", "back": "core:level_iv_plate"}, "loot": 100},
+    {"item": "core:welding_mask", "part": "mask", "loot": 100},
     {"item": "core:rucksack", "loot": 100},
     {"item": "core:medkit", "loot": 100},
     {"item": "core:medkit", "loot": 100},

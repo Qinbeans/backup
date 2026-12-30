@@ -1,0 +1,9 @@
+{
+  "id": "steel_apron",
+  "name": "Steel apron",
+  "description": "Three plates on a strap around the neck. Somebody painted a green stripe on it by hand.",
+  "price": 3400,
+  "tags": ["armour"],
+  "model": "steel_apron.vox",
+  "armour": {"limb": "torso", "level": "IV", "lasts": 34}
+}

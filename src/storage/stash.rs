@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, anyhow, ensure};
 use backup_sim::explosives::GRENADES;
 use backup_sim::health::{Health, Region};
-use backup_sim::player::{KINDS, Loaded, Magazine, Weapon};
+use backup_sim::player::{KINDS, Loaded, Loading, Magazine, Weapon};
 use backup_sim::stash::{
     Catalogue, Denied, Grid, Id, Item, Layers, Packed, Place, Recipe, Size, Slot, Stash, Unmade,
 };
@@ -498,7 +498,10 @@ impl Locker {
     /// What is in the tube of a gun, as the rules know it, if it has one.
     pub fn tube_in(&self, gun: Id, weapon: &Weapon) -> Result<Option<Magazine>> {
         let item = self.stash.get(gun).map(|packed| &packed.item);
-        let Some(item) = item.filter(|item| self.catalogue.has_tube(item)) else {
+        // One without room beside its barrel takes single rounds as well: it has a tube for none.
+        let takes_shells = matches!(weapon.loading, Loading::Shells { .. });
+        let is_fed = |item: &&Item| takes_shells || self.catalogue.has_tube(item);
+        let Some(item) = item.filter(is_fed) else {
             return Ok(None);
         };
         Ok(Some(weapon.magazine.filled(numbers(&item.layers)?)))

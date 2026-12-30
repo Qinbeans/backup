@@ -7,7 +7,7 @@
   "sounds": "breaker/sounds",
   "voxel": 0.0405,
   "inventory": [
-    {"item": "core:level_iv_plate", "loot": 100},
+    {"item": "core:breaker_plate", "part": "plate", "loot": 100},
     {"item": "core:expedition_pack", "loot": 100},
     {"item": "core:medkit", "loot": 100},
     {"item": "core:medkit", "loot": 100},

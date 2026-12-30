@@ -77,13 +77,14 @@ pub struct Spot {
     pub brings_to: Vec<u8>,
 }
 
-/// Where a place is that the model does not tell of, from its middle: what is worn has its plates in
-/// front and behind, and goggles on the brow. Any other is in the middle.
+/// Where a place is that the model does not tell of, from its middle: what is worn on the body looks
+/// to the right, and has its plates in front and behind, and goggles are on the brow. Any other is in
+/// the middle.
 fn usual(name: &str, size: [i32; 3]) -> [f32; 3] {
-    let [_, high, long] = size.map(|n| n as f32);
+    let [wide, high, long] = size.map(|n| n as f32);
     match name {
-        "front" => [0.0, 0.0, -long / 2.0],
-        "back" => [0.0, 0.0, long / 2.0],
+        "front" => [wide / 2.0, 0.0, 0.0],
+        "back" => [-wide / 2.0, 0.0, 0.0],
         "goggles" => [0.0, high * 0.2, -long / 2.0],
         _ => [0.0; 3],
     }

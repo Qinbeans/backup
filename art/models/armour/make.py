@@ -50,57 +50,87 @@ def plate(color, bars, deep):
     return cells
 
 
+def ring(x, side, wide, deep):
+    """How far out something is that goes around a body: 1 is on its outside."""
+    return (abs(x + 0.5 - DEEP / 2) / (deep / 2)) ** 2.6 + (side / wide) ** 2.6
+
+
+# How deep there is room for a body in what is worn around it.
+DEEP = 24
+
+
 def carrier(color, wide, webbing, pouches, sides):
-    """A panel with straps over the shoulders, and what hangs before it."""
-    cells = np.zeros((10, 36, 44), int)
+    """One panel in front and one behind, bent around whoever wears it, straps over the shoulders, a band around the
+    sides, and what hangs before it. It looks to x."""
+    cells = np.zeros((DEEP + 4, 40, 44), int)
     shades, web = cloth(*color), cloth(*(max(c - 20, 8) for c in color))
     for x, y, z in np.ndindex(*cells.shape):
-        side = abs(y + 0.5 - 18)
+        side = abs(y + 0.5 - 20)
         half = wide - max(0, z - 26) * 0.5
-        if 2 <= x < 6 and 4 <= z < 34 and side < half:
+        is_front = x >= DEEP / 2
+        out = ring(x, side, wide + 5, DEEP - 2) <= 1
+        thick = out and ring(x, side, wide + 2, DEEP - 8) > 1
+        across = (y - (20 - pouches * 4)) / 8
+        if thick and 4 <= z < 34 and side < half:
             cells[x, y, z] = DARK if side > half - 1 else pick(shades)
-            if x == 5 and webbing and z in range(18, 32, 4) and side < half - 2:
+            rows = webbing and z in range(18, 32, 4) and side < half - 2 and ring(x, side, wide + 4, DEEP - 4) > 1
+            if rows:
                 cells[x, y, z] = pick(web)
-        elif sides and 1 <= x < 5 and 6 <= z < 18 and side < wide + 5:
-            cells[x, y, z] = pick(web) if z in (9, 14) else pick(shades)
-        elif 2 <= x < 5 and 32 <= z < 44 and abs(side - 7.5 + (z - 32) * 0.12) < 2.4:
-            cells[x, y, z] = BUCKLE if z in (36, 37) else pick(web)
-        elif 6 <= x < 9 and pouches and 4 <= z < 17:
-            across = (y - (18 - pouches * 4)) / 8
+        elif thick and (6 <= z < 18 if sides else 9 <= z < 13) and ring(x, side, wide + 3.4, DEEP - 5) > 1:
+            cells[x, y, z] = pick(web) if not sides or z in (9, 14) else pick(shades)
+        elif abs(side - 7.5) < 2.4 and 32 <= z < 44:
+            # Up from the panel, over the shoulder, and down behind.
+            over = (abs(x + 0.5 - DEEP / 2) / (DEEP / 2 - 2)) ** 2.4 + (max(0, z - 30) / 13.5) ** 2.4
+            if over <= 1 < over * 1.75:
+                cells[x, y, z] = BUCKLE if is_front and z in (35, 36) else pick(web)
+        elif is_front and pouches and not out and 4 <= z < 17 and ring(x - 3, side, wide + 5, DEEP - 2) <= 1:
             if 0 <= across < pouches and 0.08 < across % 1 < 0.92 and side < wide + 1:
                 cells[x, y, z] = DARK if z == 12 else pick(web if z > 12 else shades)
     return cells
 
 
 def chest_rig(color):
-    """Only pouches on two crossed straps."""
-    cells = np.zeros((8, 40, 34), int)
+    """Only pouches, on straps that cross behind."""
+    cells = np.zeros((DEEP + 4, 40, 36), int)
     shades, web = cloth(*color), cloth(*(c - 22 for c in color))
     for x, y, z in np.ndindex(*cells.shape):
-        side = abs(y + 0.5 - 20)
-        if 1 <= x < 3 and 2 <= z < 17 and side < 19:
+        across, is_front = y + 0.5 - 20, x >= DEEP / 2
+        side = abs(across)
+        out = ring(x, side, 18.5, DEEP - 2)
+        shell = out <= 1 < ring(x, side, 16.8, DEEP - 6)
+        over = (abs(x + 0.5 - DEEP / 2) / (DEEP / 2 - 1.5)) ** 2.4 + (max(0, z - 20) / 15) ** 2.4
+        if is_front and shell and 2 <= z < 17 and side < 17:
             cells[x, y, z] = pick(web)
-        elif 3 <= x < 7 and 2 <= z < 17 and side < 18 and y % 9 not in (0, 1):
+        elif is_front and 1 < out and ring(x - 4, side, 18.5, DEEP - 2) <= 1 and 2 <= z < 17 and side < 16.5 and y % 9 not in (0, 1):
             cells[x, y, z] = DARK if z == 11 else pick(web if z > 11 else shades)
-            if x == 6 and z == 9 and y % 9 in (4, 5):
+            if z == 9 and y % 9 in (4, 5) and ring(x - 3, side, 18.5, DEEP - 2) > 1:
                 cells[x, y, z] = BUCKLE
-        elif 1 <= x < 3 and 17 <= z < 34 and abs(side - 13 + (z - 17) * 0.45) < 1.8:
-            cells[x, y, z] = BUCKLE if z in (24, 25) else pick(web)
+        elif shell and 6 <= z < 10:
+            cells[x, y, z] = pick(web)                                # around the back
+        elif is_front and z >= 17 and abs(side - 9) < 1.8 and over <= 1 < over * 1.5:
+            cells[x, y, z] = BUCKLE if z in (22, 23) else pick(web)
+        elif not is_front and 10 <= z and over <= 1 < over * 1.5 and abs(side - abs(z - 21) * 0.68) < 1.8:
+            cells[x, y, z] = pick(web)
     return cells
 
 
 def small_vest(color):
     """An old fisherman's vest, cut short, with a pocket on each side."""
-    cells = np.zeros((6, 26, 28), int)
+    cells = np.zeros((DEEP + 2, 28, 28), int)
     shades, seam = cloth(*color), cloth(*(c - 26 for c in color))
     for x, y, z in np.ndindex(*cells.shape):
-        side = abs(y + 0.5 - 13)
+        side, is_front = abs(y + 0.5 - 14), x >= DEEP / 2
+        out = ring(x, side, 13, DEEP - 6)
+        shell = out <= 1 < ring(x, side, 11.4, DEEP - 9.5)
         # Cut out for the neck and the arms.
-        body = side < 12 and not (z >= 16 and side > 9) and not (z >= 18 and side < (z - 16) * 0.42)
-        if 1 <= x < 3 and body:
-            cells[x, y, z] = DARK if side < 1 else pick(seam if z in (0, 27) or side > 11 else shades)
-        elif 3 <= x < 5 and 3 <= z < 12 and 2.5 < side < 10:
-            cells[x, y, z] = BUCKLE if z == 9 and int(side) == 6 and x == 4 else pick(seam if z > 9 else shades)
+        cut = z >= 14 and side > 9.6 or z >= 18 and side < (z - 16) * (0.42 if is_front else 0.2)
+        if shell and not cut:
+            cells[x, y, z] = DARK if side < 1 and is_front else pick(seam if z in (0, 27) or z >= 14 and side > 8.6 else shades)
+        elif z >= 26 and out <= 1 and 4.6 < side <= 9.6:
+            cells[x, y, z] = pick(seam)                               # over the shoulders
+        elif is_front and out > 1 and ring(x - 2, side, 13, DEEP - 6) <= 1 and 3 <= z < 12 and 2.5 < side < 10:
+            is_outside = ring(x - 1, side, 13, DEEP - 6) > 1
+            cells[x, y, z] = BUCKLE if z == 9 and int(side) == 6 and is_outside else pick(seam if z > 9 else shades)
     return cells
 
 
