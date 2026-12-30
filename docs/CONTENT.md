@@ -162,6 +162,36 @@ And in its `attack`:
 - **Clips:** every rig has `stand`, `walk`, `run`, `startled`, `hurt` and `die`. One that hits has `wind_up` and
   `swing`, one that shoots `aim` and `shoot`, one that sprays all three of `wind_up`, `spray` and `swing`, one that charges also
   `brace`, `charge` and `dazed`, and one that lobs also `brace` and `lob`.
+
+**`throws`**, for one who has grenades in its `inventory`. It throws them only at somebody whom it has seen and who then stays
+behind something:
+
+| Field | Meaning |
+| --- | --- |
+| `grenade` | The full id. It has as many as there are in its inventory, and what it threw is not on its body |
+| `from`, `to` | How near and how far away somebody is, in metres |
+| `after_ms` | How long they have been out of its sight |
+| `wind_up_ms` | How long it is seen and heard before it throws |
+| `every_ms`, `percent` | How often it thinks about it, and how likely it is each time |
+
+**`launches`**, for one with a launcher in its hand (`equipped`), or under the gun there (`fitted`), and rounds for it in its `inventory`:
+
+| Field | Meaning |
+| --- | --- |
+| `round` | The full id of the rounds. It fires as many as its inventory says at most, and what is left is on its body |
+| `flat` | Whether it fires straight at whom it sees, as with the C11. If not, it fires in an arc, also at where it saw them last |
+| `from`, `to` | How near and how far away somebody is, in metres. `from` is not less than the round's `wakes_m` |
+| `wind_up_ms` | From 800. It raises the launcher for so long, and is heard. The shot goes where they were then |
+| `every_ms` | How long it waits after each shot |
+| `backs_off` | Whether it gets away from whoever is nearer than `from`. Without it, it does what `attack` says |
+
+It never fires while one of its own is where the shot would land. With a launcher in its hand, its `attack` is a blow, with a `damage` of its own and no `hits`:
+
+```json
+"equipped": {"item": "core:mkgl", "loot": 100},
+"inventory": [{"item": "core:40mm_he", "loot": 60, "count": [3, 4]}],
+"launches": {"round": "core:40mm_he", "from": 16, "to": 60, "wind_up_ms": 1500, "every_ms": 5000, "backs_off": true}
+```
 - **Who shoots without a gun** in `equipped` has it in the model. The flash, or the flame, is at the rig's point
   `nozzle`, and the shot is `fire` in its own sounds. With a wind-up of more than a second it plays `spin_up`.
 - **Eyes glow red** if the rig has the points `eye_left` and `eye_right`, until whoever it is dies. Fog does not hide them.
@@ -440,6 +470,34 @@ the `speed`, in metres a second, at which that leaves its barrel. A barrel part 
 `speed` in its `changes`. Every round leaves a gun as much faster or slower than its own `speed`
 as the usual one does, and its `penetration` goes up and down with it. Slower than sound, 340
 metres a second, it is much quieter.
+
+### What goes off
+
+A round, or an item, goes off with `bursts`:
+
+```json
+"bursts": {"damage": 120, "reach": 4.0, "splinters": {"count": 320, "damage": 28, "penetration": 12, "reach": 13}},
+"wakes_m": 14
+```
+
+- `damage` is that of the blast in the middle. It gets less up to `reach` metres away. Whoever is a third
+  behind something takes a third less, and whoever is all behind it takes none. In a small room it is stronger. Armour does not help against it.
+- `splinters` fly in all directions, up to `reach` metres. They are like small shots: something in the way stops them, and armour with a
+  good level too. Left out, there are none.
+- `wakes_m`, of a round only, is how far it flies until it goes off at all. Nearer, it only hits with its own `damage`.
+
+**A grenade** is an item with the tag `grenade`, and with `bursts` in `grenade`, beside `fuse_ms`, how long it takes when the lever is off, and `speed`, how
+fast it leaves the hand in metres a second. With `wakes_ms` it goes off where it hits something, once it has been in the air for so long, and `fuse_ms` is for the case that it never does.
+
+### Launchers
+
+A gun with `bursts` in its rounds. What else is different:
+
+- **A drum** is a `tube` whose `pump` takes 0 ms: nothing is worked by hand between the shots. `holds` is what is in there beside the round
+  before the barrel, so 5 for six rounds, and 0 for a single one.
+- **`launcher`** on a part names the weapon that hangs there, with everything it comes with but its stock. It goes in the place `handguard`,
+  and the gun has a second trigger then.
+- **`ranges_to_m`** on a sight that is no scope: it is set for the distance with the wheel, up to so many metres.
 
 ### Silencers that stay
 

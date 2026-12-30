@@ -1106,6 +1106,43 @@ What it is made after is in [research/2026-12-28-night-vision.md](research/2026-
   gun can be taken, but is not drawn while it is theirs, like all lights of enemies. The dark does not hide anybody from them.
 - **Friends** are seen with the goggles that they wear, down or up.
 
+#### Explosives
+
+What they are made after is in [research/2026-12-30-explosives.md](research/2026-12-30-explosives.md). They are for what a gun cannot do: whoever sits
+behind something, many at once, and doors that nobody wants to be the first through.
+
+- **A blast is strongest in the middle** and less further out. Walls, cars, trunks and crates are cover against it and against splinters. Splinters are like
+  small shots, so armour stops them, but not the blast.
+  In small rooms a blast is stronger.
+- **One that lies near is marked** on the screen, with the way it is, and is heard when it lands.
+- **It hurts everybody,** also whoever threw it and friends. The ears ring for a moment, and the view shakes, which can be turned off in the settings.
+- **Holding the key throws far,** a tap tosses it gently round a corner. It bounces and rolls. With the pin out, one can let the lever go first and wait, or put the pin
+  back.
+
+| Grenade | Goes off | Blast | Splinters | Good for |
+| --- | --- | --- | --- | --- |
+| G5 | after 3.7 s | 3.5 m | few, to 11 m | far: it is light, and one can throw it in the open |
+| Mk67 | after 4.5 s | 3.5 m | many and even, to 18 m | anything |
+| Mk2 | after 4.8 s | 3 m | few and heavy, to 24 m | armour, from behind a wall. It is heavy, too |
+| Mk11 | after 4.5 s | 5 m | none | rooms and tunnels |
+| GN | where it hits something, after 1 s in the air | 3.5 m | light, to 10 m | whoever would run away |
+| GO | the same | 3.5 m | heavy, to 21 m | the same, but the thrower needs cover |
+
+| Launcher | Holds | Weight | |
+| --- | --- | --- | --- |
+| MkGL | 6 in a drum | 5.9 kg | One round after the other goes in by hand |
+| MN40GL Mk2 | 1 | 2.7 kg | Small. As a part it hangs under a Mk4 or a Mk7 |
+| C11 | 3 in a magazine | 12 kg | Twice as fast and much flatter, and a load for whoever carries it |
+
+- **Rounds need some metres:** 14 for 40 mm and 16 for 35 mm. Nearer they only hit, and do not go off.
+- **They fall.** Sights of launchers are set for the distance with the wheel, and the wheel's marks say how far.
+- **40 mm** comes as HE, as dual purpose with a jet for armour, and as buckshot. **35 mm** as HE, armour piercing and with more splinters.
+- **Dear and heavy on purpose:** a round costs more than a magazine for a rifle, and four fill a tile. A launcher takes the place of a rifle on the back.
+- **Enemies run from a grenade** that they see near them, and get behind something. Some raiders and hunters throw one at whoever stays
+  behind something for long. They shout first and lift their arm, and there is time to get away.
+- **Enemies with a launcher** raise it for a while before each shot, and are heard. The shot goes where one was then.
+- **What was thrown or fired is gone,** at once.
+
 ### Changing guns
 
 The first list of parts is in [GUN_PARTS.md](GUN_PARTS.md).

@@ -61,6 +61,9 @@ unless you put things on other keys:
 | C | switch the torch or the laser on the gun on and off, if it has one. Their beams are seen in dust and fog. Enemies see you from further off while it is on |
 | F | search a body, and stop searching |
 | 1, 2 | take out the weapons you wear |
+| 3 | a grenade: hold the key, and let go to throw it. Held only shortly, it is tossed a few metres. With the pin out, the left mouse button lets the lever go, so that it lies there for less time, and the right one puts the pin back |
+| 4 | the next kind of grenade that you carry |
+| Control and B | the launcher under your rifle, and back to the rifle |
 | Tab | open what you carry, and close it |
 | Shift and click | on a thing: moves it to the other side, also in the stash |
 | Wheel, W and S, Page Up and Page Down | in a stash that is larger than the screen: scroll. The bar beside it can be dragged, and so can a thing over its edge |
