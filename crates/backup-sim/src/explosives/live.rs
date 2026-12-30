@@ -74,6 +74,11 @@ impl Live {
         }
     }
 
+    /// Whether this player has only just let go of it, with its lever still on until then.
+    pub fn has_just_begun(&self, who: u8, fuse: u16) -> bool {
+        self.by == Foe::Player(who) && self.left.saturating_add(2) >= fuse
+    }
+
     /// Whether it is the same one, perhaps at another moment.
     pub fn is_same(&self, other: &Self) -> bool {
         self.rng == other.rng && self.what == other.what

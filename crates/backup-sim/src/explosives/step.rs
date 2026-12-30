@@ -5,26 +5,50 @@ use super::live::{Live, MOST_LIVE, gravity};
 use crate::STEP;
 use crate::enemies::{Enemy, Foe};
 use crate::health::Side;
-use crate::level::Level;
+use crate::level::{Level, Surface};
 use crate::party::Party;
 use crate::protocol::{By, Did, Event, Events, Harm};
 use crate::utils::vec3::Vec3;
 
 /// How thick it is, in metres.
 const THICK: f32 = 0.04;
-/// What is left of its speed after it hits something: straight at it, and along it.
-const BOUNCES: f32 = 0.34;
-const SLIDES: f32 = 0.72;
 /// Off somebody it hardly bounces.
 const DROPS: f32 = 0.12;
 /// Slower than this, in metres a second, it no longer jumps.
 const JUMPS: f32 = 0.9;
-/// How much slower it gets every second as it rolls.
-const ROLLS: f32 = 2.6;
+/// It is heard once in so many metres as it rolls, which is about once around.
+const TURNS: f32 = 0.2;
 /// It is heard to hit something if it does so faster than this.
 const HEARD: f32 = 0.7;
 /// Whoever has thrown it is not in its way for so many metres.
 const LEAVES: f32 = 1.2;
+
+/// What the ground does to it.
+struct Ground {
+    /// What is left of its speed after it hits it: straight at it, and along it.
+    bounces: f32,
+    slides: f32,
+    /// How much slower it gets every second as it rolls there, in metres a second.
+    rolls: f32,
+}
+
+impl Ground {
+    fn of(surface: Surface) -> Self {
+        let [bounces, slides, rolls] = match surface {
+            Surface::Concrete | Surface::Tile | Surface::Metal | Surface::Grating => {
+                [0.34, 0.72, 2.6]
+            }
+            Surface::Wood | Surface::Wet => [0.28, 0.68, 3.2],
+            Surface::Gravel => [0.18, 0.50, 6.0],
+            Surface::Earth | Surface::Grass | Surface::Water => [0.14, 0.50, 7.5],
+        };
+        Self {
+            bounces,
+            slides,
+            rolls,
+        }
+    }
+}
 
 /// What it meets in a step.
 enum Meets {
@@ -72,13 +96,15 @@ impl Live {
         players: &mut Party,
         events: &mut Events,
     ) -> bool {
-        if self.rests && self.holds(level) {
+        let under = self.holds(level).filter(|_| self.rests);
+        if let Some(surface) = under {
             let speed = self.velocity.length();
-            if speed <= ROLLS * STEP {
+            let slower = Ground::of(surface).rolls * STEP;
+            if speed <= slower {
                 self.velocity = Vec3::ZERO;
                 return false;
             }
-            self.velocity = self.velocity * ((speed - ROLLS * STEP) / speed);
+            self.velocity = self.velocity * ((speed - slower) / speed);
         } else {
             self.rests = false;
             self.velocity = gravity(self.velocity);
@@ -104,7 +130,16 @@ impl Live {
         }
         if wall > far {
             self.at += way;
+            let turns = (self.flown / TURNS).floor();
             self.flown += far;
+            if let Some(surface) = under.filter(|_| (self.flown / TURNS).floor() > turns) {
+                events.push(Event::Rolled {
+                    what: self.what,
+                    at: self.at,
+                    speed: far / STEP,
+                    surface,
+                });
+            }
             return false;
         }
         self.at += ahead * wall.max(0.0);
@@ -117,34 +152,37 @@ impl Live {
             return true;
         }
         self.fails();
-        self.bounce(hit.normal);
+        let surface = hit.block.surface();
+        self.bounce(hit.normal, &Ground::of(surface));
         let speed = way.dot(hit.normal).abs() / STEP;
         if speed > HEARD {
             events.push(Event::Bounced {
                 what: self.what,
                 at: self.at,
                 speed,
+                surface,
             });
         }
         false
     }
 
-    fn bounce(&mut self, normal: Vec3) {
+    fn bounce(&mut self, normal: Vec3, ground: &Ground) {
         let into = self.velocity.dot(normal);
         let along = self.velocity - normal * into;
-        let back = (-into * BOUNCES).max(0.0);
-        self.velocity = along * SLIDES + normal * back;
+        let back = (-into * ground.bounces).max(0.0);
+        self.velocity = along * ground.slides + normal * back;
         if normal.y > 0.6 && back < JUMPS {
             self.velocity.y = 0.0;
             self.rests = true;
         }
     }
 
-    /// Whether there is still something under it.
-    fn holds(&self, level: &Level) -> bool {
+    /// What there is still under it, if there is anything.
+    fn holds(&self, level: &Level) -> Option<Surface> {
         let down = Vec3::new(0.0, -1.0, 0.0);
         let hit = level.first_hit_within(self.at, down, THICK * 3.0);
-        hit.block.is_solid() && (self.at - hit.at).length() < THICK * 2.5
+        let is_held = hit.block.is_solid() && (self.at - hit.at).length() < THICK * 2.5;
+        is_held.then(|| hit.block.surface())
     }
 
     fn meets(

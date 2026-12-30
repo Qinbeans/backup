@@ -8,6 +8,9 @@ use backup_sim::explosives::{self, GRENADES};
 
 use super::{PLAIN, Thing, part, things};
 
+/// From this weight on one sounds deeper, in grams.
+const HEAVY: u32 = 500;
+
 /// By their names, as that is the order of their numbers.
 pub(super) const THINGS: &[Thing] = &[
     Thing {
@@ -93,6 +96,12 @@ pub fn grenade_rules() -> Result<[Option<explosives::Grenade>; GRENADES]> {
         *place.context("there are too many kinds of grenades")? = Some(grenade.rules(number));
     }
     Ok(*KNOWN.get_or_init(|| all))
+}
+
+/// Whether one of this kind sounds deeper than the others where it lands.
+pub fn is_heavy(number: u8) -> bool {
+    let thing = THINGS.get(usize::from(number));
+    thing.is_some_and(|thing| thing.grams >= HEAVY)
 }
 
 /// So many of each.

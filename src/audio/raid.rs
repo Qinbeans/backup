@@ -11,6 +11,7 @@ use backup_sim::utils::vec3::Vec3;
 use beam::Manager;
 
 use super::bank::{self, Bank, loudness, rolls};
+use super::blasts;
 use super::cues::{Cues, GUNS, MUFFLED, Sounding, Source, is_shot, slaps};
 use super::echo::{self, Echoes, Shooter, Shot};
 use crate::config::paths;
@@ -31,6 +32,8 @@ const OWN_MUFFLED: f32 = 0.45;
 const OTHERS_MUFFLED: f32 = 0.95;
 /// How much louder than something quiet a shot is that comes from elsewhere.
 const CARRIES: f32 = 2.2;
+/// How loud a grenade behind a wall still is that lands or rolls.
+const BEHIND: f32 = 0.45;
 
 /// How loud the shots of a gun are with its usual round, as those of an enemy are, and whether
 /// they go through a silencer.
@@ -442,6 +445,14 @@ impl Sounds {
                 Source::Gun(_) if muffled => share / SHOTS * OWN_MUFFLED,
                 Source::Gun(_) if shot => share / SHOTS * cue.loud,
                 _ => share * cue.loud,
+            };
+            let share = match cue.at {
+                // Through a wall there is less of it.
+                Some(at) if blasts::is_of_the_ground(cue.name) => {
+                    let at = at + Vec3::new(0.0, 0.2, 0.0);
+                    share * if level.is_open(at, ears) { 1.0 } else { BEHIND }
+                }
+                _ => share,
             };
             let from = cue.at.map(|at| from_here(ears, yaw, at));
             if let (Source::EnemyGun(_) | Source::FriendGun { .. }, Some(at), true) =

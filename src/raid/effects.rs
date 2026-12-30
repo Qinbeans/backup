@@ -186,6 +186,7 @@ impl Effects {
             Event::Pinned { kind } => self.say(words::grenade(kind)),
             Event::Thrown { .. }
             | Event::Bounced { .. }
+            | Event::Rolled { .. }
             | Event::Exploded { .. }
             | Event::Enemy { .. }
             | Event::Wounded { .. }

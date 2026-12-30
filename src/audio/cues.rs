@@ -652,6 +652,7 @@ impl Heard {
                 | Event::Thrown { .. }
                 | Event::GrenadeChosen { .. }
                 | Event::Bounced { .. }
+                | Event::Rolled { .. }
                 | Event::Exploded { .. }
                 | Event::Escaped => {}
                 Event::Jumped

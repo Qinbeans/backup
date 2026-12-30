@@ -180,6 +180,14 @@ pub enum Event {
         what: Explosive,
         at: Vec3,
         speed: f32,
+        surface: Surface,
+    },
+    /// It has rolled on once around, so fast.
+    Rolled {
+        what: Explosive,
+        at: Vec3,
+        speed: f32,
+        surface: Surface,
     },
     /// And here it went off. What that did to whom comes after it.
     Exploded {
@@ -300,7 +308,7 @@ pub enum Pace {
     Runs,
 }
 
-wire!(enum Event { Footstep { surface, pace }, Jumped, Landed { surface, speed }, Bumped { speed }, Fired { weapon, kick, last, noise, muffled }, Struck { hit }, Ejected, Swung, Knocked { hit }, DryFired, Handled { stage }, Checked { magazine }, Counted { magazine }, ChamberSeen { round, spent }, ModeChanged { mode }, Refused { why }, Enemy { who, at, did }, Lobbed { who, from, to, flies }, Burst { who, at }, Wounded { who, at, wound, weak, how }, Crossfire { who, by, at, wound }, SightSet { setting }, Ranged { metres }, Hurt { by, from, how, wound }, Hobbled { wound }, Fell { wound }, Treated, WaveComes { number }, PortalOpened, PortalCloses, PortalClosed, FloodComes, Escaped, Pinned { kind }, Unpinned { kind }, Cooks { kind }, Thrown { kind, is_far }, GrenadeChosen { kind, left }, Beneath { is_under }, Bounced { what, at, speed }, Exploded { by, what, at }, Traced { round, from, to } });
+wire!(enum Event { Footstep { surface, pace }, Jumped, Landed { surface, speed }, Bumped { speed }, Fired { weapon, kick, last, noise, muffled }, Struck { hit }, Ejected, Swung, Knocked { hit }, DryFired, Handled { stage }, Checked { magazine }, Counted { magazine }, ChamberSeen { round, spent }, ModeChanged { mode }, Refused { why }, Enemy { who, at, did }, Lobbed { who, from, to, flies }, Burst { who, at }, Wounded { who, at, wound, weak, how }, Crossfire { who, by, at, wound }, SightSet { setting }, Ranged { metres }, Hurt { by, from, how, wound }, Hobbled { wound }, Fell { wound }, Treated, WaveComes { number }, PortalOpened, PortalCloses, PortalClosed, FloodComes, Escaped, Pinned { kind }, Unpinned { kind }, Cooks { kind }, Thrown { kind, is_far }, GrenadeChosen { kind, left }, Beneath { is_under }, Bounced { what, at, speed, surface }, Rolled { what, at, speed, surface }, Exploded { by, what, at }, Traced { round, from, to } });
 wire!(
     enum By {
         Enemy(who),

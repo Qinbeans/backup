@@ -42,11 +42,55 @@ def chosen(seed):
     return b.add(0.13, b.clack(b.vary(1700), 0.012, 0.7, 0.6), 0.5).add(0.20, b.crunch(0.10, 500, 2600, 30, 0.02, 0.05, 0.006), 0.3).y
 
 
-def bounce(seed):
-    """A small heavy thing on concrete."""
-    b = Bench(0.45, seed)
-    b.add(0, b.clack(b.vary(1250), 0.022, 1.0, 0.65), 1.0).add(0, b.thump(b.vary(300), 150, 0.014), 0.6)
-    return b.add(0.004, b.crunch(0.08, 1200, 5200, 16, 0.004, 0.03, 0.003), 0.20).hall(0.20, 0.10).y
+# What a hollow lump of steel meets: how high it rings and for how long, how much of the ring, of the knock below
+# it and of loose ground is heard, how high that ground is, and how much of the room answers.
+GROUNDS = {
+    "hard": (1900, 0.050, 1.00, 0.55, 0.22, (1500, 6500), 0.24),
+    "metal": (1500, 0.150, 1.15, 0.45, 0.00, (2000, 7000), 0.30),
+    "wood": (1000, 0.020, 0.70, 0.45, 0.12, (500, 2600), 0.10),
+    "soft": (1100, 0.009, 0.25, 0.50, 0.60, (350, 2400), 0.00),
+}
+# The same for what is in the hand: a heavy one is deeper and rings longer.
+WEIGHTS = {"heavy": 0.68, "light": 1.12}
+
+
+def knock(b, at, ground, deep, loud, short=1.0):
+    """One contact with that ground."""
+    ring, fade, rings, thuds, grit, (low, high), _ = GROUNDS[ground]
+    pitch, fade = b.vary(ring * deep, 0.05), fade * short / deep ** 0.7
+    b.add(at, b.metal(pitch, min(pitch * 4.2, 9500), fade, 13, 0.62), loud * rings)
+    if ground in ("hard", "metal"):
+        b.add(at, b.burst(2600, 9500, 0.0045, 0.0001), loud * 0.80)
+    else:
+        # A dull knock, which carries less far than a ring but is still one of something hard and hollow.
+        b.add(at, b.burst(600 * deep, 2600 * deep, 0.007, 0.0002), loud * (1.0 if ground == "wood" else 0.7))
+    b.add(at, b.thump(b.vary(330 * deep), 150 * deep, 0.012 / deep), loud * thuds)
+    if grit:
+        b.add(at + 0.002, b.crunch(0.07, low, high, 26, 0.004, 0.024, 0.003), loud * grit)
+
+
+def bounce(ground, weight):
+    def made(seed):
+        """It lands, and at once touches the ground again with its other end."""
+        b, deep = Bench(0.62, seed), WEIGHTS[weight]
+        knock(b, 0, ground, deep, 1.0)
+        if ground != "soft":
+            knock(b, b.vary(0.030, 0.3), ground, deep * 1.12, 0.40, 0.7)
+        room = GROUNDS[ground][-1]
+        return (b.hall(room, 0.10) if room else b).y
+    return made
+
+
+def roll(ground, weight):
+    def made(seed):
+        """Once around: its lever side, and the ribs or the seam, one after the other."""
+        b, deep = Bench(0.24, seed), WEIGHTS[weight]
+        knock(b, 0, ground, deep * 1.05, 1.0, 0.45)
+        knock(b, b.vary(0.032, 0.25), ground, deep * 1.25, 0.45, 0.35)
+        low, high = (300, 1500) if ground in ("wood", "soft") else (900, 4200)
+        b.add(0, b.scrape(0.10, low * deep, high * deep, 210, 0.2), 0.20)
+        return b.y
+    return made
 
 
 def clank(seed):
@@ -108,6 +152,12 @@ def ring(seed):
 # How each is made, how many there are of it, and how loud.
 SOUNDS = {
     "pin": (pin, 2, 0.42), "pin_back": (pin_back, 2, 0.36), "lever": (lever, 3, 0.52), "throw": (throw, 3, 0.34),
-    "chosen": (chosen, 2, 0.26), "bounce": (bounce, 4, 0.55), "clank": (clank, 3, 0.55), "levelled": (levelled, 2, 0.85), "hiss": (hiss, 3, 0.40),
+    "chosen": (chosen, 2, 0.26), "clank": (clank, 3, 0.55), "levelled": (levelled, 2, 0.85), "hiss": (hiss, 3, 0.40),
     "blast": (blast, 4, 0.97), "blast_far": (blast_far, 3, 0.85), "ring": (ring, 1, 0.30),
 }
+for ground in GROUNDS:
+    # On soft ground there is less of it, but enough to be a warning.
+    share = 0.80 if ground == "soft" else 1.0
+    for weight in WEIGHTS:
+        SOUNDS[f"bounce_{ground}_{weight}"] = (bounce(ground, weight), 3, 0.90 * share)
+        SOUNDS[f"roll_{ground}_{weight}"] = (roll(ground, weight), 4, 0.60 * share)

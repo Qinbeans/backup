@@ -583,7 +583,6 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
             recoil: Recoil::default(),
             effects: Effects::default(),
             blasts: Blasts::default(),
-            warning: None,
             thrown,
             sight_hint: SightHint::default(),
             range_hint: SightHint::default(),
@@ -703,8 +702,6 @@ struct Playing {
     recoil: Recoil,
     effects: Effects,
     blasts: Blasts,
-    /// The marks for grenades that lie near.
-    warning: Option<Boxes>,
     /// What flies or lies there and has not gone off yet.
     thrown: Thrown,
     sight_hint: SightHint,
@@ -1600,7 +1597,7 @@ impl Playing {
                 | Event::GrenadeChosen { .. } => {
                     tracing::debug!(event = events::GRENADE_HANDLED, what = ?event);
                 }
-                Event::Bounced { .. } => {}
+                Event::Bounced { .. } | Event::Rolled { .. } => {}
                 Event::Beneath { is_under } => {
                     tracing::debug!(event = events::LAUNCHER_CHOSEN, is_under);
                 }
@@ -2233,11 +2230,6 @@ impl Playing {
                 pain::out(gone / GOES, red, width);
             }
         }
-        if let Some(boxes) = &mut self.warning {
-            let live = present.live.iter().flatten().copied();
-            let live = live.filter(|_| !is_open && !is_over);
-            blasts::warning::show(live, (eye, looking.yaw), self.time, boxes, width);
-        }
         let near = self.near();
         let is_searching = self.is_searching();
         let has_key = settings.keys.get(Action::Canted).is_some();
@@ -2391,7 +2383,6 @@ impl SceneBehavior for Playing {
         // What is drawn later is on top.
         self.before_the_eyes = Some(Boxes::new(scene, vision::BOXES));
         self.red = Some(Boxes::new(scene, 16));
-        self.warning = Some(Boxes::new(scene, blasts::warning::BOXES));
         self.body_boxes = Some(Boxes::new(scene, self.figure.most()));
         self.compass_boxes = Some(Boxes::new(scene, Compass::MOST));
         if let Some(Err(error)) = self.search.as_mut().map(|s| s.init(scene, &self.stage)) {

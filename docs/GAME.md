@@ -1114,7 +1114,9 @@ behind something, many at once, and doors that nobody wants to be the first thro
 - **A blast is strongest in the middle** and less further out. Walls, cars, trunks and crates are cover against it and against splinters. Splinters are like
   small shots, so armour stops them, but not the blast.
   In small rooms a blast is stronger.
-- **One that lies near is marked** on the screen, with the way it is, and is heard when it lands.
+- **One that lies near is heard,** and nothing on the screen tells of it: its lever pings off, it clinks where it lands and rattles as it rolls,
+  faster and louder the faster it is. Concrete rings, metal is bright, wood is dull, and on soil and grass it is soft and soon lies still. The heavy ones
+  sound deeper.
 - **It hurts everybody,** also whoever threw it and friends. The ears ring for a moment, and the view shakes, which can be turned off in the settings.
 - **Holding the key throws far,** a tap tosses it gently round a corner. It bounces and rolls. With the pin out, one can let the lever go first and wait, or put the pin
   back.

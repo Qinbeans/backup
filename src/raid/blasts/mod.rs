@@ -1,8 +1,6 @@
 //! What a blast does to whoever is near it and lives: the view shakes, and for a moment everything
 //! sounds far away. And what warns of one that is about to go off.
 
-pub mod warning;
-
 use backup_sim::explosives::{Burst, Explosive};
 use backup_sim::utils::vec3::Vec3;
 

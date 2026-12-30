@@ -628,3 +628,30 @@ fn whoever_got_away_from_one_does_not_just_stand_there() {
         assert!(longest < 125, "it did nothing for {longest} steps");
     }
 }
+
+/// How far one rolls on this, and how often it is heard on the way.
+fn rolls_on(block: Block) -> (f32, usize) {
+    let mut level = field();
+    level.fill([0, 0, 0], [120, 1, 120], block);
+    let mut raid = Raid::new(level, 1, &with([1, 0, 0]));
+    let (at, events) = throw(&mut raid, pitched(5.0), 6);
+    let mut speeds = events.iter().filter_map(|event| match event {
+        Event::Rolled { speed, surface, .. } => {
+            assert_eq!(*surface, block.surface());
+            Some(*speed)
+        }
+        _ => None,
+    });
+    let first = speeds.next().unwrap_or(0.0);
+    let rest: Vec<_> = speeds.collect();
+    assert!(rest.iter().all(|speed| *speed <= first));
+    let start = Vec3::new(30.0, 0.5, 30.0);
+    ((at - start).length(), rest.len())
+}
+
+#[test]
+fn it_rolls_further_on_concrete_than_on_soil() {
+    let (hard, soft) = (rolls_on(Block::Concrete), rolls_on(Block::Grass));
+    println!("concrete {hard:?}, grass {soft:?}");
+    assert!(hard.0 > soft.0 + 1.0 && hard.1 > 8 && soft.1 * 2 < hard.1);
+}
