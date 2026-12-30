@@ -1,7 +1,7 @@
 {
   "id": "level_iiia_insert",
   "name": "Level IIIA insert",
-  "description": "Thicker weave. Every pistol round and a slug, but no rifle.",
+  "description": "Thicker weave. Stops pistol rounds and slugs.",
   "price": 320,
   "tags": ["armour"],
   "model": "level_iiia_insert.vox",

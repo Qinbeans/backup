@@ -1,7 +1,7 @@
 {
   "id": "level_iv_plate",
   "name": "Level IV plate",
-  "description": "Ceramic, thick and heavy. Stops what is made to go through plates.",
+  "description": "Heavy ceramic. Stops armour piercing rounds.",
   "price": 1900,
   "tags": ["armour"],
   "model": "level_iv_plate.vox",
