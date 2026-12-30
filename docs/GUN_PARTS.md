@@ -568,7 +568,7 @@ part in each place is what the launcher comes with.
 - **The drum of the C11** is a magazine with three rounds. The other two are loaded one round at a time.
 - **Changed on purpose:** the launcher under the Mk4 and the Mk7. The real one is made for the rifle of its own maker and for a stock of its own, and
   that rifle is not in the game. Those two have a handguard that is wide and strong enough for it.
-- **Not in the game:** the bipod of the C11 stays folded, and there is no smoke. Enemies would have to look through it as badly as players do.
+- **Not in the game:** the bipod and the rear leg of the C11 stay folded, and there are no smoke rounds. Enemies would have to look through it as badly as players do.
 
 ## Second sights and leaning grips
 
