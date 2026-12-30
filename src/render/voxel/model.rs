@@ -118,11 +118,11 @@ impl Model {
         all
     }
 
-    /// Put a voxel somewhere.
-    #[cfg(test)]
+    /// Put a voxel somewhere. Nothing happens outside of it.
     pub fn paint(&mut self, cell: Cell, shade: Shade) {
-        let index = self.index(cell).unwrap();
-        self.voxels[index] = Some(shade);
+        if let Some(index) = self.index(cell) {
+            self.voxels[index] = Some(shade);
+        }
     }
 
     /// Left and right changed over.
@@ -190,7 +190,6 @@ impl Model {
     }
 
     /// Every colour in it.
-    #[cfg(test)]
     pub fn shades(&self) -> std::collections::BTreeSet<Shade> {
         self.voxels.iter().flatten().copied().collect()
     }

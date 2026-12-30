@@ -34,9 +34,9 @@ const PUFFS: f32 = 7.0;
 /// How many a second rise from a hot gun, at most.
 const WISPS: f32 = 14.0;
 const PALE: [[f32; 3]; 3] = [
-    [176.0, 174.0, 168.0],
-    [150.0, 148.0, 143.0],
-    [124.0, 122.0, 118.0],
+    [214.0, 214.0, 212.0],
+    [200.0, 200.0, 198.0],
+    [184.0, 184.0, 182.0],
 ];
 const SMOKE: [[f32; 3]; 3] = [[64.0, 60.0, 56.0], [48.0, 46.0, 44.0], [30.0, 30.0, 30.0]];
 /// Pictures of it in a second, as in games of that time.
@@ -79,6 +79,8 @@ struct Lick {
     is_smoke: bool,
     /// Smoke of a gun, which is paler.
     is_pale: bool,
+    /// The light of the place, for what does not shine by itself.
+    lit: [f32; 3],
     mesh: Mesh3D,
     from: Vec3,
     ahead: Vec3,
@@ -121,6 +123,7 @@ impl Flames {
                 mesh,
                 is_smoke: false,
                 is_pale: false,
+                lit: [1.0; 3],
                 from: Vec3::ZERO,
                 ahead: Vec3::ZERO,
                 way: 0.0,
@@ -154,6 +157,7 @@ impl Flames {
         let next = &mut self.all[self.next];
         (next.age, next.turned, next.cools) = (Some(0.0), turned, cools);
         (next.is_smoke, next.is_pale) = (false, false);
+        next.lit = [1.0; 3];
         next.lasts = 0.0;
         lick(next);
     }
@@ -216,8 +220,9 @@ impl Flames {
         });
     }
 
-    /// `delta` seconds of the smoke of a hot gun, which smokes this much, from 0 to 1.
-    pub fn wisp(&mut self, at: Vec3, much: f32, delta: f32) {
+    /// `delta` seconds of the smoke of a hot gun, which smokes this much: from 0 to 1, or more with a
+    /// silencer. `light` is that of the place.
+    pub fn wisp(&mut self, at: Vec3, much: f32, light: [f32; 3], delta: f32) {
         let come = WISPS * (0.3 + 0.7 * much);
         if self.rng.below(1000) as f32 >= come * delta * 1000.0 {
             return;
@@ -227,6 +232,7 @@ impl Flames {
             (lick.from, lick.ahead, lick.way) = (at, up.normalized(), 0.5);
             (lick.speed, lick.size) = (0.3, 0.3);
             (lick.is_smoke, lick.is_pale) = (true, true);
+            lick.lit = light;
         });
     }
 
@@ -291,7 +297,8 @@ impl Flames {
             let shade = ((part + lick.cools) * colors.len() as f32) as usize;
             let shade = colors[shade.min(colors.len() - 1)];
             // Half is neutral.
-            let [r, g, b] = shade.map(|channel| (channel / 2.0) as u8);
+            let lit = |i: usize| (shade[i] / 2.0 * lick.lit[i].min(1.2)) as u8;
+            let [r, g, b] = [lit(0), lit(1), lit(2)];
             lick.mesh.set_tint(Color::new(r, g, b, SHINES));
             lick.mesh.set_active((at - eye).length() > NEAR);
         }

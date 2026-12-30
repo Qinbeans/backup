@@ -12,6 +12,7 @@ mod gun;
 mod motion;
 mod plan;
 pub mod scope;
+pub mod silencer;
 pub mod smoke;
 #[cfg(test)]
 mod smooth;

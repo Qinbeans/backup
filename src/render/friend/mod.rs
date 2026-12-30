@@ -18,13 +18,14 @@ use super::body::{Body, Dress, Front};
 use super::creature::{FIRE, FLASHES, GLOW};
 use super::hands::CANTED_BY;
 use super::hands::flash::Flash;
-use super::hands::smoke::Heat;
+use super::hands::silencer::Silencer;
+use super::hands::smoke::{Heat, QUIET_MORE};
 use super::level::{Lights, to_color};
 use super::shaders::WorldShader;
 use super::vision::{Sees, warmth};
 use super::voxel::{self, MeshArrays};
 use crate::content::appearance::Appearance;
-use crate::content::models::Placed;
+use crate::content::models::{Placed, Shape};
 use crate::content::outfit::{Outfit, glows};
 use crate::content::pack::Shines;
 use crate::logging::events;
@@ -52,6 +53,8 @@ pub struct Shining {
 struct Armed {
     body: Body,
     front: Option<Front>,
+    /// Lies over the one on their gun while that glows.
+    silencer: Option<Silencer>,
     /// What is seen of it now, or was last.
     outfit: Outfit,
     /// Which of two names its meshes have. Those that come next have the other one, as these are
@@ -72,7 +75,8 @@ pub struct Friend {
     flash: Flash,
     /// How many shots they have fired, so that no two look the same, and the step of the last one.
     shots: (u32, Option<u64>),
-    heat: Heat,
+    /// Each gun keeps its own.
+    heat: [Heat; 2],
     /// The steps at which they were hit last, and died.
     hurt: Option<u64>,
     died: Option<u64>,
@@ -162,7 +166,7 @@ impl Friend {
             armed: [of(0)?, of(1)?],
             flash: Flash::new(&format!("friend {who}"), FIRE, camera, shader, manager)?,
             shots: (0, None),
-            heat: Heat::default(),
+            heat: Default::default(),
             hurt: None,
             died: None,
             pointed: Cell::new(None),
@@ -192,11 +196,21 @@ impl Friend {
             gun: outfit.gun.clone().filter(|_| front.is_some()),
             ..outfit.clone()
         };
+        let silencer = shown.gun.as_ref().map(|gun| {
+            let around = (camera, shader, manager);
+            Silencer::new(&name, gun, &Shape::of_gun(gun)?, around)
+        });
+        let silencer = silencer.transpose().unwrap_or_else(|error| {
+            let error = format!("{error:#}");
+            tracing::warn!(event = events::DETAILS_MISSING, who, error);
+            None
+        });
         let body = Body::new(Dress::of(&shown, &name, 1.0)?, None, &add)?;
         pose::check(&body.shape)?;
         Ok(Armed {
             body,
             front,
+            silencer: silencer.flatten(),
             outfit,
             second,
         })
@@ -217,6 +231,9 @@ impl Friend {
             for mesh in armed.body.meshes() {
                 camera.remove(mesh);
             }
+            for mesh in armed.silencer.iter().flat_map(Silencer::nodes) {
+                camera.remove(mesh);
+            }
             let next = (place, !armed.second);
             *armed = Self::armed(self.who, next, appearance, (camera, shader, manager))?;
         }
@@ -230,7 +247,10 @@ impl Friend {
                 self.shots = (self.shots.0.wrapping_add(1), Some(step));
                 let armed = self.armed.get(usize::from(*weapon));
                 let front = armed.and_then(|armed| armed.front.as_ref());
-                self.heat.fire(1, front.is_some_and(|front| front.shells));
+                let shells = front.is_some_and(|front| front.shells);
+                if let Some(heat) = self.heat.get_mut(usize::from(*weapon)) {
+                    heat.fire(1, shells);
+                }
             }
             Event::Hurt { wound, .. } | Event::Hobbled { wound } | Event::Fell { wound } => {
                 self.hurt = Some(step);
@@ -247,7 +267,10 @@ impl Friend {
         self.pointed.set(None);
         self.hand.set(None);
         self.flash.hide();
-        self.armed.iter().for_each(|armed| armed.body.hide());
+        for armed in &self.armed {
+            armed.body.hide();
+            armed.silencer.iter().for_each(Silencer::hide);
+        }
     }
 
     /// `time` is in seconds.
@@ -261,6 +284,8 @@ impl Friend {
         let out = usize::from(player.hands.out()).min(1);
         let armed = &self.armed[out];
         self.armed[1 - out].body.hide();
+        let put_away = self.armed[1 - out].silencer.iter();
+        put_away.for_each(Silencer::hide);
         let [yaw, pitch] = moment.looks();
         let has_gun = armed.front.is_some();
         let seen = Seen {
@@ -313,8 +338,13 @@ impl Friend {
         });
         self.pointed.set(pointed);
         let Some((front, pointed)) = armed.front.as_ref().zip(pointed) else {
+            armed.silencer.iter().for_each(Silencer::hide);
             return self.flash.hide();
         };
+        if let Some(silencer) = &armed.silencer {
+            let light = lit(pointed.muzzle, "silencer");
+            silencer.show_over(pointed.grip, self.heat[out].glows(), light);
+        }
         let (number, last) = self.shots;
         let is_new = |at: u64| step.saturating_sub(at) < u64::from(FLASHES);
         let fires = front.flashes && last.is_some_and(is_new);
@@ -346,11 +376,16 @@ impl Friend {
         Some((Explosive::Grenade(throwing.kind), at))
     }
 
-    /// Where their gun smokes and how much, if it was fired too quickly and is shown. To be asked once
-    /// for each picture, `delta` seconds after the last.
-    pub fn smokes(&mut self, delta: f32) -> Option<(Vec3, f32)> {
-        self.heat.cool(delta);
-        Some((self.pointed.get()?.muzzle, self.heat.smokes()?))
+    /// Where their gun smokes and how much, if it was fired too quickly and is shown. A silencer makes
+    /// that more than one. `out` is the gun in their hands. To be asked once for each picture, `delta`
+    /// seconds after the last.
+    pub fn smokes(&mut self, out: usize, delta: f32) -> Option<(Vec3, f32)> {
+        self.heat.iter_mut().for_each(|heat| heat.cool(delta));
+        let out = out.min(1);
+        let is_quiet = self.armed[out].silencer.is_some();
+        let much = self.heat[out].smokes(is_quiet)?;
+        let more = if is_quiet { QUIET_MORE } else { 1.0 };
+        Some((self.pointed.get()?.muzzle, much * more))
     }
 
     /// Where their shots come out, also while nothing is drawn of them.

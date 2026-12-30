@@ -11,6 +11,7 @@ use super::flash::{self, Flash};
 use super::motion::Belongs;
 use super::plan::{LAUNCHES, Plan, Planned, VOXEL, is_seen};
 use super::scope::{self, Lens};
+use super::silencer::Silencer;
 use super::smoke::Smoke;
 use crate::content::pack::CANTED;
 use crate::content::{kit, pack};
@@ -41,8 +42,10 @@ pub struct Gun {
     flash: Flash,
     casings: Casings,
     smoke: Smoke,
+    silencer: Option<Silencer>,
     /// Where its muzzle was shown last.
     muzzle: Option<Vec3>,
+    port: Option<Vec3>,
     carry: Carry,
 }
 
@@ -57,8 +60,18 @@ impl Gun {
     ) -> Result<Self> {
         let plan = Plan::new(gun)?;
         let own = format!("{number} {}", gun.folder);
+        let around = (camera, shader, manager);
+        let silencer = Silencer::new(&own, gun, &plan.shape, around)?;
+        let is_quiet = silencer.is_some();
         let mut parts = Vec::new();
         for planned in &plan.parts {
+            // That is drawn by itself.
+            if silencer
+                .as_ref()
+                .is_some_and(|own| own.piece == planned.piece)
+            {
+                continue;
+            }
             let arrays = planned.model.whole(VOXEL, planned.origin);
             for (i, arrays) in arrays.iter().enumerate() {
                 let name = format!("{} on {own} {i}", planned.name);
@@ -89,8 +102,10 @@ impl Gun {
             lens: None,
             flash: Flash::new(&own, flash::NEAR, camera, shader, manager)?,
             casings: Casings::new(&own, plan.throws_shells, camera, shader, manager)?,
-            smoke: Smoke::new(&own, camera, shader, manager)?,
+            smoke: Smoke::new((&own, is_quiet), camera, shader, manager)?,
+            silencer,
             muzzle: None,
+            port: None,
             carry: Carry::default(),
             plan,
         })
@@ -122,6 +137,11 @@ impl Gun {
             part.mesh.set_tint(tint);
             let is_seen = is_seen(part.belongs, part.sizes.as_deref(), carried.magazine);
             part.mesh.set_active(is_seen);
+        }
+        if let Some(silencer) = &self.silencer {
+            let placed = carried.placed[silencer.piece];
+            let at = in_hand(&self.plan.shape, carried.held, placed);
+            silencer.show(at, self.smoke.glows(), tint);
         }
         let is_canted = eye.canted > 0.5;
         let magnified = match self.plan.magnifier {
@@ -170,6 +190,7 @@ impl Gun {
         if let (Some(shot), Some(port)) = (ejects, self.plan.point("port")) {
             self.casings.throw(carried.held.put(port), shot);
         }
+        self.port = self.plan.point("port").map(|port| carried.held.put(port));
         self.casings.update(delta);
         self.casings.show(tint);
         let ahead = carried.held.turn.turn(Vec3::new(0.0, 0.0, -1.0));
@@ -196,13 +217,14 @@ impl Gun {
     /// Show the smoke of it once it is too hot. The view has turned by `turned` in these `delta`
     /// seconds.
     pub fn smoke(&mut self, turned: Rotation, aimed: f32, delta: f32, tint: Color) {
-        self.smoke.update(self.muzzle, aimed, turned, delta);
+        self.smoke
+            .update([self.muzzle, self.port], aimed, turned, delta);
         self.smoke.show(tint);
     }
 
     /// It is not in the hands for `delta` seconds.
     pub fn cool(&mut self, delta: f32) {
-        self.smoke.update(None, 0.0, Rotation::NONE, delta);
+        self.smoke.update([None; 2], 0.0, Rotation::NONE, delta);
     }
 
     /// Where something is that is on the same piece as a named point, and in metres from the
@@ -272,6 +294,7 @@ impl Gun {
         let parts = self.parts.iter().map(|part| &part.mesh);
         let rest = self.casings.nodes().chain(self.smoke.nodes());
         let rest = rest.chain([self.flash.node()]);
+        let rest = rest.chain(self.silencer.iter().flat_map(Silencer::nodes));
         for node in parts.chain(rest) {
             camera.remove(node);
         }
@@ -280,6 +303,9 @@ impl Gun {
     pub fn hide(&mut self) {
         for part in &self.parts {
             part.mesh.set_active(false);
+        }
+        if let Some(silencer) = &self.silencer {
+            silencer.hide();
         }
         self.reticle = None;
         self.lens = None;

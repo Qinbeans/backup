@@ -1940,9 +1940,12 @@ impl Playing {
         for shell in &self.shells {
             self.flames.trail(shell.at(now.step), delta);
         }
-        for (_, friend) in &mut self.friends {
-            if let Some((at, much)) = friend.smokes(delta) {
-                self.flames.wisp(at, much, delta);
+        for (who, friend) in &mut self.friends {
+            let member = now.players.get(*who);
+            let out = member.map_or(0, |member| usize::from(member.player.hands.out()));
+            if let Some((at, much)) = friend.smokes(out, delta) {
+                let light = self.lights.at(at, Vec3::new(0.0, 1.0, 0.0));
+                self.flames.wisp(at, much, light, delta);
             }
         }
         for (enemy, creature) in now.enemies.iter().zip(&self.creatures) {
