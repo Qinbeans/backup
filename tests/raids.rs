@@ -4,7 +4,7 @@ use backup::content::cast::Cast;
 use backup::content::kit::Kit;
 use backup::content::{maps, placeholders};
 use backup_sim::STEP_RATE;
-use backup_sim::enemies::Faction;
+use backup_sim::enemies::{Enemy, Faction, Role};
 use backup_sim::health::Armour;
 use backup_sim::level::Paths;
 use backup_sim::player::BODY;
@@ -158,8 +158,14 @@ fn play(map: &str, chance: u64, leaves: bool) -> (Vec<Played>, Vec<Event>) {
                     let wave = all.last_mut().unwrap();
                     wave.seconds = ((now.step - began) / u64::from(STEP_RATE)) as u32;
                     wave.came = now.enemies.iter().flatten().count();
-                    // Deer are of no wave.
-                    wave.left = alive().filter(|one| !one.is_game()).count();
+                    // Deer are of no wave, and no wave waits for a boss who keeps to a place, and their guards.
+                    let guards = |one: &Enemy| {
+                        let stalks = one.kind().stalks;
+                        stalks.is_some_and(|stalks| matches!(stalks.role, Role::Guard { .. }))
+                    };
+                    let is_kept = alive().any(|one| one.kind().keeps > 0);
+                    let stays = |one: &Enemy| one.kind().keeps > 0 || is_kept && guards(one);
+                    wave.left = alive().filter(|one| !one.is_game() && !stays(one)).count();
                 }
                 Event::PortalClosed | Event::FloodComes | Event::Escaped => {}
                 _ => continue,
