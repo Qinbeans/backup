@@ -175,8 +175,9 @@ mod tests {
                         assert!(least < 0.05, "{} {clip} {i}: {least}", npc.id);
                     }
                 }
-                // Whoever gallops is in the air in between.
-                let least = if npc.is_game() && clip == "run" { 5 } else { 8 };
+                // Whoever gallops, or runs in long bounds, is in the air in between.
+                let bounds = clip == "run" && (npc.is_game() || stride > 1.0);
+                let least = if bounds { 5 } else { 8 };
                 assert!(stood >= least, "{} {clip} stands {stood} times", npc.id);
             }
         }

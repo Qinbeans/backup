@@ -1,7 +1,7 @@
 {
   "_": "What those who come with the Engineer share. Each has a file of its own beside this folder that extends it. They hunt as guards, and as he keeps to a place they stand before him, do not get out of the way when they are hit, and all of them run at whoever has hurt him badly. See ../elite_raider/elite_raider.json for the rest.",
   "abstract": true,
-  "name": "The Engineer's worker",
+  "name": "Engineer's worker",
   "experience": 400,
   "faction": "raiders",
   "model": "engineer_guard/engineer_guard.rig.json",

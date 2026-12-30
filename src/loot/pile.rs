@@ -446,7 +446,10 @@ mod tests {
                 pile.fill(&npc_has, &catalogue).unwrap();
                 for thing in &all {
                     let kind = placeholders::kind(&thing.item).unwrap();
-                    let is_it = |(there, _): &(String, u16)| there == kind;
+                    // A magazine that is filled with one kind of round is a kind of its own.
+                    let filled = format!("{kind}_");
+                    let is_filled = |it: &str| !thing.pattern.is_empty() && it.starts_with(&filled);
+                    let is_it = |(it, _): &(String, u16)| it == kind || is_filled(it);
                     let wanted = all.iter().filter(|other| other.item == thing.item).count();
                     let there = kinds(&pile).into_iter().filter(is_it).count();
                     assert!(

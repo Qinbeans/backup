@@ -712,7 +712,7 @@ All of them are people, but for the UGVs, which somebody built in the works. Eac
 | **Raw Tank** | A boss, only in the Quarry. The bucket of a digger before him stops nearly all from the front. Within 6.5 metres he puts it aside and rams a rock drill into the ground: a shock runs 9 metres along it, 32 degrees to each side, hurts a leg and throws the eye off the sights. Whoever is right before him gets the bucket, and whoever is beside or behind him within 3.6 metres his foot: a shock all around him, 4.8 metres far | Air rushes and the drill hammers for 1.1 seconds first. Get aside, away, behind something, up on anything, or jump. He lifts his foot for 0.8 seconds before he stamps, so step back or jump then, too. Until he has the drill out again, 2.4 seconds later, nothing covers him. The red tank on his back takes twice as much, also from the side. After 700 it breaks: it hisses, he cannot drill any more, and strikes and turns slower |
 | **Dean** | The boss of the Moor, a man of normal size. Follows one player out of sight, waits until they stand still, load, treat a wound or shoot, fires once, and is gone within a second and a half. Hardly ever misses, and nobody hears his rifle from afar | A low whistle that falls: he has seen you. A glint: get out of the open. The crack goes past from where he was. Do not run there, he is gone: cut him off, follow his prints, hit his legs. Good armour lives through the first shot, and not through many |
 | **The Engineer** | The boss of the Dam, in the turbine hall. Fires slugs, five in a row. When somebody stands on metal or wet floor he rams a rod into the ground: 1.6 seconds of rising hum and sparks, then all gratings, stairs, machines and puddles are live for 2.4 seconds | Get on dry tiles, or jump. The coils on his back are his weak spot, and once they are broken there is no more current. Half a mask and the apron stop a part of a hit. He goes no further than 24 metres from his place |
-| **The Engineer's workers** | Four, with welded plates and visors, and the guns of elites. They stand between him and you, and do not hide when hit | Thin them out from afar. Once he has less than a third left all of them run at you |
+| **Engineer's workers** | Four, with welded plates and visors, and the guns of elites. They stand between him and you, and do not hide when hit | Thin them out from afar. Once he has less than a third left all of them run at you |
 
 - **Bosses are as large as the map allows.** The player is 1.8 metres. In the Forest a boss is 3.45, nearly
   twice that; at 3.6 he gets to little more than half of the places. The factory's doors are 2.5 metres high, so there he
@@ -723,8 +723,9 @@ All of them are people, but for the UGVs, which somebody built in the works. Eac
   after that only if they were killed. Then the guards who were killed come again as well, and all of them have everything again.
   The bodies stay where they lie. The screen says so both times.
 - **All that a boss and their guards wear, hold and carry is on their bodies,** always. Only armour that was shot away is gone.
-- **One boss belongs to one map** (asked for, since 0.8.0): the Breaker to the Factory, the Gunner to the Forest, Rick to Carpathia, and
-  Raw Tank to the Quarry. Each comes with the fifth and the tenth wave. Elite raiders come where a boss of another map had been.
+- **One boss belongs to one map** (asked for, since 0.8.0): the Breaker to the Factory, the Gunner to the Forest, Rick to Carpathia,
+  Raw Tank to the Quarry, the Engineer to the Dam, and Dean to the Moor. Each comes with the fifth and the tenth wave, and
+  Dean is there from the start. Elite raiders come where a boss of another map had been.
 - **All of them have guards:** three for the Breaker, and four for the others. The Breaker's fight from close by, with a Saba, a Giselle and a HYNA, the Gunner's from further
   off, with a Mk4, a Mk7, a HYNA and a Giselle, and Rick's have a Shaft, a K47 and a K74. They stay near him, get behind something, go round to the sides, and
   run at whoever loads or treats a wound.

@@ -83,7 +83,9 @@ pub const NAME: &str = "raid";
 /// How much of the usual field of view is left while aiming.
 const CLOSER: f32 = 0.72;
 /// So far around whoever plays one sees current jump out of a floor, in metres.
-const SPARKS: f32 = 7.0;
+const SPARKS: f32 = 6.0;
+/// So many places are looked at for one of them, as most floors are not live.
+const TRIES: usize = 8;
 
 /// Degrees that the view tilts when leaning over all the way.
 const ROLL: f32 = 10.0;
@@ -638,6 +640,15 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
     }
     scene.add(&in_glass);
     scene
+}
+
+/// The floor under or a little over a place. Shots get through a grating, so it is looked for block by block.
+fn floor_near(level: &Level, at: Vec3) -> Option<Vec3> {
+    let highest = (at.y / BLOCK_SIZE).round() * BLOCK_SIZE + 1.0;
+    let is_solid = |y: f32| level.block_at(Vec3::new(at.x, y, at.z)).is_solid();
+    let mut floors = (0..6_u8).map(|n| highest - f32::from(n) * BLOCK_SIZE);
+    let y = floors.find(|y| is_solid(y - 0.1) && !is_solid(y + 0.1))?;
+    Some(Vec3::new(at.x, y, at.z))
 }
 
 /// The floor at a place that is the nearest to `near` in height.
@@ -1917,19 +1928,22 @@ impl Playing {
             if let Some(current) = attack.current {
                 // As a warning there are few of them, and then all that is live around the one who plays spits.
                 let much = match enemy.mood {
-                    Mood::Bracing => 0.3,
-                    Mood::Quaking => 1.0,
+                    Mood::Bracing => 0.8,
+                    Mood::Quaking => 5.0,
                     _ => 0.0,
                 };
                 let near = now.players[self.me].position;
+                let level = self.raid.level();
                 for _ in 0..self.flames.clouds(delta * much) {
-                    let mut off = || self.flames.aside() * SPARKS;
-                    let over = near + Vec3::new(off(), 1.2 + off() * 0.4, off());
-                    let level = self.raid.level();
-                    let ground = level.first_hit(over, Vec3::new(0.0, -1.0, 0.0)).at;
-                    let is_near = (ground - enemy.position).length() <= current.reach;
-                    if is_near && is_live(level, ground) {
-                        self.flames.spark(ground);
+                    let mut tries = (0..TRIES).map(|_| {
+                        let mut off = || self.flames.aside() * SPARKS;
+                        floor_near(level, near + Vec3::new(off(), 0.0, off()))
+                    });
+                    let is_met = |at: &Vec3| {
+                        (*at - enemy.position).length() <= current.reach && is_live(level, *at)
+                    };
+                    if let Some(at) = tries.by_ref().flatten().find(is_met) {
+                        self.flames.spark(at);
                     }
                 }
             }

@@ -253,7 +253,7 @@ impl Flames {
         let speed = 5.0 + 3.0 * self.about();
         self.add(|lick| {
             (lick.from, lick.ahead, lick.way) = (at, to.normalized(), 0.5);
-            (lick.speed, lick.size, lick.of) = (speed, 0.5, Of::Spark);
+            (lick.speed, lick.size, lick.of) = (speed, 0.45, Of::Spark);
         });
     }
 
