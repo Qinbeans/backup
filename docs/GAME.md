@@ -281,6 +281,8 @@ part of the game. The sizes and the rest are a proposal.
 - **The chamber has its own entries in that list**: "Clear the chamber" gives its round back, and "Chamber" puts one
   round in, so a full magazine and one more are possible. A gun that was cleared stays so until its owner works it or
   reloads. In a raid either takes about a second, and any click ends it.
+- **"Unload" on a gun** takes its magazine out, with the rounds still in it, and then the round out of its chamber. In a
+  raid that takes as long as both by themselves. Without room for all of it, the gun stays as it was.
 - **Parts change a gun's size**, and so does folding the stock, decided. Folding is free and can be
   done anywhere, also in a raid: with Control and F for the gun in the hands, and with a right click
   in the stash and the backpack. It only unfolds where there is room for it. A gun stays as it was left.

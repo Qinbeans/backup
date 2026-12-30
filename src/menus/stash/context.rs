@@ -55,6 +55,8 @@ pub enum Choice {
     LoadMix(Layers),
     /// Take the rounds out of it.
     Unload,
+    /// Take the magazine out of a gun, with its rounds, and the round out of its chamber.
+    UnloadGun,
     /// One round of this kind into its chamber.
     Chamber(String),
     /// Take the round out of its chamber.
@@ -112,7 +114,13 @@ impl Context {
         if has_window || Shown::is_there(&packed.item.kind) {
             add(Choice::Inspect, "Inspect");
         }
-        if work::can_be_filled(id, stash, catalogue) {
+        let has_magazine = stash.magazine_in(id, catalogue).is_some();
+        let has_tube = work::can_be_filled(id, stash, catalogue);
+        let is_loaded = has_magazine || packed.item.chamber.is_some();
+        if !has_tube && is_loaded && !fixed.contains(&id) {
+            add(Choice::UnloadGun, "Unload");
+        }
+        if has_tube {
             let rounds = stash.rounds_for(id, fixed, catalogue);
             let load = |(kind, count): (String, _)| {
                 let words = format!("Load {} ({count})", placeholders::looks(&kind).name);
@@ -137,7 +145,8 @@ impl Context {
         if let Some((choice, words)) = one_of(chambers.collect(), "Chamber a round  >") {
             add(choice, &words);
         }
-        if packed.item.chamber.is_some() {
+        // Alone in a gun, that is what unloading it does.
+        if packed.item.chamber.is_some() && (has_magazine || has_tube) {
             add(Choice::Clear, "Clear the chamber");
         }
         let packs = stash.clone().stow(id, catalogue).is_ok();
@@ -388,6 +397,7 @@ impl Choice {
             | Self::Inspect
             | Self::Open
             | Self::Mix
+            | Self::UnloadGun
             | Self::More(_)
             | Self::LoadMix(_)
             | Self::Which(_)

@@ -1,3 +1,5 @@
+mod unload;
+
 use std::collections::BTreeSet;
 
 use backup_sim::stash::{Catalogue, Grid, Id, Packed, Place, Refusal, Stash};
@@ -508,9 +510,13 @@ impl Drag {
             let Some(deed) = swap.update(delta) else {
                 return false;
             };
+            let then = swap.then.take();
             self.swap = None;
             // Meanwhile a reload that had begun may have changed what there is.
             let done = self.act(deed, stash, catalogue).is_ok();
+            if let Some(then) = then.filter(|_| done) {
+                self.work_on(Work::new(then), stash, catalogue);
+            }
             tracing::debug!(event = events::SWAP_DONE, done);
             return done;
         }
@@ -821,6 +827,9 @@ impl Drag {
             return false;
         };
         if matches!(
+        if choice == Choice::UnloadGun {
+            return self.unload(id, stash, all);
+        }
             choice,
             Choice::Load(_) | Choice::Unload | Choice::Chamber(_) | Choice::Clear
         ) {
