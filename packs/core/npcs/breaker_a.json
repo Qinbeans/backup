@@ -2,7 +2,7 @@
   "_": "A boss. See breaker_b.json: this one is less tall, so that there is no room in the Factory that he does not get into.",
   "id": "breaker_a",
   "name": "Breaker",
-  "experience": 250,
+  "experience": 500,
   "model": "breaker/breaker.rig.json",
   "sounds": "breaker/sounds",
   "voxel": 0.0285,
@@ -17,12 +17,12 @@
     {"item": "core:red_dot", "loot": 25}
   ],
   "health": {
-    "head": 260,
-    "torso": 620,
-    "left_arm": 180,
-    "right_arm": 180,
-    "left_leg": 230,
-    "right_leg": 230
+    "head": 520,
+    "torso": 1240,
+    "left_arm": 360,
+    "right_arm": 360,
+    "left_leg": 460,
+    "right_leg": 460
   },
   "limbs": {
     "head": ["head"],

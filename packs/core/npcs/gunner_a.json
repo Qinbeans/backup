@@ -2,7 +2,7 @@
   "_": "A boss. See gunner_b.json: this one is less tall, so that there is no room in the Factory that he does not get into.",
   "id": "gunner_a",
   "name": "Gunner",
-  "experience": 300,
+  "experience": 600,
   "model": "gunner/gunner.rig.json",
   "sounds": "gunner/sounds",
   "voxel": 0.0285,
@@ -23,12 +23,12 @@
     {"item": "core:silentco_hider", "loot": 20}
   ],
   "health": {
-    "head": 200,
-    "torso": 620,
-    "left_arm": 180,
-    "right_arm": 180,
-    "left_leg": 215,
-    "right_leg": 215
+    "head": 400,
+    "torso": 1240,
+    "left_arm": 360,
+    "right_arm": 360,
+    "left_leg": 430,
+    "right_leg": 430
   },
   "limbs": {
     "head": ["head", "helmet"],

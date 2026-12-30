@@ -2,7 +2,7 @@
   "_": "A boss. See bandit_a.json, ugv_saw.json and welder.json for the rest. charges: how he runs somebody down, from as near and as far away as from and to. He braces for wind_up_ms before that, can hardly turn, and is dazed if a wall ends it.",
   "id": "breaker_b",
   "name": "Breaker",
-  "experience": 350,
+  "experience": 700,
   "model": "breaker/breaker.rig.json",
   "sounds": "breaker/sounds",
   "voxel": 0.0405,
@@ -20,12 +20,12 @@
     {"item": "core:shurfire_hush", "loot": 20}
   ],
   "health": {
-    "head": 320,
-    "torso": 800,
-    "left_arm": 230,
-    "right_arm": 230,
-    "left_leg": 290,
-    "right_leg": 290
+    "head": 640,
+    "torso": 1600,
+    "left_arm": 460,
+    "right_arm": 460,
+    "left_leg": 580,
+    "right_leg": 580
   },
   "limbs": {
     "head": ["head"],
