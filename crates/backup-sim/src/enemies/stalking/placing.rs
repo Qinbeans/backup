@@ -10,6 +10,9 @@ use crate::utils::vec3::Vec3;
 /// How far from every player at least, in metres, and from others who hunt.
 const AWAY: f32 = 130.0;
 const APART: f32 = 95.0;
+/// Whoever is after one player for as long as it takes begins further from all of them than these, the first if
+/// there is such a place.
+const FAR_OFF: [f32; 3] = [380.0, 280.0, AWAY];
 /// Whoever is further than this may be seen from where the player is, if there is no other place.
 const FAR: f32 = 240.0;
 /// So many places are drawn.
@@ -54,6 +57,21 @@ impl Enemy {
                 let mut drawn = drawn.filter(|at| away(at) > GAME_AWAY);
                 let hidden = |at: &Vec3| is_hidden(*at);
                 drawn.find(|at| away(at) > AWAY || hidden(at))
+            }
+            None if role == Some(Role::Stalker) && !level.arrivals.places.is_empty() => {
+                let places = &level.arrivals.places;
+                let drawn = (0..DRAWN).filter_map(|_| {
+                    paths.stands(places[rng.below(places.len() as u32) as usize], 1.2)
+                });
+                let drawn: Vec<Vec3> = drawn.collect();
+                let from = |far: f32| {
+                    let mut drawn = drawn.iter().copied();
+                    drawn.find(|at| nearest(players, *at) > far && is_hidden(*at))
+                };
+                let all = || drawn.iter().copied();
+                let away = |at: &Vec3| nearest(players, *at);
+                let furthest = || all().max_by(|a, b| away(a).total_cmp(&away(b)));
+                FAR_OFF.into_iter().find_map(from).or_else(furthest)
             }
             None => {
                 let is_sniper = role == Some(Role::Sniper);

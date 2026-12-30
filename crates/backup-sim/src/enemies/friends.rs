@@ -179,7 +179,9 @@ impl Struck {
             return;
         };
         let side = Side::hit(self.direction, enemy.facing);
+        let before = enemy.health;
         let wound: Wound = part.hurt(&mut enemy.health, side, self.damage, self.penetration);
+        let wound = enemy.keeps_a_rest(&before, wound);
         enemy.is_hit_by(by, self.at, wound, events);
     }
 }
@@ -193,7 +195,9 @@ impl Blow {
         let direction = enemy.position - by.position;
         let side = Side::hit(direction, enemy.facing);
         let limb = self.region.hit(direction, enemy.facing, self.chance);
+        let before = enemy.health;
         let wound = (enemy.health).hurt(limb, side, self.damage, self.penetration);
+        let wound = enemy.keeps_a_rest(&before, wound);
         enemy.is_hit_by(by, enemy.middle(), wound, events);
     }
 }

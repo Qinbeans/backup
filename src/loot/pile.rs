@@ -350,6 +350,7 @@ mod tests {
             "bandit_e",
             "breaker_a",
             "breaker_b",
+            "dean",
             "elite_raider_giselle",
             "elite_raider_hyna",
             "elite_raider_mk4",

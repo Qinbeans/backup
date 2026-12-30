@@ -290,6 +290,7 @@ enum Hunting {
     Sniper,
     Hunter,
     Elite,
+    Stalker,
     Guard,
     Leader,
 }
@@ -843,6 +844,7 @@ impl Npc {
                 Hunting::Sniper => Role::Sniper,
                 Hunting::Hunter => Role::Hunter,
                 Hunting::Elite => Role::Elite,
+                Hunting::Stalker => Role::Stalker,
                 Hunting::Guard => Role::Guard { keeps },
                 Hunting::Leader => {
                     let lobs = self.attack.lobs.context("attack.lobs: for leaders")?;

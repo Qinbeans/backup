@@ -46,9 +46,9 @@ fn is_far(enemy: &Enemy) -> bool {
     enemy.kind().attack.hits.is_some() && enemy.kind().attack.reach > FAR
 }
 
-/// Of those who stalk only a sniper has one, the others go by their eyes alone.
+/// Of those who stalk only a sniper and a stalker have one, the others go by their eyes alone.
 fn has_scope(enemy: &Enemy) -> bool {
-    let has_none = |stalks: Stalks| stalks.role != Role::Sniper;
+    let has_none = |stalks: Stalks| !matches!(stalks.role, Role::Sniper | Role::Stalker);
     is_far(enemy) && !enemy.kind().stalks.is_some_and(has_none)
 }
 

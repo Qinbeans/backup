@@ -7,7 +7,8 @@
       {"of": ["core:sniper"], "count": 7},
       {"of": ["core:hunter"], "count": 6, "together": 2},
       {"of": ["core:hunter", "core:hunter_quiet", "core:hunter_b"], "count": 2},
-      {"of": ["core:hind", "core:hind", "core:hind", "core:stag"], "count": 8, "together": 4}
+      {"of": ["core:hind", "core:hind", "core:hind", "core:stag"], "count": 8, "together": 4},
+      {"of": ["core:dean"], "count": 1}
     ],
     "again_s": 200
   },

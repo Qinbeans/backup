@@ -27,7 +27,7 @@ from machines import MACHINES
 from muffled import muffled
 from npcs import STEPS as NPC_STEPS
 from npcs import DEER, WELDER, portal_hum, portal_open, portal_through, round_click, rustle, swarm
-from people import BANDIT, HUNTER, RAIDER, WORKER
+from people import BANDIT, DEAN, HUNTER, RAIDER, WORKER
 from people import STEPS as PEOPLE_STEPS
 from pressed import pressed
 from quiet import SOUNDS as QUIET
@@ -71,7 +71,7 @@ def main(out):
     for kind, loud in (("brass", 0.30), ("shell", 0.28)):
         for k in range(3):
             save(out / "sounds/cases", f"{kind}_{k + 1}", case(kind, seed(kind, k)), loud)
-    for npc, sounds in (("bandit", BANDIT), ("raider", RAIDER), ("hunter", HUNTER), ("worker", WORKER), ("welder", WELDER), ("deer", DEER), *BOSSES.items(), *MACHINES.items()):
+    for npc, sounds in (("bandit", BANDIT), ("raider", RAIDER), ("hunter", HUNTER), ("dean", DEAN), ("worker", WORKER), ("welder", WELDER), ("deer", DEER), *BOSSES.items(), *MACHINES.items()):
         for name, (make, count, loud) in sounds.items():
             for k, n in enumerate(names(name, count)):
                 told = (seed(npc, name, k), k)[: len(signature(make).parameters)]
@@ -79,7 +79,7 @@ def main(out):
     for npc, (make, count, loud) in (NPC_STEPS | PEOPLE_STEPS | BOSS_STEPS).items():
         for k, n in enumerate(names("step", count)):
             save(out / f"npcs/{npc}/sounds", n, make(seed(npc, "step", k), k), loud)
-    for folder, sounds, masked in (("sounds/injuries", INJURIES, False), ("npcs/welder/sounds", MASKED, True), *((f"npcs/{one}/sounds", MASKED, False) for one in ("bandit", "raider", "hunter"))):
+    for folder, sounds, masked in (("sounds/injuries", INJURIES, False), ("npcs/welder/sounds", MASKED, True), *((f"npcs/{one}/sounds", MASKED, False) for one in ("bandit", "raider", "hunter", "dean"))):
         for name, (make, count, loud) in sounds.items():
             for k, n in enumerate(names(name, count)):
                 save(out / folder, n, make(seed("injuries", masked, name, k), masked), loud)

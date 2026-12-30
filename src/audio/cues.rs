@@ -29,6 +29,10 @@ const SNEAKS: f32 = 0.3;
 const GUN_FAR: f32 = 18.0;
 const PORTAL_FAR: f32 = 26.0;
 const BEYOND: f32 = 0.09;
+/// What a stalker lets one hear of them: the whistle when they have seen somebody comes from this far off, in metres,
+/// and the crack of a round that is faster than sound from right beside one, on the side that they shot from.
+const WHISTLES: f32 = 22.0;
+const CRACKS: f32 = 6.0;
 /// Up to how far off a shot through a silencer is heard as well as an open one is, and from where
 /// on not at all, in metres.
 const SLAPS: [f32; 2] = [60.0, 130.0];
@@ -264,6 +268,17 @@ fn others(me: u8, before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cu
                 let runs = enemy.is_some_and(|enemy| enemy.mood == Mood::Hunting);
                 if matches!(did, Did::Stepped { .. }) && enemy.is_some_and(Enemy::grunts) {
                     add(Source::Enemy(who), "grunt", mouth(who));
+                }
+                let lurks = enemy.is_some_and(Enemy::lurks);
+                let ears = now.players[me].eye();
+                if lurks && did == Did::Fired {
+                    let at = carried(ears, at, CRACKS);
+                    add(Source::Enemy(who), "crack", Some(at));
+                }
+                if lurks && did == Did::Noticed {
+                    let at = carried(ears, at, WHISTLES);
+                    add(Source::Enemy(who), "notice", Some(at));
+                    continue;
                 }
                 let (source, name) = match did {
                     Did::Noticed => (Source::Enemy(who), "notice"),

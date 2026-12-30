@@ -261,6 +261,12 @@ impl Hands {
             || self.held == CHECK_AFTER
     }
 
+    /// Whether a magazine or shells are on their way into the gun.
+    pub(crate) fn is_loading(&self) -> bool {
+        let loads = |stage| matches!(stage, Stage::MagazineOut | Stage::MagazineIn | Stage::Shell);
+        self.doing.is_some_and(|doing| loads(doing.stage))
+    }
+
     /// Do with the weapon what the command says. `ready` is whether it is out.
     pub(super) fn handle(
         &mut self,
