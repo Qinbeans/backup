@@ -11,10 +11,16 @@ const UPPER: f32 = 0.30;
 const LOWER: f32 = 0.27;
 /// The right shoulder, seen from the eye. One leans into a gun, so it is not far behind.
 const SHOULDER: Vec3 = Vec3::new(0.18, -0.28, 0.10);
-/// Which way the right elbow would rather be: down, and a little out.
-const ELBOW: Vec3 = Vec3::new(0.45, -1.0, 0.0);
+/// Which way the right elbow would rather be: down and a little out, and out to the side for a hand that
+/// works across the other one.
+pub const DOWN: Vec3 = Vec3::new(0.45, -1.0, 0.0);
+pub const OUT: Vec3 = Vec3::new(1.0, -0.35, 0.0);
+/// Where everything of an arm goes at rest.
+const BACK: Vec3 = Vec3::new(0.0, 0.0, 1.0);
 /// An arm is never quite straight.
 const STRETCHED: f32 = 0.995;
+/// The elbow moves with the wrist, and the wrist with how the hand is turned: how often that is done again.
+const ROUNDS: usize = 6;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Side {
@@ -31,25 +37,44 @@ impl Side {
     }
 }
 
-/// Where the forearm is whose wrist is here, and the upper arm. At rest each goes straight
-/// back, from the wrist and from the elbow.
-pub fn arm(side: Side, wrist: Vec3) -> [Placed; 2] {
-    let [elbow, shoulder] = joints(side, wrist);
+/// Where the forearm is whose wrist is here, and the upper arm, if the elbow would rather be that way. At
+/// rest each goes straight back, from the wrist and from the elbow.
+pub fn arm(side: Side, rather: Vec3, wrist: Vec3) -> [Placed; 2] {
+    let [elbow, shoulder] = joints(side, rather, wrist);
     [between(wrist, elbow), between(elbow, shoulder)]
 }
 
+/// How a hand is turned around what it holds `at` some place, if it would be turned like that but its wrist
+/// is straight: the elbow bends instead. `wrist` is where that is, seen from what it holds.
+pub fn along(side: Side, rather: Vec3, wrist: Vec3, at: Vec3, turn: Rotation) -> Rotation {
+    (0..ROUNDS).fold(turn, |turn, _| {
+        turn.then(Rotation::of_one(bent(side, rather, wrist, at, turn)))
+    })
+}
+
+/// The turn from where a hand would like its forearm to where that is, as one.
+fn bent(side: Side, rather: Vec3, wrist: Vec3, at: Vec3, turn: Rotation) -> Vec3 {
+    // Its models end straight behind the wrist, and are slanted from there to what they hold.
+    let own = turn.turn(BACK * 2.0 + wrist.normalized());
+    let arm = arm(side, rather, at + turn.turn(wrist))[0].turn.turn(BACK);
+    towards(own.normalized(), arm)
+}
+
 fn between(from: Vec3, to: Vec3) -> Placed {
-    let back = (to - from).normalized();
-    let axis = Vec3::new(0.0, 0.0, 1.0).cross(back);
-    let degrees = axis.length().atan2(back.z).to_degrees();
     Placed {
-        turn: Rotation::of_one(axis.normalized() * degrees),
+        turn: Rotation::of_one(towards(BACK, (to - from).normalized())),
         by: from,
     }
 }
 
+/// The shortest turn from one direction to another, as one.
+fn towards(from: Vec3, to: Vec3) -> Vec3 {
+    let axis = from.cross(to);
+    axis.normalized() * axis.length().atan2(from.dot(to)).to_degrees()
+}
+
 /// The elbow and the shoulder.
-fn joints(side: Side, wrist: Vec3) -> [Vec3; 2] {
+fn joints(side: Side, rather: Vec3, wrist: Vec3) -> [Vec3; 2] {
     let shoulder = side.of_right(SHOULDER);
     let away = wrist - shoulder;
     let ahead = away.normalized();
@@ -60,7 +85,7 @@ fn joints(side: Side, wrist: Vec3) -> [Vec3; 2] {
     let shoulder = wrist - ahead * far;
     let along = (UPPER * UPPER - LOWER * LOWER + far * far) / (2.0 * far);
     let aside = (UPPER * UPPER - along * along).max(0.0).sqrt();
-    let wish = side.of_right(ELBOW);
+    let wish = side.of_right(rather);
     let wish = (wish - ahead * wish.dot(ahead)).normalized();
     [shoulder + ahead * along + wish * aside, shoulder]
 }
@@ -81,9 +106,9 @@ mod tests {
     fn an_arm_is_always_as_long_and_ends_at_the_wrist() {
         for side in [Side::Left, Side::Right] {
             for wrist in wrists() {
-                let [elbow, shoulder] = joints(side, wrist);
+                let [elbow, shoulder] = joints(side, DOWN, wrist);
                 assert!(((elbow - wrist).length() - LOWER).abs() < 1e-3, "{wrist:?}");
-                let [lower, upper] = arm(side, wrist);
+                let [lower, upper] = arm(side, DOWN, wrist);
                 assert_eq!(lower.put(Vec3::ZERO), wrist);
                 assert_eq!(upper.put(Vec3::ZERO), elbow);
                 let end = upper.put(Vec3::new(0.0, 0.0, UPPER));
@@ -95,10 +120,23 @@ mod tests {
     }
 
     #[test]
+    fn a_hand_that_goes_with_its_arm_has_a_straight_wrist() {
+        let turn = Rotation::about(0, 58.0).then(Rotation::about(1, 28.0));
+        let wrist = Vec3::new(0.04, -0.055, 0.08);
+        for (side, rather) in [(Side::Right, DOWN), (Side::Left, OUT)] {
+            for at in wrists() {
+                let turned = along(side, rather, wrist, at, turn);
+                let left = bent(side, rather, wrist, at, turned).length();
+                assert!(left < 3.0, "{side:?} {at:?}: {left}");
+            }
+        }
+    }
+
+    #[test]
     fn an_elbow_does_not_jump_when_the_hand_moves_a_little() {
         for wrist in wrists() {
             for step in [Vec3::new(0.004, 0.0, 0.0), Vec3::new(0.0, 0.004, 0.0)] {
-                let at = |wrist| joints(Side::Left, wrist)[0];
+                let at = |wrist| joints(Side::Left, DOWN, wrist)[0];
                 let moved = (at(wrist + step) - at(wrist)).length();
                 assert!(moved < 0.05, "{wrist:?}: {moved}");
             }

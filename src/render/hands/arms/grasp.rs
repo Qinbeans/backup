@@ -31,10 +31,14 @@ pub enum Pose {
     RightGuard,
     /// The right one around the knob of a bolt.
     RightRack,
+    /// The right one around something round, such as a grenade.
+    RightCup,
+    /// The left one with a finger through a ring.
+    Pull,
 }
 
 impl Pose {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 11] = [
         Self::Grip,
         Self::Switch,
         Self::Cup,
@@ -44,6 +48,8 @@ impl Pose {
         Self::LeftGrip,
         Self::RightGuard,
         Self::RightRack,
+        Self::RightCup,
+        Self::Pull,
     ];
 
     /// Its folder among the hands.
@@ -51,16 +57,20 @@ impl Pose {
         match self {
             Self::Grip | Self::LeftGrip => "grip",
             Self::Switch => "switch",
-            Self::Cup => "cup",
+            Self::Cup | Self::RightCup => "cup",
             Self::Guard | Self::RightGuard => "guard",
             Self::Hold => "hold",
             Self::Rack | Self::RightRack => "rack",
+            Self::Pull => "pull",
         }
     }
 
     /// Whether it is the model for the other hand, seen in a mirror.
     pub fn is_mirrored(self) -> bool {
-        matches!(self, Self::LeftGrip | Self::RightGuard | Self::RightRack)
+        matches!(
+            self,
+            Self::LeftGrip | Self::RightGuard | Self::RightRack | Self::RightCup
+        )
     }
 }
 

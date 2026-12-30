@@ -48,9 +48,13 @@ def ring(r, thick, at, x):
     return round_it < thick
 
 
+# With its pin, without that, and without its lever as well.
+WHOLE, PULLED, LIVE = range(3)
+
+
 class Thing:
-    def __init__(self, is_live, seed):
-        self.is_live = is_live
+    def __init__(self, state, seed):
+        self.state = state
         self.cells = np.zeros(SIZE, int)
         self.rng = np.random.default_rng(seed)
 

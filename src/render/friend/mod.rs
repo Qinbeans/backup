@@ -82,7 +82,7 @@ pub struct Friend {
     died: Option<u64>,
     pointed: Cell<Option<Pointed>>,
     /// Where their left hand is.
-    hand: Cell<Option<Vec3>>,
+    hand: Cell<Option<Placed>>,
     /// How much the left hand is on the gun, from 0 to 1, and when that was, in seconds.
     holds: Cell<(f32, f32)>,
 }
@@ -328,7 +328,7 @@ impl Friend {
         let hand = shape.point("support").zip(shape.piece_with("support"));
         self.hand.set(hand.map(|([x, y, z], piece)| {
             let at = Vec3::new(x, y, z);
-            armed.body.put(&stance, piece, at).by
+            armed.body.put(&stance, piece, at)
         }));
         let grip = armed.body.gun(&stance);
         let front = armed.front.as_ref().zip(grip);
@@ -370,7 +370,7 @@ impl Friend {
     }
 
     /// The grenade in their hand, and where that is, if they are shown and about to throw one.
-    pub fn about_to_throw(&self, now: &Member) -> Option<(Explosive, Vec3)> {
+    pub fn about_to_throw(&self, now: &Member) -> Option<(Explosive, Placed)> {
         let throwing = now.player.grenades.throwing()?;
         let at = self.hand.get().filter(|_| throwing.is_held())?;
         Some((Explosive::Grenade(throwing.kind), at))

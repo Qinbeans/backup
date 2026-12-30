@@ -139,7 +139,7 @@ impl Arms {
         if self.lifts.0 > 0.0 {
             hands[1] = lifting(hands[1], self.lifts);
         }
-        self.put(hands, tint);
+        self.put(hands, [reach::DOWN; 2], tint);
         let is_big = plan.shape.point(BREECH).is_some();
         for (mesh, is_own) in [(&self.shell, !is_big), (&self.big, is_big)] {
             let at = shell.filter(|_| is_own);
@@ -154,7 +154,8 @@ impl Arms {
         }
     }
 
-    fn put(&self, hands: [Hand; 2], tint: Color) {
+    /// `rather` is which way each elbow would rather be.
+    fn put(&self, hands: [Hand; 2], rather: [Vec3; 2], tint: Color) {
         let own = |side: Side| match self.hurt[side as usize] {
             true => bloody(tint),
             false => tint,
@@ -165,8 +166,9 @@ impl Arms {
                 None => limb.hide(),
             }
         }
-        for ((hand, side), sleeves) in hands.iter().zip(SIDES).zip(&self.sleeves) {
-            let arm = reach::arm(side, hand.wrist.by);
+        for (i, (hand, side)) in hands.iter().zip(SIDES).enumerate() {
+            let arm = reach::arm(side, rather[i], hand.wrist.by);
+            let sleeves = &self.sleeves[i];
             for (sleeve, at) in sleeves.iter().zip(arm) {
                 sleeve.show(at, own(side));
             }
@@ -175,14 +177,23 @@ impl Arms {
 
     /// Show them without a gun: what each hand is shaped for, where the middle of what it holds is, and how
     /// it is turned. The right one comes first.
-    pub fn hold(&mut self, held: [(Pose, Vec3, Rotation); 2], tint: Color) {
+    pub fn hold(&mut self, held: [(Pose, Vec3, Rotation); 2], rather: [Vec3; 2], tint: Color) {
         let hands = held.map(|(pose, at, turn)| {
             super::throwing::hand(pose, self.wrists[pose as usize], at, turn)
         });
-        self.put(hands, tint);
+        self.put(hands, rather, tint);
         self.shell.set_active(false);
         self.big.set_active(false);
         self.grasp.put_away();
+    }
+
+    /// How a hand is turned that would be turned like this, with a straight wrist.
+    pub fn along(
+        &self,
+        (side, rather): (Side, Vec3),
+        (pose, at, turn): (Pose, Vec3, Rotation),
+    ) -> Rotation {
+        reach::along(side, rather, self.wrists[pose as usize], at, turn)
     }
 
     pub fn hide(&mut self) {
