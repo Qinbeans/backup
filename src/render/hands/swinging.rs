@@ -59,7 +59,7 @@ const BLOW: [Key; 14] = [
         [[0.47, -0.77, -0.42], [0.68, -0.73, -0.07]],
     ),
     key(
-        0.43,
+        0.41,
         [0.169, 0.041, -0.349],
         [0.411, 0.883, 0.227],
         0.22,
@@ -67,7 +67,7 @@ const BLOW: [Key; 14] = [
         [[0.88, -0.46, -0.12], [0.92, -0.39, -0.01]],
     ),
     key(
-        0.465,
+        0.455,
         [0.121, -0.045, -0.407],
         [0.234, 0.817, -0.527],
         0.19,
@@ -134,14 +134,19 @@ const BLOW: [Key; 14] = [
 /// Over the shoulder, to sprint.
 const LOWERED: Held = Held {
     at: Vec3::new(0.13, -0.19, -0.36),
-    haft: Vec3::new(0.42, 0.85, 0.32),
-    face: Vec3::new(0.0, 0.3, -0.95),
+    haft: Vec3::new(0.42, 0.886, 0.199),
+    face: Vec3::new(0.0, 0.165, -0.983),
     apart: 0.24,
-    elbows: [Vec3::new(0.8, -0.57, -0.18), Vec3::new(0.41, -0.91, 0.0)],
+    elbows: [
+        Vec3::new(0.557, -0.809, -0.18),
+        Vec3::new(0.697, -0.715, 0.0),
+    ],
     torso: [0.0; 2],
 };
-/// How far below the view it is before it is taken out.
+/// How far below the view it is before it is taken out, and how far its head is tipped forward there, in
+/// degrees: the arms hang down then, and a wrist does not bend.
 const AWAY: Vec3 = Vec3::new(0.04, -0.62, 0.06);
+const TIPPED: f32 = -25.0;
 
 /// Where it is at a moment.
 fn now(moment: &Moment) -> Held {
@@ -152,10 +157,12 @@ fn now(moment: &Moment) -> Held {
     let held = Held::during(&BLOW, part).towards(&LOWERED, eased(moment.lowered));
     let [up, right] = moment.off;
     let turn = Rotation::about(0, up).then(Rotation::about(1, -right));
+    let away = 1.0 - eased(moment.raised);
+    let tipped = Rotation::about(0, TIPPED * away);
     Held {
-        at: turn.turn(held.at + moment.moved) + AWAY * (1.0 - eased(moment.raised)),
-        haft: turn.turn(held.haft),
-        face: turn.turn(held.face),
+        at: turn.turn(held.at + moment.moved) + AWAY * away,
+        haft: turn.turn(tipped.turn(held.haft)),
+        face: turn.turn(tipped.turn(held.face)),
         ..held
     }
 }
