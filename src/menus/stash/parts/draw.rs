@@ -9,7 +9,7 @@ use super::super::details::Tone;
 use super::super::drag::{Held, Target};
 use super::super::inspect::{Closeup, EDGE, FAINT, NAME, PLAIN, frame};
 use super::super::layout::Area;
-use super::super::view::Words;
+use super::super::view::{WAITS, Words};
 use super::compare::{self, Change};
 use super::list::{self, From, Row};
 use super::{LINES, Parts, ROW, SEEN, TITLE};
@@ -25,6 +25,7 @@ const WORSE: Color = Color::rgb(232, 96, 72);
 const LETTER: f32 = 5.7;
 const HOW: &str = "Click a place   F: details";
 const NOWHERE: &str = "It does not go on this";
+const WAITS_FOR: &str = "Something else comes first";
 
 /// What the changes were worked out from.
 type Key = (Id, u8, String, Vec<Item>);
@@ -157,23 +158,27 @@ impl Drawn {
         let pointed = parts.place_at(pointer).filter(|_| is_inside);
         let held = held.and_then(|held| Some((held, &locker.stash.get(held.id)?.item)));
         let takes = |at: u8| {
-            held.is_some_and(|(held, item)| {
-                let (stash, all) = (&locker.stash, &locker.catalogue);
-                let answer = stash.takes_at(parts.gun, at, item, Some(held.id), all);
-                fits::has_place(answer.map(|()| at))
-            })
+            let (held, item) = held?;
+            let (stash, all) = (&locker.stash, &locker.catalogue);
+            let answer = stash.takes_at(parts.gun, at, item, Some(held.id), all);
+            fits::goes_now(answer.map(|()| at))
         };
-        let mut goes = false;
+        // Whether there is a place for it, and whether it can go there now.
+        let mut goes = None;
         // Words are over the model, and boxes are not.
         for ((at, (x, y)), spot) in parts.marks().into_iter().zip(&parts.places) {
             let is_meant = pointed == Some(at) || (held.is_none() && parts.at == Some(at));
             let color = match held {
-                Some(_) if !takes(at) => FAINT,
-                _ if is_meant => CHOSEN,
-                Some(_) => BETTER,
+                Some(_) => match takes(at) {
+                    None => FAINT,
+                    Some(_) if is_meant => CHOSEN,
+                    Some(true) => BETTER,
+                    Some(false) => WAITS,
+                },
+                None if is_meant => CHOSEN,
                 None => NAME,
             };
-            goes |= held.is_some() && takes(at);
+            goes = goes.max(takes(at));
             let sign = if spot.part.is_some() { "o" } else { "+" };
             write(sign, x - 3.0, y - 5.0, color);
         }
@@ -196,8 +201,11 @@ impl Drawn {
                 };
                 (line, CHOSEN)
             }
-            None if held.is_some() && !goes => (NOWHERE.into(), WORSE),
-            None if held.is_some() => ("Let go on it to fit it".into(), BETTER),
+            None if held.is_some() => match goes {
+                None => (NOWHERE.into(), WORSE),
+                Some(true) => ("Let go on it to fit it".into(), BETTER),
+                Some(false) => (WAITS_FOR.into(), WAITS),
+            },
             None => (HOW.into(), FAINT),
         };
         write(&cut(&line, area.wide - 10.0), x, below, color);

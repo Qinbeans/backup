@@ -52,6 +52,11 @@ pub fn has_place(answer: Result<u8, Refusal>) -> bool {
     )
 }
 
+/// Whether it goes there as it is now. None if there is no place for it at all.
+pub fn goes_now(answer: Result<u8, Refusal>) -> Option<bool> {
+    has_place(answer).then_some(answer.is_ok())
+}
+
 fn is_loose(kind: &str, catalogue: &Catalogue) -> bool {
     catalogue.fired_by(kind).next().is_some()
         && !matches!(
@@ -277,7 +282,9 @@ pub fn refusal(
         why,
         Refusal::NothingToBeOn | Refusal::NotTogether | Refusal::HoldsOther
     ) {
-        return Needs::of(locker, on, item, itself)?.refusal();
+        let first = Needs::of(locker, on, item, itself)?.refusal()?;
+        // There may be other guns on the screen that would take it.
+        return Some(format!("{host}: {}", first.replacen("First", "first", 1)));
     }
     if why == Refusal::OtherCalibre {
         let suits = |kind: &Kind| {

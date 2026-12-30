@@ -3,7 +3,7 @@ use backup_sim::stash::{Grid, Id, Place, Refusal, Size, Slot};
 use beam::{Color, Manager, Scene};
 
 use super::bag::{self, Bag};
-use super::card::{Card, covers};
+use super::card::{Card, covers, lines};
 use super::digits;
 use super::drag::{Drag, Subject, Target};
 use super::inspect::{self, Closeup};
@@ -15,11 +15,14 @@ use super::parts::{self, Parts};
 use super::pictures::Pictures;
 use crate::content::placeholders::{self, looks};
 use crate::menus::boxes::Boxes;
-use crate::menus::{fits, needs};
+use crate::menus::fits::{self, goes_now};
+use crate::menus::needs::{self, Needs};
 use crate::stage::Stage;
 use crate::storage::stash::Locker;
 
 const FITS: Color = Color::rgb(64, 156, 72);
+/// The same for what would take it once something else has come off or gone on.
+pub const WAITS: Color = Color::rgb(240, 214, 72);
 /// Lighter, for words.
 const REFUSAL: Color = Color::rgb(232, 96, 72);
 const SELECTED: Color = Color::rgb(168, 184, 152);
@@ -27,6 +30,8 @@ const SELECTED: Color = Color::rgb(168, 184, 152);
 const NOT_WORN: Color = Color::rgb(232, 168, 72);
 /// Under the tiles, where it says what is wrong or what can be done.
 pub const SAID: (f32, f32) = (14.0, 222.0);
+/// So much higher the first of two lines is, right below the stash.
+const UP: f32 = 4.0;
 /// The worn guns in the lounge: how much larger than on their tiles, and where, from the
 /// right edge and the top.
 const LARGE: f32 = 2.0;
@@ -237,7 +242,8 @@ impl View {
         if let Some(parts) = &drag.parts {
             let held = drag.held.as_ref();
             // Why it does not go there, said once: in the window if there is room.
-            let why = drag.refused().and_then(|_| said(locker, drag, pointer));
+            let why = is_refused_by(drag, parts.gun).then(|| said(locker, drag, pointer));
+            let why = why.flatten();
             let why = why.map(|(words, _)| words);
             let closeup = &mut self.closeup;
             self.parts
@@ -299,12 +305,10 @@ impl View {
             let at = layout::name_over(area);
             letters::write(&mut self.tiles.numbers, at, "Pockets", SELECTED);
         }
-        let said = said(locker, drag, pointer);
-        words.extend(said.map(|(words, color)| Words {
-            words,
-            at: SAID,
-            color,
-        }));
+        if let Some((said, color)) = said(locker, drag, pointer) {
+            let parts = drag.parts.as_ref().map(Parts::area);
+            words.extend(below(&said, color, parts, width));
+        }
         if let Some(bag) = &drag.bag {
             self.window(locker, drag, bag, pointer, &mut words);
         }
@@ -339,11 +343,11 @@ impl View {
         if let Some((area, color)) = selected {
             frame(&mut self.held, area, color);
         }
-        for area in lit(locker, drag, pointer)
+        for (area, color) in lit(locker, drag, pointer)
             .into_iter()
-            .filter(|area| !is_behind(area))
+            .filter(|(area, _)| !is_behind(area))
         {
-            frame(&mut self.held, area, FITS);
+            frame(&mut self.held, area, color);
         }
         let Some(held) = held else { return words };
         let Some(packed) = locker.stash.get(held.id) else {
@@ -434,6 +438,29 @@ impl View {
     }
 }
 
+/// What is said below the stash, beside the window of a gun: in one line, or else in two.
+fn below(said: &str, color: Color, window: Option<Area>, width: f32) -> Vec<Words> {
+    let (x, y) = SAID;
+    let window = window.filter(|area| area.x > x && area.y + area.high > y - UP);
+    let right = window.map_or(width, |area| area.x);
+    let mut lines = lines(said, right - x - 2.0);
+    if let [line] = lines.as_slice() {
+        // As it is, for whoever looks for it.
+        return vec![Words {
+            words: line.clone(),
+            at: SAID,
+            color,
+        }];
+    }
+    lines.truncate(2);
+    let line = |(down, words): (usize, String)| Words {
+        words,
+        at: (x, y - UP + down as f32 * LINE),
+        color,
+    };
+    lines.into_iter().enumerate().map(line).collect()
+}
+
 /// What a gun covers, wherever it is, if the window of a bag is not over it.
 fn covered(locker: &Locker, id: Id, drag: &Drag) -> Option<Area> {
     let packed = locker.stash.get(id)?;
@@ -445,37 +472,72 @@ fn covered(locker: &Locker, id: Id, drag: &Drag) -> Option<Area> {
     (!seen.hides(packed.place, area)).then_some(area)
 }
 
-/// What goes with what is held or pointed at: for a part the things that it fits, and for a place
-/// the things that fit there.
-fn lit(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Vec<Area> {
+/// What goes with what is held or pointed at, each with the colour around it: for a part the
+/// things that it fits, and for a place the things that fit there.
+fn lit(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Vec<(Area, Color)> {
     let (stash, all) = (&locker.stash, &locker.catalogue);
     if drag.context.is_some() {
         return Vec::new();
     }
+    let color = |answer| Some(if goes_now(answer)? { FITS } else { WAITS });
+    let around = |id, color| Some((covered(locker, id, drag)?, color));
     if let Some((gun, at)) = drag.looks_for(pointer, stash, all) {
         let (fits, _) = fits::owned(locker, gun, at);
-        let areas = fits.into_iter().filter_map(|id| covered(locker, id, drag));
+        let areas = fits.into_iter().filter_map(|id| {
+            let answer = stash.takes_at(gun, at, &stash.get(id)?.item, Some(id), all);
+            around(id, color(answer.map(|()| at))?)
+        });
         return areas.collect();
     }
+    let mut areas = missing(locker, drag);
+    let areas_of =
+        |id| areas_for(locker, id).filter_map(|(gun, answer)| around(gun, color(answer)?));
     let pointed_at = || drag.under(pointer, stash, all);
     let id = drag.held.map(|held| held.id).or_else(pointed_at);
-    let id = id.filter(|id| !locker.unknown.contains(id));
-    let Some((id, packed)) = id.and_then(|id| Some((id, stash.get(id)?))) else {
-        return Vec::new();
-    };
-    if !all.is_fitted(&packed.item) {
-        return Vec::new();
-    }
-    let mut areas = Vec::new();
-    for (gun, _) in stash.things() {
-        if locker.unknown.contains(&gun) {
-            continue;
-        }
-        if fits::has_place(stash.takes(gun, &packed.item, Some(id), all)) {
-            areas.extend(covered(locker, gun, drag));
-        }
-    }
+    areas.extend(id.into_iter().flat_map(areas_of));
     areas
+}
+
+/// Every known thing, and whether it takes this part.
+fn areas_for(locker: &Locker, part: Id) -> impl Iterator<Item = (Id, Result<u8, Refusal>)> + '_ {
+    let (stash, all) = (&locker.stash, &locker.catalogue);
+    let item = stash.get(part).map(|packed| &packed.item);
+    let item = item.filter(|item| !locker.unknown.contains(&part) && all.is_fitted(item));
+    item.into_iter().flat_map(move |item| {
+        let hosts = stash.things().map(|(id, _)| id);
+        let hosts = hosts.filter(|id| !locker.unknown.contains(id));
+        hosts.map(move |id| (id, stash.takes(id, item, Some(part), all)))
+    })
+}
+
+/// Whether something was refused by this gun, or by nothing in particular: what another one says
+/// does not belong into its window.
+fn is_refused_by(drag: &Drag, gun: Id) -> bool {
+    let by = drag.refused().map(|(to, _)| to.on());
+    by.is_some_and(|by| by.is_none_or(|by| by == gun))
+}
+
+/// What the player has of what a gun needs first, after it refused something.
+fn missing(locker: &Locker, drag: &Drag) -> Vec<(Area, Color)> {
+    let needs = || {
+        let (target, _) = drag.refused()?;
+        let part = drag.refused_what()?;
+        Needs::of(
+            locker,
+            target.on()?,
+            &locker.stash.get(part)?.item,
+            Some(part),
+        )
+    };
+    let first = needs().map(|needs| needs.first).unwrap_or_default();
+    let things = locker.stash.things().filter(|(id, packed)| {
+        let is_loose = !matches!(packed.place, Place::Fitted { .. });
+        let is_it = first.iter().any(|first| first.kind == packed.item.kind);
+        is_loose && is_it && !locker.unknown.contains(id)
+    });
+    things
+        .filter_map(|(id, _)| Some((covered(locker, id, drag)?, WAITS)))
+        .collect()
 }
 
 /// What is wrong with where something is held, or else what it is and what can be done with
@@ -484,12 +546,9 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
     let name = |id| Some(looks(&locker.stash.get(id)?.item.kind).name);
     let named_in_full = |id| Some(locker.named(&locker.stash.get(id)?.item));
     if let Some((target, why)) = drag.refused() {
-        let on = match target {
-            Target::Thing(gun) | Target::Place(Place::Fitted { to: gun, .. }) => name(gun),
-            Target::Place(_) | Target::Across => None,
-        };
-        let better = match target {
-            Target::Thing(gun) | Target::Place(Place::Fitted { to: gun, .. }) => {
+        let on = target.on().and_then(name);
+        let better = match target.on() {
+            Some(gun) => {
                 let is_told = matches!(
                     why,
                     Refusal::DoesNotFit
@@ -695,5 +754,81 @@ mod tests {
         assert_eq!(piercing, "SMG9 magazine, armour piercing: 30 of 30");
         assert_eq!(named("no_4_buck"), "No. 4 buck: 20");
         assert_eq!(named("red_dot"), "Red dot: Drag it onto a gun to fit it");
+    }
+
+    /// An SMG9 and a Mk4 as they are sold with loose parts, and the numbers of all of them.
+    fn with(parts: &[&str]) -> (Locker, Vec<Id>) {
+        let mut locker = Locker::with_a_pistol().unwrap();
+        let all = locker.catalogue.clone();
+        locker.stash = backup_sim::stash::Stash::new(placeholders::STASH_SIZE);
+        let mut ids = Vec::new();
+        for kind in ["smg9", "mk4"].iter().chain(parts) {
+            let item = all.new_item(&format!("placeholder:{kind}"));
+            let id = locker.stash.add_anywhere(&item, Grid::Stash, &all).unwrap();
+            if placeholders::is_gun(&item.kind) {
+                placeholders::fit_usual(&mut locker.stash, id, &all).unwrap();
+            }
+            ids.push(id);
+        }
+        (locker, ids)
+    }
+
+    /// With a part held over a gun.
+    fn holds(locker: &Locker, id: Id, gun: Id) -> Drag {
+        let item = &locker.stash.get(id).unwrap().item;
+        let answer = locker.stash.takes(gun, item, Some(id), &locker.catalogue);
+        let mut drag = Drag::default();
+        drag.refuse(id, Target::Thing(gun), answer.unwrap_err());
+        drag
+    }
+
+    #[test]
+    fn a_gun_is_lit_green_only_if_the_part_goes_on_at_once() {
+        let (locker, ids) = with(&["rear_rail", "red_dot"]);
+        let [smg, mk4, rail, dot] = ids[..] else {
+            panic!("{ids:?}")
+        };
+        let around = |id| {
+            let area = covered(&locker, id, &Drag::default()).unwrap();
+            lit(&locker, &Drag::default(), (area.x + 2.0, area.y + 2.0))
+        };
+        let of = |id, color| (covered(&locker, id, &Drag::default()).unwrap(), color);
+        assert_eq!(around(rail), [of(smg, WAITS)]);
+        assert!(around(dot).contains(&of(mk4, FITS)));
+    }
+
+    #[test]
+    fn what_a_gun_needs_first_is_said_in_order_and_lit_where_it_lies() {
+        let (locker, ids) = with(&["rear_rail", "cheeky_stock"]);
+        let (smg, mk4, rail) = (ids[0], ids[1], ids[2]);
+        let drag = holds(&locker, ids[3], smg);
+        let (words, _) = said(&locker, &drag, (0.0, 0.0)).unwrap();
+        assert_eq!(
+            words,
+            "SMG9: first take off SMG9 stock, then put on Rear rail"
+        );
+        let rail = covered(&locker, rail, &drag).unwrap();
+        assert!(lit(&locker, &drag, (0.0, 0.0)).contains(&(rail, WAITS)));
+        assert!(is_refused_by(&drag, smg));
+        assert!(!is_refused_by(&drag, mk4));
+    }
+
+    #[test]
+    fn long_words_below_the_stash_are_in_two_lines_beside_a_window() {
+        let long = "SMG9: first take off SMG9 stock, then put on Rear rail";
+        let window = Area {
+            x: 252.0,
+            y: 122.0,
+            wide: 172.0,
+            high: 100.0,
+        };
+        assert_eq!(below(long, REFUSAL, None, 427.0).len(), 1);
+        let two = below(long, REFUSAL, Some(window), 427.0);
+        assert_eq!(two.len(), 2);
+        assert!(
+            two.iter().all(|line| !covers(window, line)),
+            "{:?}",
+            two[0].words
+        );
     }
 }

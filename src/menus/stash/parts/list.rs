@@ -13,6 +13,7 @@ use crate::content::placeholders::looks;
 use crate::content::traders;
 use crate::loot::Deed;
 use crate::menus::fits;
+use crate::menus::needs::Needs;
 use crate::menus::places;
 use crate::storage::stash::Locker;
 
@@ -126,10 +127,11 @@ fn why(locker: &Locker, gun: Id, at: u8, item: &Item, itself: Option<Id>) -> Opt
     let (stash, all) = (&locker.stash, &locker.catalogue);
     let refused = stash.takes_at(gun, at, item, itself, all).err()?;
     let words = match refused {
-        Refusal::NothingToBeOn
-        | Refusal::NotTogether
-        | Refusal::HoldsOther
-        | Refusal::OtherCalibre => fits::refusal(locker, item, itself, gun, refused),
+        // The gun is known here.
+        Refusal::NothingToBeOn | Refusal::NotTogether | Refusal::HoldsOther => {
+            Needs::of(locker, gun, item, itself).and_then(|needs| needs.refusal())
+        }
+        Refusal::OtherCalibre => fits::refusal(locker, item, itself, gun, refused),
         Refusal::LoadedWithOther => Some("Other calibre: take the magazine out first".into()),
         _ => None,
     };

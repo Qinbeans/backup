@@ -60,6 +60,16 @@ pub enum Target {
     Across,
 }
 
+impl Target {
+    /// The gun or whatever else a part is put on.
+    pub fn on(self) -> Option<Id> {
+        match self {
+            Self::Thing(to) | Self::Place(Place::Fitted { to, .. }) => Some(to),
+            Self::Place(_) | Self::Across => None,
+        }
+    }
+}
+
 /// Moves things around in a stash with the mouse, and onto each other.
 #[derive(Debug, Default)]
 pub struct Drag {
@@ -256,6 +266,12 @@ impl Drag {
             Some(held) => held.over.and_then(|(to, may)| Some((to, may.err()?))),
             None => self.refused.map(|(to, why, _)| (to, why)),
         }
+    }
+
+    /// As if this had been let go of there.
+    #[cfg(test)]
+    pub fn refuse(&mut self, what: Id, target: Target, why: Refusal) {
+        (self.refused, self.let_go) = (Some((target, why, 1.0)), Some(what));
     }
 
     /// What that is.
