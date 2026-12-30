@@ -677,7 +677,7 @@ Waves 1 to 3 have only bandits and raiders. From the fourth on there is one new 
   backpack and a soft vest. **Raiders** have armour and an SMG9: a long one with a silencer, a very
   short one with the best parts, or, on the slow one, heavy armour and a face shield. Now and
   then the first kind has a Saba or its magazine on them, the second an Mk4 or a Canis, and the slow one an
-  Mk16 or a HYNA. The gunner very rarely has a Mk7. About three in ten snipers on the Moor have a HUNTX. The Giselle is only on elite raiders, and the NovaCain is only sold.
+  Mk16 or a HYNA. The Gunner always has a Mk7. About three in ten snipers on the Moor have a HUNTX. The Giselle is only on elite raiders, and the NovaCain is only sold.
   Some bandits have a K47 or a K74U, and some raiders a K74 or a silenced K9. On Carpathia one bandit in seven has a worn K47.
   Some raiders have a Shaft or a Thunderstorm, and some hunters on the Moor a Threadcutter.
 - **Elite raiders** come more often the longer a raid takes: none in the first three waves, seldom in the fourth, and nearly always
@@ -707,8 +707,8 @@ All of them are people, but for the UGVs, which somebody built in the works. Eac
 | **UGV Ram** | The same as a closed box, with a steel head in front. Slow, but it runs one down from 3.5 to 9 metres away | Plate in front. It stands still and howls for a second before it runs: step aside, and into a wall it stands dazed for 2.4 seconds. The vents behind take three times as much |
 | **UGV Mast** | A flat one with its lamp and camera at the height of one's hips, and a fork that shocks a little | When it sees one it stands still, its lamp blinks and a coil in it hums higher and higher. After 2.5 seconds it beeps, and every bandit within 25 metres goes to where one was. Get out of its sight before that, or hit its camera, which is high up and breaks of one hit. 20 seconds later it can do so again |
 | **Welder** | A mask and an apron of steel, a gas bottle on the back. Sprays fire up to 5.5 metres, for as long as one stands in it. Walls stop it | Slower than a walk: keep away. The steel stops most of a hit; the bottle takes four times as much |
-| **Breaker** | A boss with a sledgehammer. Stamps, bows his head and runs one down | A second's warning, and he hardly turns while he runs: step aside. Into a wall he stands dazed for 2.4 seconds. His back is bare, his chest a plate |
-| **Gunner** | A boss with six barrels. They are heard turning for 1.4 seconds, then come 18 shots | Behind a wall before they fire. Then he needs 2.6 seconds, and he turns slowly. Helmet and coat stop a part of a hit, the box on his back nearly all of it |
+| **Breaker** | A boss with a sledgehammer. Stamps, bows his head and runs one down, from up to 22 metres away | A second's warning, and he hardly turns while he runs: step aside. Into a wall he stands dazed for 2.4 seconds. His back is bare, his chest a plate |
+| **Gunner** | A boss with six barrels. They are heard turning for 1.4 seconds, then come 18 shots, from up to 30 metres | Behind a wall before they fire. Then he needs 2.6 seconds, and he turns slowly. Helmet and coat stop a part of a hit, the box on his back nearly all of it |
 | **Raw Tank** | A boss, only in the Quarry. The bucket of a digger before him stops nearly all from the front. Within 6.5 metres he puts it aside and rams a rock drill into the ground: a shock runs 9 metres along it, 32 degrees to each side, hurts a leg and throws the eye off the sights. Whoever is right before him gets the bucket, and whoever is beside or behind him within 3.6 metres his foot: a shock all around him, 4.8 metres far | Air rushes and the drill hammers for 1.1 seconds first. Get aside, away, behind something, up on anything, or jump. He lifts his foot for 0.8 seconds before he stamps, so step back or jump then, too. Until he has the drill out again, 2.4 seconds later, nothing covers him. The red tank on his back takes twice as much, also from the side. After 700 it breaks: it hisses, he cannot drill any more, and strikes and turns slower |
 | **Dean** | The boss of the Moor, a man of normal size. Follows one player out of sight, waits until they stand still, load, treat a wound or shoot, fires once, and is gone within a second and a half. Hardly ever misses, and nobody hears his rifle from afar | A low whistle that falls: he has seen you. A glint: get out of the open. The crack goes past from where he was. Do not run there, he is gone: cut him off, follow his prints, hit his legs. Good armour lives through the first shot, and not through many |
 | **The Engineer** | The boss of the Dam, in the turbine hall. Fires slugs, five in a row. When somebody stands on metal or wet floor he rams a rod into the ground: 1.6 seconds of rising hum and sparks, then all gratings, stairs, machines and puddles are live for 2.4 seconds | Get on dry tiles, or jump. The coils on his back are his weak spot, and once they are broken there is no more current. Half a mask and the apron stop a part of a hit. He goes no further than 24 metres from his place |
@@ -723,12 +723,19 @@ All of them are people, but for the UGVs, which somebody built in the works. Eac
   after that only if they were killed. Then the guards who were killed come again as well, and all of them have everything again.
   The bodies stay where they lie. The screen says so both times.
 - **All that a boss and their guards wear, hold and carry is on their bodies,** always. Only armour that was shot away is gone.
+- **One boss belongs to one map** (asked for, since 0.8.0): the Breaker to the Factory, the Gunner to the Forest, Rick to Carpathia, and
+  Raw Tank to the Quarry. Each comes with the fifth and the tenth wave. Elite raiders come where a boss of another map had been.
+- **All of them have guards:** three for the Breaker, and four for the others. The Breaker's fight from close by, with a Saba, a Giselle and a HYNA, the Gunner's from further
+  off, with a Mk4, a Mk7, a HYNA and a Giselle, and Rick's have a Shaft, a K47 and a K74. They stay near him, get behind something, go round to the sides, and
+  run at whoever loads or treats a wound.
 - **They come only where they fit,** and from where there is a way to the player.
 - **Twice as strong since 0.8.0** (asked for): Breaker, Gunner and Rick take twice as much on every limb, and give twice the
   experience. What their plates stop is a share of each hit and stays the same, so where those are they take twice as many shots, too.
-  How hard, how fast and how clearly announced they hit is as before.
+  Every heavy hit is announced for as long as before. What makes them hard is who comes with them and how far they get: the
+  Breaker runs at whoever is 5 to 22 metres away, every 5 seconds, the Gunner fires from 30 metres, and Rick's shells come every 4.2 seconds.
 - **No bar shows how much a boss has left.** One sees it, as with everybody: they heave, limp and shake.
-- **They have the best to take:** plates, armour piercing rounds, a medkit for certain and, seldom, a sight.
+- **They have the best to take,** each something of their own: the Breaker the largest pack there is, the Gunner a Mk7 with a drum, Rick a Shaft,
+  and Raw Tank his guards' guns, plates and helmets.
 
 **Friendly fire** (decided): shots and flames hurt whoever is in the way.
 
@@ -942,7 +949,7 @@ Moor has in width, it has in height. The places are proposals.
 - **Only two snipers,** both along the ridge: whoever comes out of the clouds at the top looks around first. When the
   clouds reach them they see nothing. Three hunters look for you, a pair and one alone.
 - **Solenya** hold the camp, four of them, and two pairs more stand elsewhere on the mountain.
-- **Rick** is in the camp in 40 of 100 raids. In the others they are there alone.
+- **Rick** comes to the camp with the fifth wave, with four guards who wear level IV plates, and again with the tenth if he was killed.
 - **Waves by kills** as on the Moor, from 5 to 22, after a minute of quiet, and three to five ways out for a minute, at least 90
   metres from each other. Everything else is as there, in `packs/core/raids/carpathia.json`.
 - **Always the same:** the land and all that was built. The seed chooses at which of four places one begins, what grows, how the
@@ -958,9 +965,9 @@ rack of shells on the back, and a mortar carried by hand. Three things to know, 
 - **Within 9 metres there are no shells,** only the tube itself, which hits hard and slowly. The apron stops nearly everything from the front. The rack
   behind does not, and what hits it hurts twice as much.
 - **So a plan is:** wait for the clouds, come up through them, thin out the guards or get past them, and be behind Rick.
-- Rick stays within 18 metres of the camp, and the guards stay with Rick. Nobody comes for either when they are dead.
+- Rick stays within 18 metres of the camp, and the guards stay with Rick. Nobody comes for those who hold the camp when they are dead.
 
-**A jar of pickles** is found on Rick in one of three raids. It is only good for selling, for about as much as other rare finds. No
+**A jar of pickles** is always found on Rick. It is only good for selling, for about as much as other rare finds. No
 trader has one. Somebody has stuck four toothpicks into one of the pickles, as arms and legs.
 
 ### The Quarry

@@ -238,8 +238,8 @@ A raid on a large map can have more, which `raids/moor.json` does:
 - `roamers` are there from the beginning, between the waves as well, and count for none of them. `together` is how many
   of them keep to each other. After `again_s` somebody else comes for one who is dead, far from the player; with 0 nobody does.
   Without `roamers` there are only the waves.
-- A group with `guards` holds the guarded place of a level (`Level::guarded`), all of them together, and nobody comes again for
-  them: `{"guards": {"who": "core:rick", "chance": 40}, "of": [...], "count": 4}`. `who` is there with them in so many of 100 raids.
+- A group with `"holds": true` holds the guarded place of a level (`Level::guarded`), all of them together, and nobody comes again
+  for them. Whom they guard there is said by `boss`, see below.
 - `quiet_s` is how long the first wave is waited for. For nothing but the hunt give the waves few enemies.
 - `ways_out` is how many open at once, from the first number to the second, another each time. There is one without it, and at
   most 5. They are at least `ways_apart_m` from each other if there is room for that, and up to 400. Where there are several,

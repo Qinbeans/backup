@@ -331,7 +331,12 @@ fn how_hard_each_boss_is() {
         one(
             "carpathia",
             "rick",
-            &["rick_guard_shaft", "rick_guard_k47", "rick_guard_k74"],
+            &[
+                "rick_guard_shaft",
+                "rick_guard_shaft",
+                "rick_guard_k47",
+                "rick_guard_k74",
+            ],
         ),
         one(
             "factory",
@@ -345,7 +350,12 @@ fn how_hard_each_boss_is() {
         one(
             "forest",
             "gunner_b",
-            &["gunner_guard_mk4", "gunner_guard_mk7", "gunner_guard_hyna"],
+            &[
+                "gunner_guard_mk4",
+                "gunner_guard_mk7",
+                "gunner_guard_hyna",
+                "gunner_guard_giselle",
+            ],
         ),
     ]);
 }

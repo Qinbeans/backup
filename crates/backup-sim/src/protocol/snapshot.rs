@@ -4,7 +4,7 @@ use crate::raid::{FLYING, MOST_PORTALS, Portal, Returns, Volley};
 use crate::utils::vec3::Vec3;
 
 /// How many enemies there can be in a raid, with the bodies of those who came before.
-pub const MOST_ENEMIES: usize = 220;
+pub const MOST_ENEMIES: usize = 240;
 
 /// Everything about a moment in the raid that can be seen from outside.
 #[derive(Clone, Copy, Debug, PartialEq)]

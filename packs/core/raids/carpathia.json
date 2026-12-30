@@ -1,12 +1,12 @@
 {
-  "_": "See factory.json and moor.json for what everything means. There are only two snipers, as one is on the tops for a part of the time and in the clouds for the rest. guards: whom a group guards in the camp, and in how many of a hundred raids. In the others they are there alone. A bandit with a worn K47 comes now and then.",
+  "_": "See factory.json and moor.json for what everything means. There are only two snipers, as one is on the tops for a part of the time and in the clouds for the rest. holds: they hold the camp, and nobody comes for them when they are dead. place: where Rick comes, with others of his own. A bandit with a worn K47 comes now and then.",
   "id": "carpathia",
   "quiet_s": 60,
   "roamers": {
     "groups": [
       {"of": ["core:sniper"], "count": 2},
       {
-        "guards": {"who": "core:rick", "chance": 40},
+        "holds": true,
         "of": ["core:solenya_d", "core:solenya_a", "core:solenya_b", "core:solenya_c"], "count": 4
       },
       {"of": ["core:solenya_a", "core:solenya_b", "core:solenya_c"], "count": 4, "together": 2},
@@ -65,7 +65,7 @@
     },
     {
       "groups": [
-        {"of": ["core:breaker_b"], "count": 1},
+        {"of": ["core:elite_raider_mk4", "core:elite_raider_giselle", "core:elite_raider_saba", "core:elite_raider_hyna", "core:elite_raider_mk7"], "count": 1},
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d"], "count": 3},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_a", "core:raider_b", "core:raider_c", "core:raider_owl"], "count": 3},
         {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_saw", "core:ugv_ram"], "count": 4},
@@ -108,12 +108,12 @@
     },
     {
       "groups": [
-        {"of": ["core:gunner_b"], "count": 1},
+        {"of": ["core:elite_raider_mk4", "core:elite_raider_giselle", "core:elite_raider_saba", "core:elite_raider_hyna", "core:elite_raider_mk7"], "count": 1},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_a", "core:raider_b", "core:raider_c", "core:raider_owl"], "count": 5},
         {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_saw", "core:ugv_saw", "core:ugv_mast", "core:ugv_ram"], "count": 7},
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 7},
         {"of": ["core:welder"], "count": 1},
-        {"of": ["core:breaker_b"], "count": 1},
+        {"of": ["core:elite_raider_mk4", "core:elite_raider_giselle", "core:elite_raider_saba", "core:elite_raider_hyna", "core:elite_raider_mk7"], "count": 1},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_a", "core:raider_b", "core:raider_c", "core:raider_owl"], "count": 5}
       ],
       "together": 10, "every_s": 4, "kills": 22, "most": 14
@@ -134,6 +134,12 @@
     "percent": [0, 0, 10, 15, 25, 35, 50, 65, 80, 90, 95, 95],
     "second": [0, 0, 0, 0, 0, 0, 0, 10, 20, 30, 35, 35],
     "at_once": 1
+  },
+  "boss": {
+    "who": "core:rick",
+    "with": {"of": ["core:rick_guard_shaft", "core:rick_guard_k47", "core:rick_guard_k74"], "count": 4},
+    "comes": [5, 10],
+    "place": "guarded"
   },
   "flood": {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:raider_a", "core:raider_b", "core:raider_c"], "every_s": 5}
 }
