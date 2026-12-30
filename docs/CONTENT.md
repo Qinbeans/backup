@@ -398,6 +398,9 @@ One folder in `ammo` for each kind. A gun with magazines takes every kind of its
 shotgun those that its `tube` names, and there is room for five kinds. A magazine names the
 `calibres` of the rounds that go into it. It takes any mix of them, 60 at most.
 
+Every round needs a line for the loose ones in `src/content/placeholders/`, and one for each kind of magazine that it goes into, which
+the guns name in their `fed_by`: without it nobody can load it. A test tells what is missing.
+
 A round is a tracer with `"tracer": {"lights": 5, "burns_out": 800, "color": [255, 92, 48]}`: from where to where one sees it
 fly, in metres, and in which colour. To give a calibre its tracers, add the round, one line for the loose ones and one for each
 kind of magazine in `src/content/placeholders/tracers.rs`, and those magazines to what feeds the guns.

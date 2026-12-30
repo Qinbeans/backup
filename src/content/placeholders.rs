@@ -8,6 +8,7 @@ mod k_rifles;
 mod long_rifles;
 mod magazines;
 mod night;
+mod nine_by_39;
 mod papers;
 mod places;
 mod quiet;
@@ -1457,6 +1458,7 @@ fn base() -> impl Iterator<Item = &'static Thing> {
         dna::THINGS,
         eight_six::THINGS,
         long_rifles::THINGS,
+        nine_by_39::THINGS,
         night::THINGS,
         k_rifles::THINGS,
         rounds::THINGS,
@@ -1960,6 +1962,7 @@ pub fn looks(kind: &str) -> Looks {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::paths;
     use crate::content::models::Shape;
     use crate::content::pack::{Ammo, Item, Magazine};
 
@@ -2059,6 +2062,29 @@ mod tests {
                 None => continue,
             };
             assert!(name.eq_ignore_ascii_case(thing.name), "{name}");
+        }
+    }
+
+    /// Or it could be bought and found, but never fired.
+    #[test]
+    fn every_round_goes_into_every_magazine_of_its_calibre() {
+        let folder = |name: &str| paths::core_pack().unwrap().join(name).read_dir().unwrap();
+        let ids = |name: &str| -> Vec<String> {
+            let names = folder(name).map(|entry| entry.unwrap().file_name());
+            names
+                .map(|name| format!("core:{}", name.into_string().unwrap()))
+                .collect()
+        };
+        let there: Vec<_> = things().filter_map(|thing| thing.loads).collect();
+        for magazine in ids("magazines") {
+            let takes = Magazine::load(&magazine).unwrap().calibres;
+            for round in ids("ammo") {
+                let is_there = there.iter().any(|loads| {
+                    matches!(loads, Loads::Magazine(of, with) if *of == magazine && *with == round)
+                });
+                let goes = takes.contains(&Ammo::load(&round).unwrap().calibre);
+                assert_eq!(is_there, goes, "{round} in {magazine}");
+            }
         }
     }
 
