@@ -89,6 +89,11 @@ impl Boss {
         self.who.len() * self.comes.len()
     }
 
+    /// Whether this is the number of one of them, or of one of their guards.
+    pub(super) fn has(&self, number: usize) -> bool {
+        (self.first..self.first + self.many()).contains(&number)
+    }
+
     /// Whether they walk about by themselves.
     fn roams(&self) -> bool {
         self.comes.first() == Some(&0)
@@ -98,7 +103,7 @@ impl Boss {
     /// for them.
     pub(super) fn keeps_to_itself(&self, number: usize) -> bool {
         let comes = self.place == Place::Anywhere && !self.roams();
-        !comes && (self.first..self.first + self.many()).contains(&number)
+        !comes && self.has(number)
     }
 }
 

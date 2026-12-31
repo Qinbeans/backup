@@ -96,6 +96,15 @@ impl Enemy {
             && around.friends.all.iter().flatten().any(is_one)
     }
 
+    /// Whether guards of this one are left, with nobody else to go with: they go by it being dead.
+    pub(crate) fn is_missed(&self, all: &[Option<Self>]) -> bool {
+        let others = all.iter().flatten();
+        let own = others.filter(|one| !one.is_dead() && one.stalk.is_with(&self.stalk));
+        let (guards, bosses): (Vec<&Self>, Vec<&Self>) =
+            own.partition(|one| one.kind.stalks.is_some());
+        self.kind.stalks.is_none() && bosses.is_empty() && !guards.is_empty()
+    }
+
     /// Whoever it goes with knows where somebody is, and says about where.
     fn hear_from_boss(&mut self, around: &Around, whom: &Whom, rng: &mut Rng) {
         if self.kind.tracks && !self.stalk.is_fresh(LOOKS_AFTER) && self.has_lost(around) {

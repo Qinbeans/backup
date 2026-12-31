@@ -210,6 +210,11 @@ impl Enemy {
         self.is_dead() && self.since > LIES && !self.is_flood
     }
 
+    /// Whether there is anything on its body that somebody could take.
+    pub(crate) fn has_things(&self) -> bool {
+        !self.is_flood
+    }
+
     /// Whether it has noticed somebody and not forgotten yet, or is on its way.
     pub(crate) fn knows_of_somebody(&self) -> bool {
         let is_calm = matches!(self.mood, Mood::Standing | Mood::Roaming);

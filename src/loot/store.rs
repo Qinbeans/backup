@@ -669,6 +669,9 @@ impl Store {
         for other in self.those_at(at) {
             self.settle(other, rules, false)?;
         }
+        if let Where::Body(number, _) = at {
+            rules.searched(number);
+        }
         if let Some(carrier) = self.carrier_mut(who) {
             (carrier.open, carrier.wait, carrier.is_stale) = (Some(at), FINDS, true);
             carrier.stands = feet;

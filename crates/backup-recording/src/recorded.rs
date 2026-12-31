@@ -246,9 +246,12 @@ impl Recorded {
         begins
     }
 
-    /// The player begins to go through the things of an enemy, or through their own. The rules
-    /// do not know of it.
+    /// The player begins to go through the things of an enemy, or through their own. All that comes
+    /// of it in the rules is that a body does not lie there for as long.
     pub fn search(&mut self, who: Option<u8>) {
+        if let Some(who) = who {
+            self.raid.searched(who);
+        }
         self.note(&Call::Search(who));
     }
 

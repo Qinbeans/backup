@@ -304,7 +304,11 @@ part of the game. The sizes and the rest are a proposal.
   look different; the others are still there.
 - **What you leave behind is lost**, decided. Within 15 m of you, or of a friend, it stays for the whole raid. If you
   are further away for three minutes on end it is gone, and it does not come back to the stash. Coming
-  near before that starts the time anew. Bodies, cars and crates keep what is in them.
+  near before that starts the time anew. Cars and crates keep what is in them.
+- **Bodies do not lie there for ever**, decided. Once everybody is further than 15 m from one and nobody could see it, it is gone after two
+  minutes if somebody has gone through its things, and after five if nobody has. A boss and their guards lie there for ten. Coming near starts the
+  time anew. If a wave has no place left for somebody new, they take that of a body that was searched, and otherwise of the oldest one that
+  has lain there for a minute.
 - **Shift and click** moves a thing to the other side at once, in the stash and in a raid. **Right
   click** lists what can be done with it: use it, put it on, put it down, fit it to a gun.
 - **A gun you find can be used at once**, with whatever its owner left in it, and so can its
