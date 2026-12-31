@@ -212,7 +212,11 @@ impl View {
                     let has_room = small::width(gun) <= room;
                     let gun = if is_said || !has_room { "" } else { gun };
                     let ink = if is_it { CHOSEN } else { ink };
-                    both(on, area, (&name, gun), (ink, FAINT));
+                    match is_it && bench.deletes {
+                        // The question is on the button, and here is what it is about.
+                        true => both(on, area, (&name, "delete?"), (WORSE, WORSE)),
+                        false => both(on, area, (&name, gun), (ink, FAINT)),
+                    }
                 }
                 Spot::Save => both(on, area, ("+ Save this gun", ""), (ink, ink)),
                 Spot::Rename if bench.is_typing() => {

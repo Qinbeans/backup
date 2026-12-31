@@ -30,5 +30,7 @@ void main() {
     // Frozen, so it does not depend on the time.
     full += (random(vec2(at)) - 0.5) * 0.5 * noise;
     full *= 1.0 - 0.6 * noise * step(0.8, random(vec2(float(at.y / 2), 3.0)));
-    color = vec4(dithered(full, at), 1.0);
+    vec3 shown = dithered(full, at);
+    // What is too bright gets no other colour by it: skin would turn yellow.
+    color = vec4(shown / max(max(shown.r, shown.g), max(shown.b, 1.0)), 1.0);
 }

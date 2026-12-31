@@ -11,7 +11,7 @@ const fn loose(id: &'static str, name: &'static str, grams: u32, round: &'static
     Thing {
         id,
         name,
-        short: "Trcr",
+        short: "Trc",
         grams,
         color: RED,
         loads: Some(Loads::Rounds(round)),
@@ -29,7 +29,7 @@ const fn magazine(
     Thing {
         id,
         name,
-        short: "Trcr",
+        short: "Trc",
         grams,
         color: RED,
         model: Some(model),

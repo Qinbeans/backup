@@ -58,7 +58,14 @@ fn header(pages: &Pages, counter: &Counter) -> Option<Header> {
         wide: width(words) + 2.0 * EDGE,
         high: 11.0,
     };
-    let mut end = layout::HEADER_LEFT + width(who) + GAP;
+    // The lists are at the same place for every trader, so that the pointer can stay there.
+    let traders = traders::all().iter().map(|one| width(one.call_sign));
+    let widest = traders.fold(0.0, f32::max);
+    let named = match screen {
+        Screen::Market(_) => width(who),
+        _ => widest,
+    };
+    let mut end = layout::HEADER_LEFT + named + GAP;
     let lists: Vec<_> = lists
         .into_iter()
         .map(|(words, is_open)| {

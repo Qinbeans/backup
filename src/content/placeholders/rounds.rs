@@ -70,7 +70,7 @@ pub(super) const THINGS: &[Thing] = &[
     Thing {
         id: "placeholder:8_6_blk_copper",
         name: "8.6 BLK copper",
-        short: "Cppr",
+        short: "Cop",
         grams: 520,
         color: [170, 84, 60],
         loads: Some(Loads::Rounds("core:8_6_blk_copper")),
@@ -97,7 +97,7 @@ pub(super) const THINGS: &[Thing] = &[
     Thing {
         id: "placeholder:9x39_hardened",
         name: "9x39 hardened",
-        short: "Hard",
+        short: "Hrd",
         grams: 690,
         color: [60, 84, 150],
         loads: Some(Loads::Rounds("core:9x39_hardened")),
@@ -160,7 +160,7 @@ pub(super) const THINGS: &[Thing] = &[
     Thing {
         id: "placeholder:9mm_solenya_light",
         name: "9 mm Solenya light",
-        short: "Lght",
+        short: "Lgt",
         grams: 415,
         color: [60, 84, 150],
         loads: Some(Loads::Rounds("core:9mm_solenya_light")),
@@ -169,7 +169,7 @@ pub(super) const THINGS: &[Thing] = &[
     Thing {
         id: "placeholder:5_45x39_hardened",
         name: "5.45x39 hardened",
-        short: "Hard",
+        short: "Hrd",
         grams: 448,
         color: [60, 84, 150],
         loads: Some(Loads::Rounds("core:5_45x39_hardened")),
@@ -178,7 +178,7 @@ pub(super) const THINGS: &[Thing] = &[
     Thing {
         id: "placeholder:7_62x39_hardened",
         name: "7.62x39 hardened",
-        short: "Hard",
+        short: "Hrd",
         grams: 652,
         color: [60, 84, 150],
         loads: Some(Loads::Rounds("core:7_62x39_hardened")),

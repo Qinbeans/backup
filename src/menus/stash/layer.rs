@@ -1,6 +1,8 @@
 //! Tiles with what lies on them: boxes, and over those pictures, and over those numbers.
 
 use backup_sim::stash::{Grid, Id, Item, Packed, Place};
+use std::rc::Rc;
+
 use beam::Color;
 
 use super::digits;
@@ -9,8 +11,9 @@ use super::pictures::Pictures;
 use super::view::LETTER;
 use super::work;
 use crate::content::pack::POINT;
-use crate::content::placeholders::{Looks, looks};
+use crate::content::placeholders::{self, Looks, looks};
 use crate::menus::boxes::Boxes;
+use crate::render::shaders::{LETTER as SMALL, LETTERS, ScreenShader};
 use crate::storage::stash::Locker;
 
 pub const EMPTY: Color = Color::rgb(24, 32, 27);
@@ -42,6 +45,8 @@ pub struct Layer {
     pub pictures: Pictures,
     /// How many rounds there are, or how many things.
     pub numbers: Boxes,
+    /// What writes the labels of rounds, which are finer than those.
+    pub screen: Rc<ScreenShader>,
 }
 
 impl Layer {
@@ -95,24 +100,28 @@ impl Layer {
         }
         if let Some(most) = locker.catalogue.most(&packed.item) {
             let count = packed.item.count;
-            // The colour tells the kind of round.
-            let color = looks.color.map(|c| c / 3);
-            let color = if count > 0 { color } else { METAL };
-            thing(&mut self.boxes, area, "", color);
+            thing(&mut self.boxes, area, "", METAL);
             let is_magazine = work::can_be_filled(id, &locker.stash, &locker.catalogue);
             if !away {
-                // A magazine on one tile takes no other tile when it is turned, and is easier to
-                // tell upright.
-                let is_one = area.wide.max(area.high) <= TILE;
-                let turned = turned && !(is_one && is_magazine);
-                self.pictures.show(id, whole, turned, 1.0, width);
+                // What is on one tile takes no other tile when it is turned, and is easier to tell
+                // upright. A round lies as far up as it can, for what is written below it.
+                let is_one = whole.wide.max(whole.high) <= TILE;
+                let is_round = placeholders::label(&packed.item.kind).is_some();
+                let up = if is_round { 1.0 } else { 0.0 };
+                let at = Area {
+                    y: whole.y - up,
+                    ..whole
+                };
+                self.pictures.show(id, at, turned && !is_one, 1.0, width);
             }
+            let full = (count, most);
             if is_magazine {
-                self.write_magazine(area, (count, most), away);
+                self.write_magazine(area, full, away);
+            } else if self.write_label(area, &packed.item) {
+                self.write_line(area, full, away);
             } else {
-                self.write_count(area, count, (count, most), away);
+                self.write_count(area, count, full, away);
             }
-            self.write_mix(area, locker, &packed.item);
         } else if !away && self.pictures.show(id, whole, turned, 1.0, width) {
             thing(&mut self.boxes, area, "", behind(locker, id));
         } else {
@@ -167,6 +176,43 @@ impl Layer {
             ..area
         };
         digits::write_corner(&mut self.numbers, corner, count, [LIGHT, SHADE]);
+        self.write_line(area, (count, most), away);
+    }
+
+    /// What rounds these are and how many, at the foot of a stack. Whether that was written: not if it is
+    /// something else, is cut off, or is one of too many.
+    fn write_label(&mut self, area: Area, item: &Item) -> bool {
+        let Some([calibre, kind]) = placeholders::label(&item.kind) else {
+            return false;
+        };
+        if area.high < TILE {
+            return false;
+        }
+        let lower = format!("{kind:<4}{:>2}", item.count);
+        let high = 2.0 * SMALL.1;
+        let wide = (LETTERS as f32 * SMALL.0).floor();
+        let (x, y) = (area.x + 1.0, area.y + area.high - 2.0 - high);
+        let Some(color) = self.screen.label((x, y), [calibre, &lower]) else {
+            return false;
+        };
+        // In every other column, see `ScreenShader::label`.
+        for column in (0..wide as u8).step_by(2) {
+            let x = x + f32::from(column);
+            self.numbers.fill(
+                Area {
+                    x,
+                    y,
+                    wide: 1.0,
+                    high,
+                },
+                color,
+            );
+        }
+        true
+    }
+
+    /// How full something is, in one line at its foot, if it is not.
+    fn write_line(&mut self, area: Area, (count, most): (u16, u16), away: bool) {
         if away || count >= most {
             return;
         }
@@ -181,7 +227,7 @@ impl Layer {
         self.numbers.fill(Area { wide, ..gone }, LIGHT);
     }
 
-    /// The colours of the rounds in something, the next one on top, if they are not all the same.
+    /// The colours of the shells in a gun, the next one on top, if they are not all the same.
     fn write_mix(&mut self, area: Area, locker: &Locker, item: &Item) {
         let layers = locker.catalogue.layers(item);
         let first = layers.first().map(|(kind, _)| kind);

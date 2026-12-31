@@ -276,9 +276,13 @@ part of the game. The sizes and the rest are a proposal.
 - **Worn things have their own places**, not tiles, and they lie as on the sheet of a character: the head on top with the face
   beside it, the vest below the head, the bag on its one side, the secured container and the gloves on the other, and the two
   guns below. To the right of them is what one carries: the pockets of the vest on top, and the bag below them.
-- **Rounds stack.** Magazines do not, because each remembers what is in it. The number on each says
-  how many rounds are left, the colour of the round on top which kind, and the line at its foot how
-  full it is. What a tile shows is a still picture; the model is for looking at closely.
+- **Rounds stack.** Magazines do not, because each remembers what is in it. On a stack is one round on its
+  side, and below it the calibre, and then the kind in at most three letters with how many there are: "762x39"
+  and "AP 40". Ordinary ones only have the number. These letters are smaller than all others, so the last step
+  to the screen writes them at the resolution of the window (`src/render/shaders/labels.rs`). A magazine only
+  has the number of its rounds. No colours stand for kinds: they had to be learnt by heart, and distracted.
+  The line at the foot of a magazine says how full it is. What a tile shows is a still picture; the model is
+  for looking at closely.
 - **Magazines are filled and emptied by hand**, with a right click or by dropping loose rounds on
   one. At home that is done at once. In a raid it goes round by round, about three in a second in
   and five out, one can hear it, and any click ends it.

@@ -189,6 +189,9 @@ void main() {
     // By the pixels of the pictures and not the window's, or the pattern is too fine.
     ivec2 at = pixel(fragTexCoord, size);
     vec4 near = texelFetch(texture0, at, 0);
+    // From one pixel of the window to the next, in those of the small picture.
+    vec2 finer = vec2(size) * vec2(abs(dFdx(fragTexCoord.x)), abs(dFdy(fragTexCoord.y)));
+    int label = labels > 0.0 ? unmarked(texture0, at, size, near) : -1;
     if (fineDrawn > 0.5 && near.a < 1.0) {
         // Its colours are multiplied by its alpha already.
         ivec2 lines = textureSize(fine, 0);
@@ -208,6 +211,10 @@ void main() {
     ivec3 full = ivec3(near.rgb * 255.0 + 0.5);
     ivec3 five = clamp(full + DITHER[(at.y & 3) * 4 + (at.x & 3)], 0, 255) >> 3;
     vec3 seen = vec3(five) / 31.0;
+    if (label >= 0) {
+        vec2 there = vec2(fragTexCoord.x, 1.0 - fragTexCoord.y) * vec2(size);
+        seen = written(label, there, finer, seen);
+    }
     if (strength > 0.0) {
         seen = mix(seen, vec3(0.02), black(vec2(size)));
         seen = mix(seen, light, lit(vec2(size)));

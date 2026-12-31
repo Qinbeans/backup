@@ -420,7 +420,7 @@ impl Search {
         }
         let (stash, catalogue) = (&self.pack.stash, &self.pack.catalogue);
         let held = self.drag.held.map(|held| held.id);
-        let named = held.or_else(|| self.drag.under(pointer, stash, catalogue));
+        let named = held.or_else(|| self.drag.meant(pointer, stash, catalogue));
         let named = named.filter(|id| !self.pack.unknown.contains(id));
         let name = named.and_then(|id| Some(self.pack.named(&stash.get(id)?.item)));
         let searching = !self.pack.unknown.is_empty() || stash.closed().next().is_some();

@@ -12,12 +12,12 @@ use super::booth::Booth;
 use super::gunbench::{self, Gunbench};
 use super::input::{Input, Typed};
 use super::messages::{self, Messages};
-use super::pages::{Asks, Outcome, Pages};
+use super::pages::{Outcome, Pages};
 use super::party::{self, Agree, Goes, Watch};
 use super::portrait::Portrait;
 use super::region::Region;
 use super::screens::{Act, Mode, Screen, Tab, Trade, lounge, maps as places};
-use super::settling::Settling;
+use super::settling::{Settling, There};
 use super::shop::{Counter, Heard, NO_RADIO};
 use super::stash::{Drag, View, Words};
 use super::terminal::{self, Closely, Held, Mirror, Panel, Pictures, Points, Session};
@@ -169,7 +169,7 @@ struct Menu {
     typed: Typed,
     closely: Closely,
     /// What was clicked twice is not clicked on again when it is another page.
-    settling: Settling<(Asks, bool, (bool, bool))>,
+    settling: Settling<There>,
     held: Held,
     points: Points,
     mirror: Mirror,
@@ -579,7 +579,7 @@ impl Menu {
                 }
                 let (stash, catalogue) = (&self.locker.stash, &self.locker.catalogue);
                 let held = self.drag.held.map(|held| held.id);
-                let named = held.or_else(|| self.drag.under(input.pointer, stash, catalogue));
+                let named = held.or_else(|| self.drag.meant(input.pointer, stash, catalogue));
                 let name = named.and_then(|id| Some(Locker::called(&stash.get(id)?.item)));
                 let line = match (name, held) {
                     (Some(name), Some(_)) => format!("{name}: R turns it"),
@@ -1030,11 +1030,12 @@ impl SceneBehavior for Menu {
         let input = Input::read(manager, &self.stage.settings().keys);
         let input = self.messages(input, manager, delta);
         let mut input = self.session.update(self.pages.screen(), input, delta);
-        let there = (
-            self.pages.asks(),
-            self.drag.is_sure() || self.session.starting().is_some(),
-            self.gunbench.asks(),
-        );
+        let there = There {
+            page: self.pages.asks(),
+            throws_away: self.drag.is_sure(),
+            starts: self.session.starting().is_some(),
+            bench: self.gunbench.asks(),
+        };
         self.settling.update(there, &mut input, delta);
         self.held.update(&mut input, self.pages.is_long(), delta);
         // Before moving along the rows, of which there may be more or fewer now.

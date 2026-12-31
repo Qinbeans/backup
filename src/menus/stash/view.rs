@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use anyhow::Result;
 use backup_sim::stash::{Grid, Id, Place, Refusal, Size, Slot};
 use beam::{Color, Manager, Scene};
@@ -150,12 +152,14 @@ impl View {
             boxes,
             pictures,
             numbers: Boxes::new(scene, Self::MOST_NUMBERS),
+            screen: Rc::clone(&stage.screen),
         };
         let more_inside = more.min(MORE_INSIDE);
         let inside = Layer {
             boxes: Boxes::new(scene, 3 + Self::boxes(layout::LARGEST_PACK)),
             pictures: Pictures::new(&bag, scene, stage, locker, more_inside, is_inside)?,
             numbers: Boxes::new(scene, Self::NUMBERS_INSIDE),
+            screen: Rc::clone(&stage.screen),
         };
         Ok(Self {
             tiles,
@@ -177,6 +181,7 @@ impl View {
     }
 
     pub fn clear(&mut self) {
+        self.tiles.screen.clear_labels();
         self.tiles.clear();
         self.inside.clear();
         self.held.clear();
@@ -460,7 +465,7 @@ fn in_the_way(locker: &Locker, drag: &Drag, gun: Id, pointer: (f32, f32)) -> Vec
     let refused = drag.refused().filter(|(to, _)| to.on() == Some(gun));
     let refused = refused.and_then(|_| drag.refused_what());
     let held = drag.held.map(|held| held.id);
-    let part = refused.or(held).or_else(|| drag.under(pointer, stash, all));
+    let part = refused.or(held).or_else(|| drag.meant(pointer, stash, all));
     let part = part.filter(|id| !locker.unknown.contains(id));
     let needs = part.and_then(|part| {
         let item = &stash.get(part)?.item;
@@ -539,7 +544,7 @@ fn lit(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Vec<(Area, Color)> 
     let mut areas = missing(locker, drag);
     let areas_of =
         |id| areas_for(locker, id).filter_map(|(gun, answer)| around(gun, color(answer)?));
-    let pointed_at = || drag.under(pointer, stash, all);
+    let pointed_at = || drag.meant(pointer, stash, all);
     let id = drag.held.map(|held| held.id).or_else(pointed_at);
     areas.extend(id.into_iter().flat_map(areas_of));
     areas
@@ -635,7 +640,7 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
     if let Some(words) = needs::comes_off(locker, &off) {
         return Some((words, NOT_WORN));
     }
-    let pointed_at = || drag.under(pointer, &locker.stash, &locker.catalogue);
+    let pointed_at = || drag.meant(pointer, &locker.stash, &locker.catalogue);
     if let Some((gun, at)) = drag.looks_for(pointer, &locker.stash, &locker.catalogue) {
         let (fits, others) = fits::owned(locker, gun, at);
         let is_loose = |id| {

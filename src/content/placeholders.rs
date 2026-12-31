@@ -8,6 +8,7 @@ mod explosives;
 mod filled;
 mod headgear;
 mod k_rifles;
+mod labels;
 mod launchers;
 mod long_rifles;
 mod magazines;
@@ -1524,7 +1525,7 @@ const THINGS: &[Thing] = &[
     Thing {
         id: "placeholder:5_56_open_tip",
         name: "5.56 open tip",
-        short: "Open",
+        short: "OT",
         grams: 530,
         color: [152, 100, 56],
         loads: Some(Loads::Rounds("core:5_56_open_tip")),
@@ -2074,6 +2075,8 @@ pub struct Looks {
     /// Its folder in the core pack, if it has been modelled.
     pub model: Option<&'static str>,
 }
+
+pub use labels::label;
 
 pub fn looks(kind: &str) -> Looks {
     let unknown = Looks {

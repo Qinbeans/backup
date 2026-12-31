@@ -163,6 +163,15 @@ impl Drag {
         found.map(|(id, _)| id)
     }
 
+    /// The thing that everything said now is about: the one whose list is open, whatever lies under
+    /// that list, or else what is pointed at.
+    pub fn meant(&self, point: (f32, f32), stash: &Stash, catalogue: &Catalogue) -> Option<Id> {
+        match &self.context {
+            Some(context) => Some(context.id),
+            None => self.under(point, stash, catalogue),
+        }
+    }
+
     /// Whether the window of a bag is there.
     fn is_in_bag(&self, point: (f32, f32)) -> bool {
         self.bag.as_ref().is_some_and(|bag| bag.holds(point))
@@ -307,10 +316,7 @@ impl Drag {
                 None => stash.comes_off_with(held.id, all),
             };
         }
-        let id = match &self.context {
-            Some(context) => Some(context.id),
-            None => self.under(point, stash, all),
-        };
+        let id = self.meant(point, stash, all);
         let id = id.filter(|id| !self.unknown.contains(id));
         id.map_or_else(Vec::new, |id| stash.comes_off_with(id, all))
     }

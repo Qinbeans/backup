@@ -23,7 +23,7 @@ pub fn paused() -> Page {
         title: "Range",
         lines: vec![
             "Nothing here is used up or lost".into(),
-            "[Inventory]  Guns and parts      [Search]  Set up".into(),
+            "In the lane: [Inventory] guns and parts, [Search] set up".into(),
         ],
         rows: vec![
             Row::Choice("Back to the lane", Act::Resume),

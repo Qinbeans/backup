@@ -191,7 +191,7 @@ pub const THINGS: &[Thing] = &[
     Thing {
         id: "placeholder:7_62_match",
         name: "7.62 NATO match",
-        short: "Mtch",
+        short: "Mch",
         grams: 506,
         color: ORANGE,
         loads: Some(Loads::Rounds("core:7_62_match")),

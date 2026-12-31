@@ -2,8 +2,9 @@
 //! top of it, which is far finer than one of its pixels.
 
 use anyhow::{Context, Result};
-use beam::Shader;
+use beam::{Color, Shader};
 
+use super::labels;
 use crate::content::pack::{Mark, Set};
 use crate::render::vision::{Sees, TUBES, ToldTubes, Vision};
 
@@ -79,11 +80,18 @@ pub struct ScreenShader {
     each_wave: [[i32; 2]; WAVES],
     doubled: i32,
     tubes: ToldTubes,
+    labels: labels::Told,
 }
 
 impl ScreenShader {
     pub fn new() -> Result<Self> {
-        let fragment = ["#version 330\n", TUBES, include_str!("screen.frag")].concat();
+        let fragment = [
+            "#version 330\n",
+            TUBES,
+            &labels::source(),
+            include_str!("screen.frag"),
+        ]
+        .concat();
         let shader = beam::load_shader_from_memory(None, Some(&fragment))
             .context("the screen shader did not compile")?;
         Ok(Self {
@@ -112,6 +120,7 @@ impl ScreenShader {
             }),
             doubled: shader.get_location("doubled"),
             tubes: ToldTubes::of(&shader),
+            labels: labels::Told::of(&shader),
             shader,
         })
     }
@@ -154,6 +163,16 @@ impl ScreenShader {
     pub fn double(&self, double: Option<Double>) {
         let Double { aside, seen } = double.unwrap_or_default();
         self.shader.set_vec3(self.doubled, aside[0], aside[1], seen);
+    }
+
+    /// Write a small label from a corner in the small picture on, wherever that has the colour that comes
+    /// back. There is none if there are too many already.
+    pub fn label(&self, at: (f32, f32), lines: [&str; 2]) -> Option<Color> {
+        self.labels.write(&self.shader, at, lines)
+    }
+
+    pub fn clear_labels(&self) {
+        self.labels.clear(&self.shader);
     }
 
     /// Show this from now on, or nothing.

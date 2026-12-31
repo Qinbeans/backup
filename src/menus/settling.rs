@@ -1,12 +1,25 @@
 //! The second half of a double click is not for what the first one has opened.
 
 use super::input::Input;
+use super::pages::Asks;
 
 /// For so many seconds after something else has come, a click where the last one was does nothing, and
 /// neither does the key that chooses, wherever.
 const LASTS: f32 = 0.4;
 /// How far a hand strays in a double click, in pixels of the small picture.
 const STRAYS: f32 = 6.0;
+
+/// What there is in the menu to be clicked. Each by itself: the terminal has not started before one goes
+/// there, whatever else changes meanwhile.
+#[derive(Debug, PartialEq)]
+pub struct There {
+    pub page: Asks,
+    /// Whether the next click throws something away.
+    pub throws_away: bool,
+    /// Whether the terminal has yet to start, or does so now.
+    pub starts: bool,
+    pub bench: (bool, bool),
+}
 
 /// Knows what is there to be clicked, and when it came.
 #[derive(Debug)]
@@ -68,6 +81,8 @@ impl<T: PartialEq> Settling<T> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::pages::Pages;
+    use super::super::screens::Screen;
     use super::*;
 
     fn click(x: f32) -> Input {
@@ -94,6 +109,26 @@ mod tests {
         assert!(clicks(&mut settling, 2, 120.0, 0.05), "it is the same page");
         assert!(!clicks(&mut settling, 3, 120.0, 0.1));
         assert!(clicks(&mut settling, 3, 120.0, LASTS), "after a while");
+    }
+
+    #[test]
+    fn a_double_click_throws_nothing_away() {
+        let mut settling = Settling::default();
+        let mut clicks = |throws_away, delta| {
+            let mut input = click(50.0);
+            // Nobody has been at the terminal yet.
+            let there = There {
+                page: Pages::new(&[Screen::Stash]).asks(),
+                throws_away,
+                starts: true,
+                bench: (false, false),
+            };
+            settling.update(there, &mut input, delta);
+            input.click
+        };
+        assert!(clicks(false, 1.0), "it asks");
+        assert!(!clicks(true, 0.2));
+        assert!(clicks(true, LASTS), "that was meant");
     }
 
     #[test]

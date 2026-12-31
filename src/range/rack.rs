@@ -317,7 +317,7 @@ impl Rack {
         }
         let (stash, catalogue) = (&self.copy.stash, &self.copy.catalogue);
         let held = self.drag.held.map(|held| held.id);
-        let named = held.or_else(|| self.drag.under(pointer, stash, catalogue));
+        let named = held.or_else(|| self.drag.meant(pointer, stash, catalogue));
         let name = named.and_then(|id| Some(self.copy.named(&stash.get(id)?.item)));
         words.push(Words::plain("A copy: nothing is lost", TITLE_AT));
         let name = name.as_deref().unwrap_or("[Inventory]  Done");
