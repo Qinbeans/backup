@@ -361,10 +361,13 @@ impl Raid {
     }
 
     /// Whoever comes in a wave looks for a player, or first goes for the nearest one of another
-    /// faction. Without that they would hardly meet, as they come from different sides.
-    fn sent(&self, one: Enemy) -> Enemy {
+    /// faction. Without that they would hardly meet, as they come from different sides. It is only
+    /// for somebody whom the player at this place can come upon as well.
+    fn sent(&self, one: Enemy, player: Vec3) -> Enemy {
         let all = self.state.enemies.iter().flatten();
         let others = all.filter(|other| !other.is_dead() && one.is_against(other));
+        let far = self.level.arrivals.far;
+        let others = others.filter(|other| (other.position - player).length() <= far);
         let away = |other: &&Enemy| (other.position - one.position).length();
         let nearest = others.min_by(|a, b| away(a).total_cmp(&away(b)));
         let own = u64::from(one.number()) << 40;
@@ -485,8 +488,8 @@ impl Raid {
                 }
                 let whom = self.whom_for(i);
                 let one = self.somewhere(kind, i, &whom);
-                let one = one.map(|one| self.sent(one));
-                self.put(i, one);
+                let from = whom.first().map(|(_, at)| *at);
+                self.put(i, one.zip(from).map(|(one, from)| self.sent(one, from)));
             }
         }
         // Also of the waves before it, if somebody is left of them.

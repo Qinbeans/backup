@@ -135,6 +135,7 @@ impl Enemy {
     pub(crate) fn sent_against(mut self, other: &Self) -> Self {
         (self.foe, self.held) = (other.as_foe(), 0);
         self.goal = other.position;
+        self.stalk = self.stalk.sent_to(other.position);
         self.mood = Mood::Hunting;
         self
     }

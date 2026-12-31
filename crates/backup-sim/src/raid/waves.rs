@@ -8,6 +8,7 @@ use crate::enemies::{Enemy, Kind, Role, nearest};
 use crate::level::Level;
 use crate::player::EYE_HEIGHT;
 use crate::protocol::{Event, Events};
+use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
 
 /// Enemies that belong together.
@@ -41,6 +42,13 @@ pub struct Flood {
     /// Steps from one to the next.
     pub every: u32,
 }
+
+/// So many of a hundred who come for a player in a wave of kills know where that player is. The others
+/// look around somewhere near there, and have to find them.
+const TOLD: u32 = 35;
+/// That is so far from the player, as a part of how far off they appear at least.
+const LOOKS: [f32; 2] = [0.6, 1.6];
+const TRIES: u32 = 8;
 
 /// Whoever knows nothing of any player and is further than this from all, in metres, makes room for
 /// somebody nearer.
@@ -175,8 +183,31 @@ impl Raid {
             let kind = self.waves[number].who[i - first];
             let whom = self.whom_for(i);
             let one = self.somewhere(kind, i, &whom);
-            let goal = whom.first().map(|(_, at)| *at);
-            self.put(i, one.zip(goal).map(|(one, goal)| one.sent_to(goal)));
+            let from = whom.first().map(|(_, at)| *at);
+            self.put(i, one.zip(from).map(|(one, from)| self.sent_out(one, from)));
         }
+    }
+
+    /// Where somebody new goes first: to one of another faction, to the player, or to some place
+    /// around there. If all of them came straight for the player, there would be no end to it.
+    fn sent_out(&self, one: Enemy, player: Vec3) -> Enemy {
+        let one = self.sent(one, player);
+        if !one.foe().is_player() {
+            return one;
+        }
+        let own = u64::from(one.number()) << 40;
+        let mut rng =
+            Rng::new(Rng::new(self.seed ^ 0x504c_4143_4553).next_u64() ^ self.state.step ^ own);
+        if rng.below(100) < TOLD {
+            return one.sent_to(player);
+        }
+        let [least, most] = LOOKS.map(|part| part * self.level.arrivals.near);
+        let mut all = self.paths.iter();
+        let paths = all.find(|(body, _)| *body == one.kind().body);
+        let place = paths.and_then(|(_, paths)| {
+            let mut places = (0..TRIES).filter_map(|_| paths.anywhere_near(player, most, &mut rng));
+            places.find(|at| (*at - player).length() >= least)
+        });
+        one.sent_to(place.unwrap_or(player))
     }
 }

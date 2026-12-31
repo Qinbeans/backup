@@ -263,6 +263,105 @@ fn how_often_friends_are_hit() {
     }
 }
 
+/// How the waves feel to somebody who stays where they are: how many are after them at once, and what
+/// the others do. `cargo test --release --test raids -- --ignored --nocapture how_many_are_after`
+#[test]
+#[ignore = "takes long, and only prints"]
+fn how_many_are_after_the_player_at_once() {
+    const MAPS: [&str; 6] = ["factory", "forest", "dam", "quarry", "moor", "carpathia"];
+    const RAIDS: u64 = 4;
+    const LAST: usize = 6;
+    #[derive(Clone, Copy, Default)]
+    struct Felt {
+        steps: u32,
+        /// Added up over the steps: how many of those who are after the player see them, and who
+        /// of all is after somebody else.
+        on_you: u32,
+        elsewhere: u32,
+        /// Steps with three or more on the player, and with nobody.
+        crowded: u32,
+        calm: u32,
+        hurt: u32,
+        others: u32,
+    }
+    // Each raid by itself, as they take long.
+    let raids = MAPS
+        .into_iter()
+        .flat_map(|map| (0..RAIDS).map(move |chance| (map, chance)));
+    let raids = raids.map(|(map, chance)| {
+        std::thread::spawn(move || {
+            let mut all = [Felt::default(); LAST];
+            let mut player = Player::new(map, chance);
+            {
+                for _ in 0..STEP_RATE * 60 * 30 {
+                    let events = player.step(false);
+                    let now = player.raid.state();
+                    let number = usize::from(now.wave);
+                    if number >= LAST {
+                        break;
+                    }
+                    if now.is_open() || now.kills_left.is_none() {
+                        continue;
+                    }
+                    let eye = now.players[0].eye();
+                    let alive = now.enemies.iter().flatten().filter(|one| !one.is_dead());
+                    let (own, other): (Vec<_>, Vec<_>) = alive
+                        .filter(|one| !one.is_game())
+                        .partition(|one| one.foe().is_player());
+                    let sees = |one: &&&Enemy| {
+                        let head = one.feet() + Vec3::new(0.0, one.kind().eyes, 0.0);
+                        (head - eye).length() < 60.0 && player.raid.level().is_seen(head, eye)
+                    };
+                    let on_you = own.iter().filter(sees).count() as u32;
+                    let felt = &mut all[number];
+                    felt.steps += 1;
+                    felt.on_you += on_you;
+                    felt.elsewhere += other.len() as u32;
+                    felt.crowded += u32::from(on_you >= 3);
+                    felt.calm += u32::from(on_you == 0);
+                    for event in events {
+                        match event {
+                            Event::Hurt { .. } => felt.hurt += 1,
+                            Event::Crossfire { wound, .. } if wound.killed => felt.others += 1,
+                            _ => {}
+                        }
+                    }
+                }
+            }
+            (map, all)
+        })
+    });
+    let raids: Vec<_> = raids.collect();
+    let raids: Vec<_> = raids.into_iter().map(|raid| raid.join().unwrap()).collect();
+    for map in MAPS {
+        let mut all = [Felt::default(); LAST];
+        for (_, one) in raids.iter().filter(|(of, _)| *of == map) {
+            for (sum, felt) in all.iter_mut().zip(one) {
+                sum.steps += felt.steps;
+                sum.on_you += felt.on_you;
+                sum.elsewhere += felt.elsewhere;
+                sum.crowded += felt.crowded;
+                sum.calm += felt.calm;
+                sum.hurt += felt.hurt;
+                sum.others += felt.others;
+            }
+        }
+        for (number, felt) in (1..).zip(all) {
+            let of = |n: u32| n as f32 / felt.steps.max(1) as f32;
+            println!(
+                "{map:9} wave {number}: {:3.0} s, on the player {:.1}, busy elsewhere {:.1}, three or more {:2.0} %, nobody {:2.0} %, hit {:3.0} times a minute, {:.1} killed by others",
+                felt.steps as f32 / (RAIDS as u32 * STEP_RATE) as f32,
+                of(felt.on_you),
+                of(felt.elsewhere),
+                of(felt.crowded) * 100.0,
+                of(felt.calm) * 100.0,
+                of(felt.hurt) * (STEP_RATE * 60) as f32,
+                felt.others as f32 / RAIDS as f32,
+            );
+        }
+    }
+}
+
 /// Of the bandits in one wave with a UGV Mast, who comes after others: when each of them first attacked the
 /// player, in seconds, and how often they were called.
 fn found(
