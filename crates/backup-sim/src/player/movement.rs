@@ -212,7 +212,8 @@ impl Player {
         if inside <= 0.0 {
             return;
         }
-        let out = away.normalized() * inside.min(other.most);
+        // Out of somebody large it takes more than one step.
+        let out = away.normalized() * inside.min(other.most).min(BLOCK_SIZE / 2.0);
         for axis in [0, 2] {
             (self.position, _) = self.body().slide(level, self.position, axis, out[axis]);
         }
@@ -238,6 +239,26 @@ mod tests {
     use crate::player::Loadout;
     use crate::player::hands::range::PISTOL;
     use crate::utils::angle::Turn;
+
+    #[test]
+    fn somebody_large_is_stepped_out_of_little_by_little() {
+        let mut level = Level::filled([40, 5, 40], Block::Air);
+        level.spawn = Vec3::new(10.0, 0.0, 10.0);
+        let mut player = Player::new(&level, &Loadout::default());
+        let other = InTheWay {
+            at: level.spawn + Vec3::new(0.01, 0.0, 0.0),
+            apart: 1.4,
+            most: f32::INFINITY,
+            high: 2.4,
+        };
+        for _ in 0..8 {
+            let before = player.position;
+            player.make_way(&level, &other);
+            assert!((player.position - before).length() < BLOCK_SIZE);
+        }
+        let away = (player.position - other.at).length();
+        assert!((1.39..1.41).contains(&away), "{away}");
+    }
 
     /// Walk for a second in the middle of 20 m of nothing.
     fn second(command: Command) -> (Player, Vec3) {

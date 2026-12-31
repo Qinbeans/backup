@@ -94,17 +94,32 @@ class Headgear:
                 return iris if side < 2 else white
             return lips if z == 51 and side < 2 else self.pick(hair) if z < 52 else self.pick(skin)
 
-        pale, brown = self.shades(239, 196, 164, 0.04), self.shades(75, 51, 39, 0.16)
-        blue, line = self.ink(74, 99, 184), self.ink(125, 74, 59)
+        pale, brown = self.shades(239, 196, 164, 0.04), self.shades(34, 32, 36, 0.16)
+        eye, line = self.ink(58, 34, 22), self.ink(125, 74, 59)
+
+        def parted(side, y):
+            """Where the forehead is seen between the strands."""
+            return y >= 3 and side in (1.5, 3.5)
 
         def drawn(side, y, z):
-            if z == 56 or side > 4 and z >= 54:
+            if z == 57:
+                return self.pick(pale) if parted(side, y) else 0
+            if side > 4 and z >= 54:
                 return self.pick(brown)
-            if y >= 2 and (z == 55 and side < 4 or z == 54 and 3 < side < 4):
-                return slit                                                 # the glasses
-            if z == 54 and 1 < side < 3:
-                return blue if side < 2 else white
-            return line if z == 50 and side < 2 and y >= 3 else self.pick(pale)
+            if y >= 2 and (z == 56 and 1 < side < 4 or z == 55 and side == 3.5):
+                return slit                                                 # the glasses, open below as they are
+            if z == 55 and 1 < side < 3:
+                return eye if side < 2 else white
+            return line if z == 51 and side < 2 and y >= 3 else self.pick(pale)
+
+        def drawn_hair(x, y, z):
+            """What it brings along, instead of the hair of whoever wears it."""
+            side, less = abs(x + 0.5), 0.8 if z == 60 else 0
+            if self.on_head(x, y, z) or not self.b.rounded(x, y, 0, 0, 4.7 - less, 5.0 - less, 2.6):
+                return 0
+            if side > 3.7 and -1 <= y < 1 and z < 57 or z == 57 and parted(side, y):
+                return 0                                                    # the ears
+            return self.pick(brown) if z >= (57 if y >= 0 else 56 if y >= -1 else 52) else 0
 
         return {
             "bump_helmet": ((-6, -6, 53), (6, 6, 64), self.helmet(black, dark, 4.8, ears=False, low=57)),
@@ -116,7 +131,8 @@ class Headgear:
             "skull_mask": ((-6, 0, 48), (6, 6, 57), self.mask(skull, 48, 57)),
             "steel_mask": ((-6, 0, 48), (6, 6, 57), self.mask(iron, 48, 57)),
             "familiar_face": ((-6, 0, 48), (6, 6, 57), self.mask(familiar, 48, 57)),
-            "drawn_face": ((-6, 0, 48), (6, 6, 57), self.mask(drawn, 48, 57)),
+            "drawn_face": ((-6, 0, 48), (6, 6, 58), self.mask(drawn, 48, 58)),
+            "drawn_face_hair": ((-5, -5, 50), (5, 5, 61), drawn_hair),
         }
 
 

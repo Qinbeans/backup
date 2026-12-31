@@ -69,7 +69,7 @@ fn beats(kind: Kind, gun: &'static str, round: &'static str, speed: f32) -> (u32
     let mut raid = Raid::new(field(), 3, &loadout).with_enemy_at(still, at, Turn(0x8000));
     let mut fired = 0;
     for step in 0..STEP_RATE * 240 {
-        raid.wear(PROOF, [Armour::default(); 2]);
+        raid.wear(PROOF, [Armour::default(); 3]);
         let now = raid.snapshot();
         let him = now.enemies[0].unwrap();
         if him.is_dead() {

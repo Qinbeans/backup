@@ -149,7 +149,7 @@ fn nobody_appears_before_ones_eyes() {
         let mut raid = raid(FLOOD, chance, at);
         let (mut before, mut came) = ([false; MOST_ENEMIES], 0);
         for _ in 0..STEP_RATE * 40 {
-            raid.wear(PROOF, [Armour::default(); 2]);
+            raid.wear(PROOF, [Armour::default(); 3]);
             raid.step(&Command::default());
             let now = raid.snapshot();
             for (was, enemy) in before.iter_mut().zip(&now.enemies) {
@@ -199,7 +199,7 @@ fn who_of_the_flood_gets_lost() {
         let mut all = Vec::new();
         for step in 0..STEP_RATE * 120 {
             raid.step(&Command::default());
-            raid.wear(PROOF, [Armour::default(); 2]);
+            raid.wear(PROOF, [Armour::default(); 3]);
             if step % STEP_RATE == 0 && step > STEP_RATE * 80 {
                 let lost = |enemy: &&Enemy| !is_met(&raid, enemy);
                 all.push(alive(&raid).iter().filter(lost).count());
@@ -252,7 +252,7 @@ fn how_long_a_step_takes() {
             let begun = Instant::now();
             raid.step(&command);
             all.push(begun.elapsed().as_secs_f64() * 1e6);
-            raid.wear(PROOF, [Armour::default(); 2]);
+            raid.wear(PROOF, [Armour::default(); 3]);
             most = most.max(alive(&raid).len());
         }
         let mean = all.iter().sum::<f64>() / all.len() as f64;

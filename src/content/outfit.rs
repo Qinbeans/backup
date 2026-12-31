@@ -53,8 +53,15 @@ impl Outfit {
     pub fn shape(&self) -> Result<Shape> {
         let mut shape = Shape::load("player")?;
         let hair = self.looks.get(Kind::Hair);
+        // The mask of a face can have hair of its own, which is there instead.
+        let mask = self.mask.map(name);
+        let its_hair = mask.map(|mask| format!("{mask}_hair"));
+        let its_hair = its_hair.filter(|own| shape.pieces.iter().any(|piece| piece.name == *own));
         shape.keep(|piece| {
             if Kind::is_hair(piece) {
+                if let Some(own) = &its_hair {
+                    return piece == own;
+                }
                 return hair.is_some_and(|look| look.shows.contains(piece));
             }
             let on_head = [&self.helmet, &self.goggles, &self.mask];
@@ -67,9 +74,11 @@ impl Outfit {
             let colours = self.looks.colours_of(&piece.name);
             piece.model = piece.model.recoloured(&colours);
         }
-        // Hair is below a helmet, not in it.
+        // Hair and the top of a mask are below a helmet, not in it.
         if let Some(helmet) = self.helmet {
-            shape.cut_out(name(helmet), Kind::is_hair);
+            shape.cut_out(name(helmet), |piece| {
+                Kind::is_hair(piece) || mask == Some(piece)
+            });
         }
         // Its left hand has a place for either pose.
         shape.forget_point(if self.gun.is_some() {
@@ -137,11 +146,15 @@ mod tests {
         piece.unwrap().model.shades().into_iter().collect()
     }
 
-    const HELMETS: [&str; 4] = [
+    const HELMETS: [&str; 8] = [
         "items/helmet",
         "items/hard_hat",
         "items/combat_helmet",
         "items/heavy_helmet",
+        "items/bump_helmet",
+        "items/solenya_helmet",
+        "items/rifle_helmet",
+        "items/assault_helmet",
     ];
 
     #[test]
@@ -188,6 +201,26 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn a_face_with_hair_of_its_own_hides_that_of_its_wearer() {
+        for number in 0..looks::all(Kind::Hair).len() {
+            let mut outfit = Outfit {
+                looks: Looks::default().with(Kind::Hair, number),
+                mask: Some("items/drawn_face"),
+                ..Outfit::default()
+            };
+            let hair = |outfit: &Outfit| {
+                let pieces = seen(outfit).into_iter();
+                pieces
+                    .filter(|piece| Kind::is_hair(piece))
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(hair(&outfit), ["drawn_face_hair"]);
+            outfit.mask = Some("items/skull_mask");
+            assert!(!hair(&outfit).contains(&"drawn_face_hair".into()));
         }
     }
 

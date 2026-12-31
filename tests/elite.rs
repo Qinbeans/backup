@@ -16,7 +16,7 @@ use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
 
 /// A plate carrier with level III plates and a combat helmet.
-const GOOD: ([Armour; 4], [Armour; 2]) = {
+const GOOD: ([Armour; 4], [Armour; 3]) = {
     const NONE: Armour = Armour {
         holds: 0,
         rating: 0,
@@ -29,7 +29,7 @@ const GOOD: ([Armour; 4], [Armour; 2]) = {
         holds: 80,
         rating: 26,
     };
-    ([HELMET, NONE, NONE, NONE], [PLATE; 2])
+    ([HELMET, NONE, NONE, NONE], [PLATE, PLATE, NONE])
 };
 
 /// Nothing gets through it.
@@ -89,7 +89,7 @@ fn hides(id: &str) {
         let mut from: Vec<Vec3> = Vec::new();
         for step in 0..STEP_RATE * 60 {
             // Nothing hurts the player.
-            raid.wear(PROOF, [Armour::default(); 2]);
+            raid.wear(PROOF, [Armour::default(); 3]);
             let events = raid.step(&Command::default());
             let one = raid.state().enemies[0].unwrap();
             if events.iter().any(|event| did(event, Did::Fired)) {
@@ -237,7 +237,7 @@ fn nobody_comes_instead_of_a_dead_one() {
     let mut raid = raid.with_waves(vec![wave]);
     let mut died = [0; 2];
     for _ in 0..STEP_RATE * 240 {
-        raid.wear(PROOF, [Armour::default(); 2]);
+        raid.wear(PROOF, [Armour::default(); 3]);
         for event in raid.step(&shoots_at_the_nearest(&raid)) {
             if let Event::Wounded { who, wound, .. } = event {
                 died[usize::from(who)] += u32::from(wound.killed);
@@ -304,7 +304,7 @@ fn there_are_never_two_at_once() {
         let mut raid = raid.with_elites(Elites::new(1, timed));
         let (mut came, mut died_at) = (Vec::new(), None);
         for step in 0..STEP_RATE * 300 {
-            raid.wear(PROOF, [Armour::default(); 2]);
+            raid.wear(PROOF, [Armour::default(); 3]);
             raid.step(&shoots_at_the_nearest(&raid));
             let all = raid.state().enemies.iter().enumerate();
             let there = all.filter(|(who, one)| {

@@ -3,6 +3,7 @@ use beam::{Color, Scene, Text};
 use super::boxes::{Area, Boxes};
 use super::pages::{LEFT, LINE, Pages, SLIDER, VALUES};
 use super::screens::{Row, Screen};
+use super::stash::REFUSAL;
 use crate::config::constants::PICTURE_HEIGHT;
 use crate::config::release;
 use crate::config::settings::Settings;
@@ -175,6 +176,7 @@ impl Writing {
             let color = match pages.screen() {
                 Screen::Title => PLAIN,
                 Screen::Wip(_) | Screen::Apart(_) if i == 0 => CHOSEN,
+                _ if i >= page.warns_from => REFUSAL,
                 _ => DIM,
             };
             let line = match &about_keys {

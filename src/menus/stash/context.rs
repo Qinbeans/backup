@@ -291,6 +291,12 @@ impl Context {
         self.choices = choices;
     }
 
+    /// Whether the next click throws something away.
+    pub fn is_sure(&self) -> bool {
+        let mut choices = self.choices.iter();
+        choices.any(|(choice, _)| *choice == Choice::DiscardForGood)
+    }
+
     /// Ask once more before something is thrown away.
     pub fn ask_again(&mut self) {
         let sure = match self.holds {

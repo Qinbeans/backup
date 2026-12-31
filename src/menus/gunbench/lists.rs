@@ -123,7 +123,7 @@ fn bought(plan: &Plan) -> Vec<Told> {
     });
     let mut told: Vec<Told> = lines.collect();
     if !told.is_empty() {
-        told.insert(0, head("Bought"));
+        told.insert(0, head("To buy"));
     }
     told
 }
@@ -276,7 +276,7 @@ mod tests {
             let name = format!("Rather long name of part {i}");
             (name, "1250 CR".into(), Tone::Bought)
         };
-        [head("Bought")]
+        [head("To buy")]
             .into_iter()
             .chain((0..many).map(part))
             .collect()

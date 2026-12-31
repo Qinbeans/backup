@@ -152,7 +152,7 @@ impl Playing {
         if manager.is_key_pressed(keys::ESCAPE) {
             self.menu = Some(Pages::new(&[Screen::RangePaused]));
             self.weapons.let_go();
-            manager.set_mouse_captured(false);
+            self.show_pointer(manager);
             return true;
         }
         if sets_up || bindings.is_pressed(Action::Search, manager) {

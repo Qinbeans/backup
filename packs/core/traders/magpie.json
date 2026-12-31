@@ -13,15 +13,15 @@
     ],
     "5": [
       "core:plate_carrier", "core:level_iii_plate", "core:hiking_pack", "core:rucksack", "core:lockbox",
-      "core:bump_helmet", "core:mesh_mask", "core:familiar_face", "core:drawn_face"
+      "core:bump_helmet"
     ],
     "7": [
       "core:combat_helmet", "core:heavy_helmet", "core:assault_carrier", "core:level_iii_plus_plate", "core:hoot_14",
-      "core:hoot_15", "core:hoot_31", "core:jaw_guard"
+      "core:hoot_15", "core:hoot_31"
     ],
     "9": [
       "core:heavy_suit", "core:level_iv_plate", "core:expedition_pack", "core:hoot_18", "core:hoot_20",
-      "core:hoot_42", "core:rifle_helmet", "core:assault_helmet", "core:skull_mask", "core:steel_mask"
+      "core:hoot_42", "core:rifle_helmet", "core:assault_helmet"
     ]
   },
   "buys": "*",

@@ -68,7 +68,7 @@ fn go(map: &str, chance: u64, seconds: u32) -> Told {
     let mut all = std::collections::BTreeMap::<(usize, u16), Still>::new();
     let (mut thrown, mut ran) = (0, 0);
     for step in 0..u64::from(seconds * STEP_RATE) {
-        raid.wear(PROOF, [Armour::default(); 2]);
+        raid.wear(PROOF, [Armour::default(); 3]);
         if step % 600 == 0 {
             raid.change(0, &Change::Grenades([9; GRENADES]));
         }

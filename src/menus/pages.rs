@@ -5,6 +5,7 @@ use backup_sim::character::Stat;
 
 use super::boxes::Area;
 use super::input::Input;
+use super::letters;
 use super::region;
 use super::screens::{self, Act, Mode, Page, Row, Screen, Section, Setting, Tab};
 use super::terminal::layout;
@@ -14,10 +15,15 @@ use crate::content::looks::Kind;
 /// Where things are, in pixels of the small picture.
 pub const LEFT: f32 = 24.0;
 pub const LINE: f32 = 14.0;
+/// Between the lines and the rows.
+const GAP: f32 = 8.0;
 /// Where the values of settings start.
 pub const VALUES: f32 = LEFT + 100.0;
 /// How long a slider is, from there.
 pub const SLIDER: f32 = 100.0;
+
+/// A page, the action that waits for a key on it, and whether a row has to be chosen once more.
+pub type Asks = (Screen, Option<Action>, bool);
 
 /// What the scene has to do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,6 +77,8 @@ pub struct Pages {
     waiting: Option<(Action, Option<Button>)>,
     /// What had to change places because of the last key.
     moved: Option<Action>,
+    /// The row that has to be chosen once more, and what it said before.
+    again: Option<(usize, Row)>,
     /// What cannot be chosen yet, and why.
     shut: Vec<(Act, &'static str)>,
     /// What the wheel was turned that is not a whole row yet.
@@ -97,6 +105,7 @@ impl Pages {
             pulls_bar: false,
             waiting: None,
             moved: None,
+            again: None,
             shut: Vec::new(),
             turned: 0.0,
             width: layout::NARROWEST,
@@ -123,6 +132,11 @@ impl Pages {
     /// What is waiting for its new key.
     pub fn waiting(&self) -> Option<Action> {
         self.waiting.map(|(action, _)| action)
+    }
+
+    /// What is there to be chosen: another page, or the same one while it asks for something.
+    pub fn asks(&self) -> Asks {
+        (self.screen(), self.waiting(), self.again.is_some())
     }
 
     /// Say what has another key now because of the last change.
@@ -161,6 +175,11 @@ impl Pages {
     /// Replace the lines above the rows.
     pub fn say(&mut self, lines: Vec<String>) {
         self.page.lines = lines;
+    }
+
+    /// Those from this one on are warnings.
+    pub fn warn_from(&mut self, line: usize) {
+        self.page.warns_from = line;
     }
 
     /// Rows that do this are closed for this reason, or none are.
@@ -334,7 +353,11 @@ impl Pages {
 
     /// The top of a line of the page.
     pub fn line_top(&self, line: usize) -> f32 {
-        self.page.body.1 + line as f32 * LINE
+        let above = match self.page.lines_below {
+            true => self.page.rows.len() as f32 * self.page.pitch + GAP,
+            false => 0.0,
+        };
+        self.page.body.1 + above + line as f32 * LINE
     }
 
     /// The top of a row, which come below the lines.
@@ -348,8 +371,12 @@ impl Pages {
         if self.page.window > 0 {
             return self.page.body.1 + (row as f32 - self.scroll as f32) * self.page.pitch;
         }
-        let gap = if self.page.lines.is_empty() { 0.0 } else { 8.0 };
-        self.line_top(self.page.lines.len()) + row as f32 * self.page.pitch + gap
+        let above = match self.page.lines.len() {
+            0 => 0.0,
+            _ if self.page.lines_below => 0.0,
+            lines => lines as f32 * LINE + GAP,
+        };
+        self.page.body.1 + above + row as f32 * self.page.pitch
     }
 
     fn row_at(&self, (x, y): (f32, f32)) -> Option<usize> {
@@ -363,6 +390,8 @@ impl Pages {
             };
             let reach = match self.page.rows[row] {
                 Row::Choice(label, _) if !self.page.places.is_empty() => region::wide(label),
+                // Nobody leaves by a click beside the word.
+                Row::Choice(label, Act::Back | Act::Exit) => letters::width(label) + 12.0,
                 _ => self.page.reach,
             };
             (0.0..self.page.pitch).contains(&(y - self.row_top(row)))
@@ -409,6 +438,10 @@ impl Pages {
         let top = self.open.len() - 1;
         self.open[top].1 = row;
         self.clicked = self.clicked.filter(|clicked| *clicked == row);
+        // Whoever goes elsewhere did not mean it.
+        if let Some((again, was)) = self.again.take_if(|(again, _)| *again != row) {
+            self.page.rows[again] = was;
+        }
     }
 
     /// Choose a row with a click. Returns whether that is meant: where money or a point goes, only if
@@ -542,11 +575,12 @@ impl Pages {
                 turned.then_some(Outcome::Adjust(setting, input.right))
             }
             Row::Adjust(setting) => {
-                // Clicking left of the middle of the value turns it down.
-                let up = clicked && input.pointer.0 >= VALUES + 20.0;
+                // Clicking left of the middle of the value turns it down, and its name is as good as the key that chooses.
+                let (x, down) = (input.pointer.0, VALUES - 12.0..VALUES + 20.0);
+                let up = clicked && !down.contains(&x);
                 if input.right || input.choose || up {
                     Some(Outcome::Adjust(setting, true))
-                } else if input.left || (clicked && input.pointer.0 >= VALUES - 12.0) {
+                } else if input.left || clicked {
                     Some(Outcome::Adjust(setting, false))
                 } else {
                     None
@@ -612,13 +646,22 @@ impl Pages {
     }
 
     fn act(&mut self, act: Act) -> Option<Outcome> {
+        if let Some(words) = act.asks_again().filter(|_| self.again.is_none()) {
+            let row = self.selected();
+            let was = std::mem::replace(&mut self.page.rows[row], Row::Choice(words, act));
+            self.again = Some((row, was));
+            return None;
+        }
         Some(match act {
             Act::Open(screen) => self.open(screen),
             Act::Back => return self.back(),
             Act::Start(mode, map) => Outcome::Start(mode, map),
             Act::Spend(stat) => Outcome::Spend(stat),
             Act::Make(recipe) => Outcome::Make(recipe),
-            Act::UsualKeys => Outcome::UsualKeys,
+            Act::UsualKeys => {
+                self.settle();
+                Outcome::UsualKeys
+            }
             Act::Range => Outcome::Range,
             Act::SetUp => Outcome::SetUp,
             Act::Round(round) => Outcome::Round(round),
@@ -628,7 +671,15 @@ impl Pages {
         })
     }
 
+    /// Every row says what it said at first.
+    fn settle(&mut self) {
+        if let Some((row, was)) = self.again.take() {
+            self.page.rows[row] = was;
+        }
+    }
+
     pub fn open(&mut self, screen: Screen) -> Outcome {
+        self.again = None;
         self.leave();
         let left = self.left.iter().find(|(list, ..)| *list == screen);
         // Its rows are given to it later, and there may be fewer by now.
@@ -648,6 +699,7 @@ impl Pages {
         if self.open.len() == 1 {
             return None;
         }
+        self.again = None;
         self.leave();
         self.open.pop();
         self.page = self.screen().page();
@@ -832,7 +884,19 @@ mod tests {
         ] {
             assert!(seen.contains(&screen), "{screen:?} in {seen:?}");
         }
-        assert_eq!(choose(&mut pages, "Exit"), Some(Outcome::Exit));
+        // It asks first, and forgets that when one goes elsewhere.
+        assert_eq!(choose(&mut pages, "Exit"), None);
+        assert_eq!(
+            choose(&mut pages, "Settings"),
+            Some(Outcome::Opened(Screen::Settings))
+        );
+        assert_eq!(
+            choose(&mut pages, "Back"),
+            Some(Outcome::Opened(Screen::Main))
+        );
+        assert_eq!(choose(&mut pages, "Exit"), None);
+        let sure = "Exit? Again to leave";
+        assert_eq!(choose(&mut pages, sure), Some(Outcome::Exit));
     }
 
     #[test]
@@ -899,7 +963,9 @@ mod tests {
         let usually = Outcome::Bind(Action::Aim, Action::Aim.usual());
         assert_eq!(pages.update(&usual), Some(usually));
         assert_eq!(pages.update(&back), Some(Outcome::Opened(Screen::Keys)));
-        assert_eq!(choose(&mut pages, "Usual keys"), Some(Outcome::UsualKeys));
+        assert_eq!(choose(&mut pages, "Usual keys"), None, "it asks first");
+        let sure = "All keys? Again to reset";
+        assert_eq!(choose(&mut pages, sure), Some(Outcome::UsualKeys));
     }
 
     #[test]
@@ -956,7 +1022,7 @@ mod tests {
         let adjust = |up| Some(Outcome::Adjust(Setting::Sensitivity, up));
         assert_eq!(at(VALUES), adjust(false));
         assert_eq!(at(VALUES + 40.0), adjust(true));
-        assert_eq!(at(LEFT), None);
+        assert_eq!(at(LEFT), adjust(true), "its name");
         assert_eq!(at(400.0), None);
     }
 

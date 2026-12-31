@@ -3,7 +3,7 @@
   "name": "Solenya helmet",
   "description": "Made for whole armies, with room for goggles and a mask. Stops pistols.",
   "price": 680,
-  "tags": ["armour"],
+  "tags": ["armour", "solenya"],
   "model": "solenya_helmet.vox",
   "armour": {"limb": "head", "level": "II", "lasts": 8},
   "places": {

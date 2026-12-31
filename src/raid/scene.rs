@@ -57,8 +57,9 @@ use crate::logging::context::{self, InRaid};
 use crate::logging::events;
 use crate::loot::{Answer, Answers, OPENED_FROM, SEARCHED_FROM, Store, Where};
 use crate::menus::input::Input;
-use crate::menus::pages::{Outcome, Pages};
+use crate::menus::pages::{Asks, Outcome, Pages};
 use crate::menus::screens::{Earned, Screen};
+use crate::menus::settling::Settling;
 use crate::menus::stash::Words;
 use crate::menus::{self, Boxes, Writing};
 use crate::online::live::{Live, Together};
@@ -654,6 +655,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
             sounds,
             writing: None,
             menu: paused.then(|| Pages::new(&[Screen::Paused])),
+            settling: Settling::default(),
             range,
             time: 0.0,
         },
@@ -800,6 +802,8 @@ struct Playing {
     writing: Option<Writing>,
     /// What Escape opens. The raid goes on behind it.
     menu: Option<Pages>,
+    /// Neither they nor what is searched take a click that was meant for something else.
+    settling: Settling<(Option<Asks>, bool)>,
     /// What there is beside that on the range.
     range: Option<Range>,
     time: f32,
@@ -1042,12 +1046,14 @@ impl Playing {
 
     /// Go through what is open.
     fn search(&mut self, delta: f32, manager: &Manager) {
-        let input = Input::read(manager, &self.stage.settings().keys);
+        let mut input = Input::read(manager, &self.stage.settings().keys);
         self.pointer = input.pointer;
         let held = self.player().grenades.held();
         let Some(search) = &mut self.search else {
             return;
         };
+        self.settling
+            .update((None, search.is_sure()), &mut input, delta);
         search.update(&input, held, delta);
         match search.swap() {
             Ok(Some((gun, sound))) => {
@@ -1211,9 +1217,18 @@ impl Playing {
         }
     }
 
+    /// There is a page now, and the pointer lies wherever it is put.
+    fn show_pointer(&mut self, manager: &Manager) {
+        manager.set_mouse_captured(false);
+        let pointer = (manager.get_mouse_x() as f32, manager.get_mouse_y() as f32);
+        self.settling.begin(pointer);
+    }
+
     fn input(&mut self, delta: f32, manager: &Manager) -> Keys {
         if let Some(pages) = &mut self.menu {
-            let input = Input::read(manager, &self.stage.settings().keys);
+            let mut input = Input::read(manager, &self.stage.settings().keys);
+            let there = (Some(pages.asks()), false);
+            self.settling.update(there, &mut input, delta);
             if let Some(range) = &self.range {
                 on_range::fill_in(range, pages, self.raid.state().players[self.me].hands.out());
             }
@@ -1237,7 +1252,7 @@ impl Playing {
                 lines.extend(self.earned.lines(&self.stage.character()));
                 pages.say(lines);
                 self.menu = Some(pages);
-                manager.set_mouse_captured(false);
+                self.show_pointer(manager);
             }
             return Keys::default();
         }
@@ -1270,7 +1285,7 @@ impl Playing {
         if manager.is_key_pressed(keys::ESCAPE) {
             self.menu = Some(Pages::new(&[Screen::Paused]));
             self.weapons.let_go();
-            manager.set_mouse_captured(false);
+            self.show_pointer(manager);
             return Keys::default();
         }
         self.weapons.read(bindings, manager, settings.aim_stays);

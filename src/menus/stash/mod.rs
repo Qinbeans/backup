@@ -29,4 +29,4 @@ pub use drag::Drag;
 pub use inspect::{EDGES, FAINT, HOW, LINE, NAME, PLAIN, frame, panel};
 pub use lines::lines;
 pub use pictures::{Pictures, SPARE, Shown};
-pub use view::{SAID, View, Words};
+pub use view::{REFUSAL, SAID, View, Words};

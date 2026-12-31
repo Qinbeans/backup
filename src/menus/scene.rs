@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use backup_sim::character::Stat;
+use backup_sim::stash::Slot;
 use backup_sim::time::Time;
 use beam::{Manager, Scene, SceneBehavior};
 use uuid::Uuid;
@@ -11,11 +12,12 @@ use super::booth::Booth;
 use super::gunbench::{self, Gunbench};
 use super::input::{Input, Typed};
 use super::messages::{self, Messages};
-use super::pages::{Outcome, Pages};
+use super::pages::{Asks, Outcome, Pages};
 use super::party::{self, Agree, Goes, Watch};
 use super::portrait::Portrait;
 use super::region::Region;
 use super::screens::{Act, Mode, Screen, Tab, Trade, lounge, maps as places};
+use super::settling::Settling;
 use super::shop::{Counter, Heard, NO_RADIO};
 use super::stash::{Drag, View, Words};
 use super::terminal::{self, Closely, Held, Mirror, Panel, Pictures, Points, Session};
@@ -45,7 +47,7 @@ use crate::utils::now::Now;
 
 pub const NAME: &str = "menu";
 /// Where the money is on the stash screen: beside its way back.
-const MONEY_AT: (f32, f32) = (152.0, 37.0);
+const MONEY_AT: (f32, f32) = (153.0, 37.0);
 /// Pictures of things that come while the menu is there: enough for one on every tile of the
 /// largest stash.
 const MORE: usize = MOST_ROWS as usize * STASH_SIZE.wide as usize;
@@ -105,6 +107,7 @@ pub fn new(
             built: None,
             typed: Typed::default(),
             closely: Closely::default(),
+            settling: Settling::default(),
             held: Held::default(),
             points: Points::default(),
             mirror: Mirror::default(),
@@ -165,6 +168,8 @@ struct Menu {
     /// What was typed in this frame, for the names there.
     typed: Typed,
     closely: Closely,
+    /// What was clicked twice is not clicked on again when it is another page.
+    settling: Settling<(Asks, bool, (bool, bool))>,
     held: Held,
     points: Points,
     mirror: Mirror,
@@ -547,11 +552,13 @@ impl Menu {
                 if goes.is_none() && self.others().is_some() {
                     lines.push("No connection to your party: you would go alone".into());
                 }
+                let warns_from = lines.len() + lounge::TOLD;
                 lines.extend(lounge::lines(&self.locker, stats));
                 lines.extend(self.watch.asks().map(String::from));
                 lines.extend(self.together.says().map(String::from));
                 lines.extend(self.starts.as_ref().map(|_| "One moment".into()));
                 self.pages.say(lines);
+                self.pages.warn_from(warns_from);
                 self.drag = Drag::default();
                 if let Some(view) = &mut self.view {
                     view.show_worn(&self.locker, width);
@@ -976,7 +983,15 @@ impl SceneBehavior for Menu {
         // Two raids cannot have the same meshes. The next one is made during an update, and
         // the last would only go after that.
         self.stage.forget(raid::NAME);
+        let pointer = (manager.get_mouse_x() as f32, manager.get_mouse_y() as f32);
+        self.settling.begin(pointer);
         self.come_home(manager);
+        // Whoever has lost it all is not to go again with bare hands by pressing one key too many.
+        let guns = [Slot::FirstWeapon, Slot::SecondWeapon];
+        let is_armed = guns.iter().any(|slot| self.locker.worn(*slot).is_some());
+        if matches!(self.pages.screen(), Screen::Lounge(..)) && !is_armed {
+            self.pages.select(lounge::STASH);
+        }
         let (online, character) = (self.stage.online(), self.stage.character());
         if !self.together.is_busy() {
             online.has(&self.locker, &character);
@@ -1015,6 +1030,12 @@ impl SceneBehavior for Menu {
         let input = Input::read(manager, &self.stage.settings().keys);
         let input = self.messages(input, manager, delta);
         let mut input = self.session.update(self.pages.screen(), input, delta);
+        let there = (
+            self.pages.asks(),
+            self.drag.is_sure() || self.session.starting().is_some(),
+            self.gunbench.asks(),
+        );
+        self.settling.update(there, &mut input, delta);
         self.held.update(&mut input, self.pages.is_long(), delta);
         // Before moving along the rows, of which there may be more or fewer now.
         self.deal();
@@ -1022,7 +1043,7 @@ impl SceneBehavior for Menu {
         self.counter.ask_more(input.dearer);
         let offers = self.counter.offers();
         let input = self.closely.update(&mut self.pages, offers, &input);
-        let input = self.mirror.update(&self.pages, &input, delta);
+        let mut input = self.mirror.update(&self.pages, &input, delta);
         if let Some(row) = self.counter.turn(&input, clicked) {
             self.pages.list(self.counter.offers().len());
             self.pages.restart(row);
@@ -1052,6 +1073,7 @@ impl SceneBehavior for Menu {
             }
             true => None,
             false if is_typing => None,
+            false if input.back && self.drag.close() => None,
             false if is_at_bench && input.back && self.gunbench.back() => None,
             // The rows there are those of the bench.
             false if is_at_bench => self.pages.update(&Input {
@@ -1062,6 +1084,10 @@ impl SceneBehavior for Menu {
             false => self.pages.update(&input),
         };
         if let Some(outcome) = outcome {
+            if matches!(outcome, Outcome::Opened(_)) {
+                // It was for the page before, and not for what lies there on this one.
+                (input.click, input.context, input.choose) = (false, false, false);
+            }
             self.follow(outcome);
         }
         self.check_version();

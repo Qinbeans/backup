@@ -70,7 +70,7 @@ fn he_comes_to_a_player_who_runs_about_and_is_never_stuck() {
                 (150, 20)
             };
             for step in 0..STEP_RATE * lasts {
-                raid.wear(PROOF, [Armour::default(); 2]);
+                raid.wear(PROOF, [Armour::default(); 3]);
                 // Every so often to somewhere else, and there they wait for him.
                 let to = places[(step / (STEP_RATE * stays)) as usize * 7919 % places.len()];
                 let is_there = (to - raid.state().players[0].position).length() < 1.0;

@@ -44,7 +44,7 @@ fn shot(height: f32, looks: bool, wanted: impl Fn(Mood) -> bool) -> (Wound, bool
     let mut raid = raid(hall(), 5.0, looks);
     let mut waits = 0;
     for step in 0..STEP_RATE * 12 {
-        raid.wear(PROOF, [Armour::default(); 2]);
+        raid.wear(PROOF, [Armour::default(); 3]);
         let now = raid.state();
         let (one, eye) = (now.enemies[0].unwrap(), now.players[0].eye());
         waits = if wanted(one.mood) { waits + 1 } else { 0 };
@@ -95,7 +95,7 @@ fn does(away: f32) -> Vec<(u32, Did, bool)> {
     let mut raid = raid(level, away, true);
     let mut all = Vec::new();
     for step in 0..STEP_RATE * 30 {
-        raid.wear(PROOF, [Armour::default(); 2]);
+        raid.wear(PROOF, [Armour::default(); 3]);
         for event in raid.step(&Command::default()) {
             if let Event::Enemy { did, .. } = event {
                 let one = raid.state().enemies[0].unwrap();
@@ -378,7 +378,7 @@ fn his_guards_come_and_stay_with_him() {
         .with_boss(boss);
     let mut far = Vec::new();
     for step in 0..STEP_RATE * 60 {
-        raid.wear(PROOF, [Armour::default(); 2]);
+        raid.wear(PROOF, [Armour::default(); 3]);
         raid.step(&Command::default());
         let state = raid.state();
         let all: Vec<Enemy> = state.enemies.iter().flatten().copied().collect();

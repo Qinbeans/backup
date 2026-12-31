@@ -58,7 +58,7 @@ fn fire_burns_whoever_stays_in_it_and_walls_stop_it() {
     let mut raid = raid(level, "welder", 4.0, true);
     let (mut warned, mut burnt, mut behind) = (0, 0, 0);
     for _ in 0..STEP_RATE * 8 {
-        raid.wear(PROOF, [Armour::default(); 2]);
+        raid.wear(PROOF, [Armour::default(); 3]);
         let enemy = raid.state().enemies[0].unwrap();
         let sprays = enemy.mood == Mood::Spraying;
         // They wait for the first of it, and then get behind the wall.
@@ -153,7 +153,7 @@ fn charge(id: &str, away: f32, dodges: bool) -> (u32, bool, Option<u32>) {
     let mut raid = raid(level, id, away, true);
     let (mut braced, mut charged, mut crashed) = (None, None, None);
     for step in 0..STEP_RATE * 15 {
-        raid.wear(PROOF, [Armour::default(); 2]);
+        raid.wear(PROOF, [Armour::default(); 3]);
         // Whoever dodges walks to the side when he has begun to run, and no sooner.
         let command = Command {
             right: i8::from(dodges && charged.is_some()),

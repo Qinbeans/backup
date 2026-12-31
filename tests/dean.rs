@@ -118,7 +118,7 @@ fn good_gear() -> Kit {
         magazines: vec![("core:stanag_magazine", "core:5_56_armour_piercing"); 10],
         armour: Protection {
             armour: [armour(70, 30), armour(80, 26), none, none],
-            plates: [armour(150, 50); 2],
+            plates: [armour(150, 50), armour(150, 50), Default::default()],
         },
         ..Kit::default()
     }
@@ -401,7 +401,7 @@ fn nobody_but_a_player_brings_him_down() {
     let (mut hurt, mut killed) = (0, 0);
     let mut least = [u16::MAX; 2];
     for step in 0..STEP_RATE * 600 {
-        raid.wear(PROOF, [Armour::default(); 2]);
+        raid.wear(PROOF, [Armour::default(); 3]);
         if step % (STEP_RATE * 3) == 0 {
             // However well he gets away from them, he is right among them again.
             let mut others = raid.state().enemies[1..].iter().flatten();

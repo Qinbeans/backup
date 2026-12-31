@@ -413,6 +413,11 @@ impl Drag {
             || self.bag.is_some()
     }
 
+    /// Whether the next click throws something away.
+    pub fn is_sure(&self) -> bool {
+        self.context.as_ref().is_some_and(Context::is_sure)
+    }
+
     /// Whether something is open that nothing else is seen beside.
     pub fn covers_all(&self) -> bool {
         self.inspected.is_some()
@@ -421,7 +426,7 @@ impl Drag {
     /// Go one step back: what is held stays where it was, and what was opened last is closed
     /// first. Returns whether there was anything.
     pub fn close(&mut self) -> bool {
-        if (self.parts.is_some() || self.bag.is_some()) && self.held.take().is_some() {
+        if self.held.take().is_some() {
             return true;
         }
         let was_open = self.context.is_some() || self.inspected.is_some();
@@ -430,7 +435,7 @@ impl Drag {
             return true;
         }
         let Some(parts) = &mut self.parts else {
-            return self.bag.take().is_some();
+            return self.bag.take().is_some() || std::mem::take(&mut self.has_panel);
         };
         if !parts.back() {
             self.parts = None;
@@ -2123,12 +2128,13 @@ mod tests {
         );
         go(&mut drag, (2.0, 2.0), false, true);
         assert_eq!(drag.details(), Some(Subject::Thing(id)));
-        assert!(!drag.close(), "that is not in the way of leaving");
         // Something else that is pointed at takes its place.
         let vest = worn(Slot::Vest);
         go(&mut drag, vest, false, false);
         let second = drag.details();
         assert!(second.is_some() && second != Some(Subject::Thing(id)));
+        assert!(drag.close() && drag.details().is_none());
+        assert!(!drag.close(), "nothing is left but the page");
     }
 
     #[test]

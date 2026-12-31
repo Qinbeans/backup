@@ -873,13 +873,17 @@ all of the body.
 
 ### Armour
 
-An item with `armour` covers a `limb`, unless it is a plate: `head`, `torso`, `arms` or `legs`. What covers arms or legs
+An item with `armour` covers a `limb`, unless it is a plate or a mask: `head`, `torso`, `arms` or `legs`. What covers arms or legs
 covers both of them, and has one amount that hits on either wear. Its `level` is what it stops: `I`, `IIA`,
 `II`, `IIIA`, `III`, `III+` or `IV`. `lasts` is how many points it has, and a hit that would do 60 damage
 takes 6 of them. See [GAME.md](GAME.md), "Rounds and armour", for how that meets `penetration`.
 
-Goggles are an item with `night`, whose `phosphor` is the colour of their picture, and `tubes` how many they have: 1, 2 or 4. They go to the place `goggles` of a helmet, which
-lists those that it takes as below. On a person they are a part of the model with the name of the item, and it turns about its joint when they
+A mask is an item with the tag `mask`. It has its own place on a person, whatever the helmet, and `armour` without a `limb` as a plate has, or none if it
+only is to be looked at. It stops what comes from the front and hits the head, before the helmet.
+
+Goggles are an item with `night`, whose `phosphor` is the colour of their picture, and `tubes` how many they have: 1, 2 or 4. What it `shows` is `light` if
+it is left out, or `warmth`, or `outlines`. They go to the place `goggles` of a helmet, which
+lists those that it takes as below. On a person goggles and masks are a part of the model with the name of the item, and goggles turn about their joint when they
 are flipped up.
 
 ```json

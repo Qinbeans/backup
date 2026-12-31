@@ -34,7 +34,7 @@ const EDGE: f32 = 2.0;
 /// Pixels.
 const ROW: usize = 2;
 /// One for the moment in which they are before the eyes, and what a row needs at most, on average.
-pub const BOXES: usize = 1 + 3 * MOUNT.len() + 11 * (PICTURE_HEIGHT as usize).div_ceil(ROW);
+pub const BOXES: usize = 1 + 3 * MOUNT.len() + 13 * (PICTURE_HEIGHT as usize).div_ceil(ROW);
 const BLACK: [u8; 3] = [2, 3, 3];
 
 /// Those of the player.

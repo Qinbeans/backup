@@ -149,28 +149,27 @@ familiar_face.put(STRAP & (Z > 44) & (Z < 49), PART)
 
 # A face as in a drawn story: smooth, with clear shadows, a swept fringe and glasses.
 drawn_face = Part("drawn_face", "mask", (0, 0, 40))
-PALE, PALE_DARK, PALE_LIGHT, WARM = ink("#efc4a4"), ink("#d69c7c"), ink("#f9d9bf"), ink("#e6a78d")
-BROWN, BROWN_DARK, BROWN_LIGHT = ink("#4b3327"), ink("#2c1d18"), ink("#a8743f")
-WHITE, BLUE, BLUE_DARK, FRAME, LINE = ink("#f4f1ee"), ink("#4a63b8"), ink("#1f2a5c"), ink("#17171b"), ink("#7d4a3b")
-skin, there = face(33.5 - np.clip(27 - Z, 0, 40) * 0.3, -2, 86, 25)
+PALE, PALE_DARK, PALE_LIGHT, WARM = ink("#dfb08e"), ink("#c08a6b"), ink("#ecc6a8"), ink("#d3957b")
+BROWN, BROWN_DARK, BROWN_LIGHT = ink("#211f23"), ink("#121114"), ink("#4a4b57")
+WHITE, IRIS_BROWN, PUPIL, FRAME, LINE = ink("#f4f1ee"), ink("#4a2c1c"), ink("#1d120d"), ink("#17171b"), ink("#7d4a3b")
+skin, there = face(34 - np.clip(20 - Z, 0, 40) * 0.42, -2, 86, 25)
 nose = np.clip(1 - (SIDE / 3.2) ** 2, 0, 1) * np.clip(1 - ((Z - 36) / 7) ** 2, 0, 1) * 4
 form = skin + nose
 drawn_face.put(shell(form, there, 4), PALE)
 drawn_face.paint(there & (X > 21 - np.clip(30 - Z, 0, 40) * 0.42) & (Z < 50), PALE_DARK)          # the light comes from one side
-drawn_face.paint((X > 1) & (X < 4) & (abs(Z - 34) < 2.5) | (SIDE < 3) & (abs(Z - 31.5) < 0.6), PALE_DARK)
+drawn_face.paint((X > 0.5) & (X < 4) & (abs(Z - 36) < 5) | (SIDE < 4) & (abs(Z - 31) < 1.2), PALE_DARK)
 drawn_face.paint((X < 0) & (X > -2.5) & (abs(Z - 38) < 3), PALE_LIGHT)
 drawn_face.paint((abs(SIDE - 18) < 5) & (abs(Z - 37) < 1.6) & (np.floor(X + Z) % 3 < 1), WARM)
 eye = (abs(SIDE - 13) < 6.4) & (Z > 47.6) & (Z < 54.6 - np.clip(abs(SIDE - 13) - 3, 0, 5) * 0.7)
 ball = ((SIDE - 12.6) / 3.6) ** 2 + ((Z - 51) / 4) ** 2 < 1
-drawn_face.paint(eye, WHITE).paint(eye & ball, BLUE).paint(eye & ball & ((SIDE - 12.6) ** 2 + (Z - 50.6) ** 2 < 3.2), BLUE_DARK)
-drawn_face.paint(eye & ball & (Z > 52.4), BLUE_DARK).paint((X + 14.6) ** 2 + (Z - 52.4) ** 2 < 1.4, WHITE).paint((X - 11) ** 2 + (Z - 52.4) ** 2 < 1.4, WHITE)
-drawn_face.paint((abs(SIDE - 13) < 7.2) & (abs(Z - 55 + np.clip(SIDE - 16, 0, 9) * 0.4) < 0.9), BROWN_DARK)
-drawn_face.paint((SIDE > 5.5) & (SIDE < 22) & (abs(Z - 62.5 - np.clip(1 - ((SIDE - 15) / 9) ** 2, 0, 1) * 1.4) < 1), BROWN_DARK)
-smile = 20.6 + (SIDE / 9.5) ** 2 * 1.9
-drawn_face.paint((SIDE < 10.5) & (abs(Z - smile) < 0.75), LINE).paint((SIDE < 3.5) & (abs(Z - 16.6) < 0.6), WARM)
-rim = np.maximum(abs(SIDE - 13.6) / 10.6, abs(Z - 50.6) / 7.4)
-corner = ((np.clip(abs(SIDE - 13.6) - 7.4, 0, 9) / 3.2) ** 2 + (np.clip(abs(Z - 50.6) - 4.2, 0, 9) / 3.2) ** 2) < 1
-inner = (abs(SIDE - 13.6) < 9) & (abs(Z - 50.6) < 5.8)
+drawn_face.paint(eye, WHITE).paint(eye & ball, IRIS_BROWN).paint(eye & ball & ((SIDE - 12.6) ** 2 + (Z - 50.6) ** 2 < 3.2), PUPIL)
+drawn_face.paint(eye & ball & (Z > 52.4), PUPIL).paint((X + 14.6) ** 2 + (Z - 52.4) ** 2 < 1.4, WHITE).paint((X - 11) ** 2 + (Z - 52.4) ** 2 < 1.4, WHITE)
+drawn_face.paint((abs(SIDE - 13) < 6.6) & (abs(Z - 54.4) < 0.7), BROWN_DARK)
+drawn_face.paint((SIDE > 5.5) & (SIDE < 22) & (abs(Z - 59.6 - SIDE * 0.12 + np.clip(SIDE - 18, 0, 9) * 0.4) < 1.5), BROWN_DARK)
+smile = 20.8 + np.clip(X + 4, 0, 20) ** 2 * 0.016
+drawn_face.paint((X > -9.5) & (X < 12) & (abs(Z - smile) < 1.7), LINE)
+corner = ((np.clip(abs(SIDE - 13.6) - 7, 0, 9) / 3) ** 2 + (np.clip(abs(Z - 50.8) - 3, 0, 9) / 3) ** 2) < 1
+inner = (abs(SIDE - 13.6) < 9) & (abs(Z - 50.3) < 4.8)
 glasses = corner & ~inner | (SIDE < 3.4) & (abs(Z - 53) < 1) | (SIDE > 23.6) & (abs(Z - 53.4) < 1.3)
 drawn_face.put(shell(np.maximum(form, 21 - np.clip(SIDE - 20, 0, 20) * 1.1) + 2.4, there & glasses, 2.4), FRAME)
 strand = abs(((X + 40 + (Z - 60) * 0.45) % 11) - 5.5) / 5.5                                        # the tips of the fringe

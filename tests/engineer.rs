@@ -67,7 +67,7 @@ fn he_comes_with_four_who_stay_with_him_and_keeps_to_the_hall() {
     let places = raid.level().arrivals.places.clone();
     let mut together = 0;
     for step in 0..STEP_RATE * 240 {
-        raid.wear(PROOF, [Armour::default(); 2]);
+        raid.wear(PROOF, [Armour::default(); 3]);
         if step % (STEP_RATE * 12) == 0 {
             // Somewhere else, near and far.
             let at = [FLOOR, CATWALK, places[step as usize % places.len()]];
@@ -98,7 +98,7 @@ fn shocks(at: Vec3, seconds: u32, breaks: bool) -> (u32, u32) {
     }
     let (mut hurt, mut sent) = (0, 0);
     for _ in 0..STEP_RATE * seconds {
-        raid.wear(PROOF, [Armour::default(); 2]);
+        raid.wear(PROOF, [Armour::default(); 3]);
         raid.put_player(0, at);
         for event in raid.step(&Command::default()) {
             match event {
@@ -134,7 +134,7 @@ fn he_warns_long_enough_to_get_off_it() {
     let mut raid = alone();
     let mut braced = None;
     for step in 0..STEP_RATE * 30 {
-        raid.wear(PROOF, [Armour::default(); 2]);
+        raid.wear(PROOF, [Armour::default(); 3]);
         raid.put_player(0, CATWALK);
         raid.step(&Command::default());
         match (he(&raid).mood, braced) {
@@ -162,7 +162,7 @@ fn nearest(hurt: bool) -> f32 {
     raid = raid.with_all_together();
     let mut nearest = f32::MAX;
     for _ in 0..STEP_RATE * 25 {
-        raid.wear(PROOF, [Armour::default(); 2]);
+        raid.wear(PROOF, [Armour::default(); 3]);
         raid.put_player(0, FLOOR);
         raid.step(&Command::default());
         let guards = raid.state().enemies[1..].iter().flatten();

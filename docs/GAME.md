@@ -273,7 +273,9 @@ part of the game. The sizes and the rest are a proposal.
 - **The same grid everywhere:** stash, backpack, vest, secured container, crates and bodies.
 - **Drag to move, R to turn** a thing on its side. Tiles show green where it fits and red where not.
 - **Secured containers** of 2, 4 and 6 slots are 1 x 2, 2 x 2 and 3 x 2 tiles, so shape matters too.
-- **Worn things have their own places**, not tiles: two weapons, helmet, vest, backpack, container.
+- **Worn things have their own places**, not tiles, and they lie as on the sheet of a character: the head on top with the face
+  beside it, the vest below the head, the bag on its one side, the secured container and the gloves on the other, and the two
+  guns below. What is in the pockets of the vest comes last.
 - **Rounds stack.** Magazines do not, because each remembers what is in it. The number on each says
   how many rounds are left, the colour of the round on top which kind, and the line at its foot how
   full it is. What a tile shows is a still picture; the model is for looking at closely.
@@ -419,8 +421,17 @@ The real standard has no level I and no III+: the first is ours, the second what
 | --- | --- | --- | --- | --- | --- |
 | Hard hat | head | I | 3 | | Bandits |
 | Helmet | head | IIA | 5 | | Bandits |
+| Bump helmet, which takes goggles | head | I | 3 | | |
+| Solenya helmet, which takes goggles | head | II | 8 | | |
 | Combat helmet, which takes goggles | head | IIIA | 8 | | Raiders |
+| Rifle helmet, which takes goggles | head | III | 9 | | |
+| Assault helmet, which takes goggles | head | III+ | 11 | | |
 | Heavy helmet, with a face shield | head | III | 14 | | The heavy raider, the elite raider |
+| Mesh mask | face | I | 3 | | |
+| Jaw guard | face | IIIA | 6 | | |
+| Skull mask | face | III | 8 | | |
+| Steel mask | face | III+ | 8 | | |
+| Familiar face, Drawn face | nothing | | | | |
 | Padded jacket | body | I | 3 | | Bandits |
 | Soft vest | body | IIA | 8 | | Bandits, raiders |
 | Vest | body | II | 12 | | Bandits |
@@ -441,6 +452,12 @@ The real standard has no level I and no III+: the first is ours, the second what
 | Level III, III+, IV plates | one side | III, III+, IV | 20, 26, 30 | | |
 
 Enemies wear used armour, so what is taken from them has fewer points.
+
+- **A mask has a place of its own**, and goes with every helmet and without one. It only stops what comes from the front and hits the head,
+  before the helmet does. What gets through it still has the helmet before it, as with a plate and the vest that it is in.
+- **Masks are hidden** (decided): nobody sells one, and none can be found. They are what quests give, once there are any (planned for 0.9.0).
+- **The better a helmet, the heavier:** from 0.6 kg for the bump helmet to 2.9 kg for the assault helmet. None stops what is made for level IV: a
+  head stays worth aiming at.
 
 Every bag is seen on the back of whoever wears it, on friends and on the dead too.
 
@@ -500,7 +517,7 @@ usual the strip gets shadows instead, so that it can still be read before a brig
 
 | Hurt | Effect | Fixed with |
 | --- | --- | --- |
-| Head black | Death | A helmet, before |
+| Head black | Death | A helmet and a mask, before |
 | Torso red | Heaving: laboured breath that is heard, and the view and the gun go up and down with it, by 1.2 degrees in all | Bandage or medkit |
 | Torso black | Death | A vest, before |
 | One arm black | It is red with blood. The sights shake a little, by 0.3 degrees on average and 0.7 at most, and 1.6 times as much at the hip. Aiming, loading and changing guns take 1.3 times as long | Medkit, later a splint |
@@ -1181,15 +1198,21 @@ has to be named, Colt is Gate and PSA is DNA.
 
 What it is made after is in [research/2026-12-28-night-vision.md](research/2026-12-28-night-vision.md).
 
-- **Goggles** go on the front of a combat helmet, the only one with a plate for them, in the stash as parts go on guns. N flips
-  them down and up. There are four:
+- **Goggles** go on the front of a bump, Solenya, combat, rifle or assault helmet, in the stash as parts go on guns. N flips
+  them down and up. There are six, and a picture for each tube, so that two look like two:
 
   | | Tubes | Picture | Weight | From |
   | --- | --- | --- | --- | --- |
   | Hoot 14 | 1 | green, smaller, more noise | 350 g | Magpie, raiders |
   | Hoot 15 | 2 | green | 726 g | Magpie |
   | Hoot 31 | 2 | white | 450 g | Magpie, raiders |
-  | Hoot 18 | 4 | white, nearly as wide as the screen | 765 g | very rarely a raider |
+  | Hoot 18 | 4 | white, nearly as wide as the screen | 765 g | Magpie, very rarely a raider |
+  | Hoot 20 | 2 | how warm things are | 900 g | Magpie |
+  | Hoot 42 | 2 | copper lines around things, and white ones around whoever is warm | 1100 g | Magpie |
+- **The Hoot 20 needs no light:** day, night, fog and smoke are the same to it, and a torch does not dazzle it. But it shows no colours,
+  no signs, nothing behind glass, and the dead only until they are cold. A red dot is still seen through it.
+- **The Hoot 42** draws the edges of things and leaves out what is between them, so one finds doors, steps and trunks where others only show
+  noise, and who is alive at once. Light dazzles it like the rest.
 - **One tube leaves an eye free:** beside its picture one sees as without it, a light in the eyes blinds only the picture, and a scope is for
   the free eye, which sees as little as ever.
 - **They make much of little light:** a round picture of one colour, with noise where there is hardly any light. Folded
@@ -1205,7 +1228,7 @@ What it is made after is in [research/2026-12-28-night-vision.md](research/2026-
 - **The Peck 15** is a laser that only goggles show. Without them one sees nothing of it, and neither do enemies.
 - **Some raiders in the Forest wear goggles** from the third wave on. Their lenses glow a little. The laser on their
   gun can be taken, but is not drawn while it is theirs, like all lights of enemies. The dark does not hide anybody from them.
-- **Friends** are seen with the goggles that they wear, down or up.
+- **Friends** are seen with the goggles and the mask that they wear, and the goggles down or up.
 
 #### Explosives
 
@@ -1526,6 +1549,17 @@ The one exception is **Range**, decided later: it is grey until it is built, and
 | Escape in a raid | Text over the picture | Resume, settings, give up (counts as dying) |
 | Report | A clipboard | Waves, kills, kept, lost |
 
+Decided: **nobody leaves by accident.** Many did, by clicking twice or by pressing Escape once too often.
+
+- **Exit asks once more** in its own row, and so does putting all keys back to the usual ones. Choosing another row forgets it.
+- **Back and Exit are only as wide as their word,** so that a click beside them does nothing.
+- **What has just come up does not take a second click** in the same place, or a second Enter, for 0.4 seconds. A click anywhere else counts at once.
+- **Escape goes one step at a time:** first it lets go of what is held, then it closes a list, then a window, then the details, and only then the page.
+- **Ready stays where it is.** What one may regret stands below the rows in red, so that a new warning moves nothing. Whoever has no gun finds
+  Stash marked there, and not Ready.
+- **A click on a setting changes it,** wherever on its line, as Enter does. Only a click left of the middle of its value turns it down.
+- **A name that is suggested** is gone with the first letter that one types.
+
 Decided: choosing either mode asks **where to go**, on a picture of the region from above at dusk,
 and then opens the lounge.
 
@@ -1642,9 +1676,9 @@ are at the top: **Traders**, **Market** and **Character**. The rest is a proposa
   | Charisma | FOREMAN | MAGPIE | BABUSHKA |
   | --- | --- | --- | --- |
   | 0, from the start | G9, SMG9, Bernard, Saba, their parts and usual magazines, ball, hollow points, buckshot, slugs | Hard hat, helmet, soft armour, slick carrier, inserts up to IIIA, small bags, Tin | closed |
-  | 5 | Mk4, Mk16, NovaCain, their parts, 5.56, dot sights, silencers, lasers, somewhat larger magazines, grenades | Plate carrier with level III, hiking pack, rucksack, Lockbox | K47, K74, K74U, K9, their parts and covers, 7.62x39, 5.45x39 and 9x39 ball, tracers, Kobold dot, silencers, the grenades G5, GN and GO |
-  | 7 | Giselle, HYNA, ADD, Jukebox, XRC, .300, 8.6 BLK, 7.62 NATO, green tip, scopes, magnifiers | Combat and heavy helmets, assault carrier, level III+, night vision | Shaft, Threadcutter, Thunderstorm, their parts, 9x39 heavy and sniper, scopes, the largest magazines but drums |
-  | 9 | Mk7, Canis, HUNTX, 6.8 Spicy, all that is armour piercing, the thermal scope, drums, launchers with their rounds | Heavy suit, level IV, expedition pack | The K47 drum, all that is armour piercing |
+  | 5 | Mk4, Mk16, NovaCain, their parts, 5.56, dot sights, silencers, lasers, somewhat larger magazines, grenades | Plate carrier with level III, bump helmet, hiking pack, rucksack, Lockbox | K47, K74, K74U, K9, their parts and covers, 7.62x39, 5.45x39 and 9x39 ball, tracers, Kobold dot, silencers, the Solenya helmet, the grenades G5, GN and GO |
+  | 7 | Giselle, HYNA, ADD, Jukebox, XRC, .300, 8.6 BLK, 7.62 NATO, green tip, scopes, magnifiers | Combat and heavy helmets, assault carrier, level III+, night vision with one or two tubes | Shaft, Threadcutter, Thunderstorm, their parts, 9x39 heavy and sniper, scopes, the largest magazines but drums |
+  | 9 | Mk7, Canis, HUNTX, 6.8 Spicy, all that is armour piercing, the thermal scope, drums, launchers with their rounds | Heavy suit, level IV, rifle and assault helmets, goggles with four tubes, for warmth or for outlines, expedition pack | The K47 drum, all that is armour piercing |
 
 - **Market** is players selling to each other. Without a connection the tab says NO CARRIER.
 - **It takes a radio** (decided), which is made at the workbench with 6 points in Intelligence. Until then the tab says NO RADIO YET and

@@ -109,7 +109,7 @@ pub(super) const THINGS: &[Thing] = &[
         name: "Drawn face",
         short: "Drwn",
         grams: 240,
-        color: [92, 64, 50],
+        color: [16, 14, 20],
         model: Some("items/drawn_face"),
         size: Size::new(2, 2),
         worn: Some(Worn::Mask),

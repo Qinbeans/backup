@@ -326,6 +326,11 @@ impl Search {
         view.map_or(Ok(()), |view| view.refresh(&self.pack, manager))
     }
 
+    /// Whether the next click throws something away.
+    pub fn is_sure(&self) -> bool {
+        self.drag.is_sure()
+    }
+
     /// Close the list at the pointer. Returns whether there was one.
     pub fn close_list(&mut self) -> bool {
         self.drag.close()
@@ -427,7 +432,7 @@ impl Search {
         words.push(Words::plain(title, (14.0, 34.0)));
         words.push(Words::plain(
             name.as_deref().unwrap_or("[Inventory]  Done"),
-            (160.0, 34.0),
+            (153.0, 34.0),
         ));
         let treating = treating.map(|part| format!("Patching up... {:.0}%", part * 100.0));
         let on = self

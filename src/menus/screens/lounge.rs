@@ -17,7 +17,8 @@ pub fn page(mode: Mode, map: usize) -> Page {
     let unfinished = |name| Row::Choice(name, Act::Open(Screen::Wip(name)));
     Page {
         title: mode.name(),
-        lines: Vec::new(),
+        // Nobody is to click on what a new warning has moved below the pointer.
+        lines_below: true,
         rows: vec![
             Row::Choice("Ready", ready),
             Row::Choice("Stash", Act::Open(Screen::Stash)),
@@ -47,6 +48,12 @@ pub fn whither(map: usize) -> String {
     let name = maps::all().get(map).map_or("nowhere", |map| map.name);
     format!("Map: {name}")
 }
+
+/// Which row that is.
+pub const STASH: usize = 1;
+
+/// So many of the [`lines`] are only told. The others are what one may regret.
+pub const TOLD: usize = 2;
 
 /// Who is coming, with what, and what they may regret.
 pub fn lines(locker: &Locker, stats: Stats) -> Vec<String> {

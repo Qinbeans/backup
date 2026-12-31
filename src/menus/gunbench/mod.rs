@@ -70,6 +70,8 @@ pub struct Gunbench {
     tops: (usize, usize),
     /// The name that is being typed for that preset.
     typed: Option<String>,
+    /// Whether that is still the name that it had: the first letter begins a new one.
+    is_old: bool,
     /// What of the preset there is no such thing of any more.
     lost: Vec<String>,
     /// What the arrows are on.
@@ -96,6 +98,13 @@ impl Gunbench {
     /// Whether letters are for a name now.
     pub fn is_typing(&self) -> bool {
         self.typed.is_some()
+    }
+
+    /// What the next click there is for: to delete or to build something, or neither.
+    pub fn asks(&self) -> (bool, bool) {
+        let parts = self.parts.as_ref();
+        let is_choosing = parts.is_some_and(|parts| parts.chosen_place().is_some());
+        (self.deletes, is_choosing)
     }
 
     /// One step back. Returns whether there was one.
@@ -285,6 +294,7 @@ impl Gunbench {
             (Spot::Save, _) => self.save(locker),
             (Spot::Rename, Some(i)) => {
                 self.typed = locker.presets.get(i).map(|preset| preset.name.clone());
+                self.is_old = true;
             }
             (Spot::Delete, Some(i)) if deletes && i < locker.presets.len() => {
                 locker.presets.remove(i);
@@ -354,7 +364,7 @@ impl Gunbench {
         let last = locker.presets.len() - 1;
         self.preset = Some(last);
         self.tops.1 = (last + 1).saturating_sub(PRESETS);
-        self.typed = Some(name);
+        (self.typed, self.is_old) = (Some(name), true);
     }
 
     /// A name is typed. It stays as it was if nothing is left of it.
@@ -362,9 +372,13 @@ impl Gunbench {
         let Some(name) = &mut self.typed else { return };
         if typed.erase {
             name.pop();
+            self.is_old = false;
         }
         let letters = typed.letters.iter().filter(|one| !one.is_control());
         for letter in letters {
+            if std::mem::take(&mut self.is_old) {
+                name.clear();
+            }
             name.push(*letter);
             if !has_room(name) {
                 name.pop();

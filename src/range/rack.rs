@@ -35,7 +35,7 @@ const LENT: [&str; 4] = [
     "placeholder:c11",
 ];
 const TITLE_AT: (f32, f32) = (14.0, 34.0);
-const NAME_AT: (f32, f32) = (160.0, 34.0);
+const NAME_AT: (f32, f32) = (153.0, 34.0);
 
 /// A gun in the hands, and what is in it.
 #[derive(Clone, Debug, PartialEq, Eq)]

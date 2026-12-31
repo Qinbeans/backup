@@ -112,29 +112,25 @@ pub fn grid(grid: Grid) -> (f32, f32) {
     match grid {
         Grid::Stash | Grid::Inside(_) => (14.0, 48.0),
         Grid::Backpack => (252.0, 48.0),
-        Grid::Vest => (205.0, 206.0),
+        Grid::Vest => (181.0, 201.0),
         Grid::Container => (252.0, 194.0),
     }
 }
 
-/// A place for something worn, and what is written in it.
+/// A place for something worn, and what is written in it. They lie as on a body: the head above the vest
+/// with the face beside it, the bag on the one side, the box and the hands on the other, and the guns below.
 pub fn slot(slot: Slot) -> (Area, &'static str) {
     let (x, y, wide, high, name) = match slot {
-        Slot::FirstWeapon => (160.0, 48.0, 5.0, 2.0, "Weapon"),
-        Slot::SecondWeapon => (160.0, 80.0, 5.0, 2.0, "Weapon"),
-        Slot::Helmet => (160.0, 112.0, 3.0, 2.0, "Head"),
-        Slot::Mask => (160.0, 142.0, 3.0, 2.0, "Face"),
-        Slot::Vest => (205.0, 112.0, 3.0, 3.0, "Vest"),
-        Slot::Backpack => (160.0, 172.0, 3.0, 2.0, "Pack"),
-        Slot::Container => (205.0, 157.0, 3.0, 3.0, "Box"),
-        Slot::Gloves => (160.0, 202.0, 3.0, 2.0, "Hands"),
+        Slot::Helmet => (179.0, 48.0, 33.0, 26.0, "Head"),
+        Slot::Mask => (214.0, 48.0, 34.0, 26.0, "Face"),
+        Slot::Backpack => (153.0, 77.0, 24.0, 42.0, "Bag"),
+        Slot::Vest => (179.0, 77.0, 33.0, 52.0, "Vest"),
+        Slot::Container => (214.0, 77.0, 34.0, 26.0, "Box"),
+        Slot::Gloves => (214.0, 106.0, 34.0, 23.0, "Gloves"),
+        Slot::FirstWeapon => (163.0, 132.0, 75.0, 26.0, "Primary"),
+        Slot::SecondWeapon => (163.0, 161.0, 75.0, 26.0, "Secondary"),
     };
-    let area = Area {
-        x,
-        y,
-        wide: wide * TILE,
-        high: high * TILE,
-    };
+    let area = Area { x, y, wide, high };
     (area, name)
 }
 

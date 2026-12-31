@@ -25,7 +25,7 @@ const FITS: Color = Color::rgb(64, 156, 72);
 /// The same for what would take it once something else has come off or gone on.
 pub const WAITS: Color = Color::rgb(240, 214, 72);
 /// Lighter, for words.
-const REFUSAL: Color = Color::rgb(232, 96, 72);
+pub const REFUSAL: Color = Color::rgb(232, 96, 72);
 const SELECTED: Color = Color::rgb(168, 184, 152);
 /// The selected gun, if the player does not wear it.
 const NOT_WORN: Color = Color::rgb(232, 168, 72);
@@ -488,9 +488,9 @@ fn below(said: &str, color: Color, window: Option<Area>, width: f32) -> Vec<Word
     if said.len() <= letters(window.x) {
         return vec![line(said, 0.0)];
     }
-    let (hands, _) = layout::slot(Slot::Gloves);
+    let (pockets, _) = layout::grid(Grid::Vest);
     let two = |said: &str| {
-        let first = letters(hands.x - 1.0);
+        let first = letters(pockets - 1.0);
         let (end, _) = said
             .char_indices()
             .rfind(|(at, c)| *c == ' ' && *at <= first)?;
@@ -904,18 +904,24 @@ mod tests {
             wide: 172.0,
             high: 100.0,
         };
-        let (hands, _) = layout::slot(Slot::Gloves);
-        let hands = grown(hands, 1.0);
+        let (x, y) = layout::grid(Grid::Vest);
+        let pockets = Area {
+            x,
+            y,
+            wide: f32::from(layout::LARGEST_POCKETS.wide) * TILE,
+            high: f32::from(layout::LARGEST_POCKETS.high) * TILE,
+        };
+        let pockets = grown(pockets, 1.0);
         let one = below(long, REFUSAL, None, 427.0);
         assert_eq!(one.len(), 1);
-        assert!(!covers(hands, &one[0]));
+        assert!(!covers(pockets, &one[0]));
         let part = "Mk7 backward handle: Drag it onto what is green, or right click it";
         for said in [long, part, "What you have for this place is lit up"] {
             let two = below(said, REFUSAL, Some(window), 427.0);
             assert_eq!(two.len(), 2, "{said}");
             for line in two {
                 assert!(!covers(window, &line), "{}", line.words);
-                assert!(!covers(hands, &line), "{}", line.words);
+                assert!(!covers(pockets, &line), "{}", line.words);
             }
         }
     }

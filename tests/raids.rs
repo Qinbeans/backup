@@ -103,7 +103,7 @@ impl Player {
     }
 
     fn step(&mut self, leaves: bool) -> Vec<Event> {
-        self.raid.wear(PROOF, [Armour::default(); 2]);
+        self.raid.wear(PROOF, [Armour::default(); 3]);
         if self.raid.state().step % 600 == 1 {
             let new = self.kit.rules().unwrap();
             let now = self.raid.state().players[0].hands.loaded(0);
@@ -199,7 +199,7 @@ fn only_what_a_player_kills_counts_for_a_wave() {
             let mut raid = Player::new(map, 2).raid;
             let (mut fell, mut first) = (0, None);
             for _ in 0..STEP_RATE * 240 {
-                raid.wear(PROOF, [Armour::default(); 2]);
+                raid.wear(PROOF, [Armour::default(); 3]);
                 let events = raid.step(&Command::default());
                 let killed = |event: &&Event| matches!(event, Event::Crossfire { wound, .. } if wound.killed);
                 if let Some(left) = raid.state().kills_left {
@@ -245,7 +245,7 @@ fn the_boss_of_a_map_stays_around_their_own_place() {
             let keeps = f32::from(kinds[boss].keeps);
             let mut far = Vec::new();
             for step in 0..STEP_RATE * 90 {
-                raid.wear(PROOF, [Armour::default(); 2]);
+                raid.wear(PROOF, [Armour::default(); 3]);
                 raid.step(&Command::default());
                 let one = raid.state().enemies[boss];
                 if let Some(one) = one.filter(|_| step % STEP_RATE == 0) {
@@ -471,7 +471,7 @@ fn found(
         let events = match shoots {
             true => player.step(false),
             false => {
-                player.raid.wear(PROOF, [Armour::default(); 2]);
+                player.raid.wear(PROOF, [Armour::default(); 3]);
                 player.raid.step(&Command::default())
             }
         };
