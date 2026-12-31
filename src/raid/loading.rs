@@ -273,8 +273,11 @@ impl Adding {
         let who = self.creatures.len();
         if let Some(cast) = cast.as_ref().filter(|cast| who < cast.most()) {
             let npc = cast.npc(who);
-            self.creatures
-                .push(Creature::new(who, npc, camera, shader, manager)?);
+            let mut others = (0..).zip(&self.creatures);
+            let like = others.find(|(other, _)| cast.npc(*other).id == npc.id);
+            let like = like.map(|(_, creature)| creature);
+            let creature = Creature::new(who, npc, like, camera, shader, manager)?;
+            self.creatures.push(creature);
             return Ok(());
         }
         if let Some((who, one)) = friends.get(self.friends.len()) {

@@ -6,6 +6,9 @@ mod hands;
 mod reach;
 pub mod swinging;
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use anyhow::{Context, Result};
 use backup_sim::utils::vec3::Vec3;
 use beam::{Color, Mesh3D};
@@ -95,7 +98,8 @@ pub struct Held {
 }
 
 pub struct Body {
-    pub shape: Shape,
+    /// All that are alike have the same one.
+    pub shape: Rc<Shape>,
     voxel: f32,
     /// Between them, in voxels of the whole.
     feet: Vec3,
@@ -104,6 +108,8 @@ pub struct Body {
     held: Option<Held>,
     /// The ways from the middle of each fist to its wrist, in voxels of the whole, for what is only swung.
     fists: Option<[Vec3; 2]>,
+    /// Whether nothing of it is drawn, so that it need not be hidden again in every frame.
+    is_hidden: Cell<bool>,
 }
 
 /// Where all of it is at a moment.
@@ -244,7 +250,34 @@ impl Body {
             parts,
             held,
             fists,
-            shape: dress.shape,
+            is_hidden: Cell::new(false),
+            shape: Rc::new(dress.shape),
+        })
+    }
+
+    /// Another one that looks the same. `add` makes a node with the mesh of one of these.
+    pub fn another(&self, add: &impl Fn(&Mesh3D) -> Result<Mesh3D>) -> Result<Self> {
+        let all = |meshes: &[Mesh3D]| meshes.iter().map(add).collect::<Result<Vec<_>>>();
+        let part = |part: &Part| {
+            let mesh = add(&part.mesh)?;
+            Ok(Part { mesh, ..*part })
+        };
+        let held = self.held.as_ref().map(|held| -> Result<Held> {
+            Ok(Held {
+                gun: held.gun.clone(),
+                meshes: all(&held.meshes)?,
+                swings: all(&held.swings)?,
+                ..*held
+            })
+        });
+        let hands = self.hands.iter().map(|hand| hand.another(&all));
+        Ok(Self {
+            shape: self.shape.clone(),
+            parts: self.parts.iter().map(part).collect::<Result<_>>()?,
+            hands: hands.collect::<Result<_>>()?,
+            held: held.transpose()?,
+            is_hidden: Cell::new(false),
+            ..*self
         })
     }
 
@@ -338,6 +371,7 @@ impl Body {
         lit: &impl Fn(Vec3, &str) -> Color,
         is_there: &impl Fn(&str) -> bool,
     ) {
+        self.is_hidden.set(false);
         for part in &self.parts {
             // Its mesh is around the feet.
             let world = self.put(stance, part.piece, self.feet);
@@ -384,7 +418,9 @@ impl Body {
     }
 
     pub fn hide(&self) {
-        self.meshes().for_each(|mesh| mesh.set_active(false));
+        if !self.is_hidden.replace(true) {
+            self.meshes().for_each(|mesh| mesh.set_active(false));
+        }
     }
 }
 
