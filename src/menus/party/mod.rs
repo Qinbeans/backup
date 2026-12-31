@@ -1,6 +1,10 @@
 //! The party in the lounge. Whoever is in one goes with it from there, just as from the messages:
 //! there is one way into a raid.
 
+mod watch;
+
+pub use watch::Watch;
+
 use crate::content::maps;
 use crate::online::people::State;
 

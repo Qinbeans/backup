@@ -37,7 +37,7 @@ from people import STEPS as PEOPLE_STEPS
 from pressed import pressed
 from quiet import SOUNDS as QUIET
 from rifles import SOUNDS as RIFLES
-from shop import deal, refusal
+from shop import deal, notice, refusal
 from slapped import slapped
 from steps import FLOOR, land, step
 from strike import SOUNDS as STRIKE
@@ -105,6 +105,7 @@ def main(out):
                 save(out / "sounds" / folder, n, make(seed(folder, name, k)), loud)
     save(out / "sounds/shop", "deal", deal(seed("shop", "deal")), 0.45)
     save(out / "sounds/shop", "refusal", refusal(seed("shop", "refusal")), 0.35)
+    save(out / "sounds/shop", "notice", notice(seed("shop", "notice")), 0.4)
     for k in range(4):
         save(out / "sounds/wind", f"gust_{k + 1}", gust(seed("wind", k)), 0.50, 11025)
     for place in PLACES:

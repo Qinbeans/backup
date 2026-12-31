@@ -215,7 +215,8 @@ the waves are not larger, and that a dead friend can be searched. The rest is a 
 - **Play is the way in**, alone and with others, decided. In a party, the lounge says who comes and who is ready, and its Ready is the one
   of the party, as in the messages. Whoever leads chooses the map by going to its lounge, and that of the others follows.
   To go alone, one leaves the party. One in which nobody else is yet does not count.
-- **It begins by itself** for everybody once all are ready, wherever they are in the menus, with what they wear and have packed. Who has
+- **It begins by itself** for everybody once all are ready, wherever they are in the menus, with what they wear and have packed. From that
+  moment only the page of the map is seen, which says what is waited for, and Escape stays here. Who has
   loaded sees for whom they are waiting, and Escape stays at home. All have 30 seconds to come, or nobody goes, and
   then 45 seconds to load. After that the others begin, and whoever is late comes into it when they have loaded.
 - **The raid goes on at the server.** The games only say which keys are held and where somebody looks. One's own steps and shots are seen
@@ -246,7 +247,7 @@ the page is as it was. `--messages` starts the game with it open.
   Both have Accept and Deny. That somebody has accepted is told too. An invitation counts for ten minutes. Whoever
   was denied is not told, and asking again does nothing for a day.
 - **The party** stands at the top: up to four, and who is ready. The first one leads, and a click on the map goes on to the next one.
-  After that everybody has to say anew that they are ready. The raid begins when all are, and are connected. Whoever
+  After that everybody has to say anew that they are ready, and is told so on every page. The raid begins when all are, and are connected. Whoever
   loses the connection keeps their place for two minutes, and gets everything back by themselves.
 - **Hidden** makes one look offline to everybody but the own party. **Blocked** people and whoever blocked them do not find each other;
   they have a folder of their own, to unblock them.

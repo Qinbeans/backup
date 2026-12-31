@@ -69,7 +69,8 @@ info!(event = "raid_ended", raid_id = %id, mode = "tunnels", wave = 7, outcome =
 - **What is done at home** is asked for at the server. `deal_refused` says that it was not done, with `why`, and `data_differs` that
   what one has was put right after that, or because something else was there.
 - **A raid with others** has the `mode` `together` and the `raid_id` that everybody in it has, also at the server. `raid_not_joined`
-  says that somebody could not go with their party, and `came_home` that the game has taken over what they have after it.
+  says that somebody could not go with their party, `came_home` that the game has taken over what they have after it, and
+  `party_changed` that they were told of another map or of a raid that does not begin.
 - **On every line:** `ts` (UTC), `level`, `service`, `version` and `session_id`. During a
   raid also `raid_id` and `step`, which lead straight to the moment in its recording.
 - **Units are in the name**, such as `frame_ms`, and numbers stay numbers.

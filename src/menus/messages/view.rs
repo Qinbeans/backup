@@ -1,7 +1,7 @@
 use beam::{Color, Scene};
 
 use super::Messages;
-use super::layout::{NAME, bar, corner, dialogue, placed, rules, said};
+use super::layout::{NAME, PAD, PITCH, bar, corner, dialogue, note, placed, rules, said};
 use super::lines::Tone;
 use crate::config::constants::PICTURE_HEIGHT;
 use crate::menus::boxes::{Area, Boxes};
@@ -76,6 +76,19 @@ impl View {
         if messages.is_open {
             self.dialogue(messages, width);
             self.choice(messages);
+        } else if let Some((lines, _)) = &messages.note {
+            self.note(lines, width);
+        }
+    }
+
+    /// It is seen best where nothing else of the page is as bright.
+    fn note(&mut self, lines: &[String], width: f32) {
+        let area = note(lines, width);
+        frame(&mut self.above, area);
+        for (row, line) in (0..).zip(lines) {
+            let ink = if row == 0 { PLAIN } else { ASKS };
+            let y = area.y + 2.0 + row as f32 * PITCH;
+            self.choices.plain(line, area.x + PAD, y, ink);
         }
     }
 

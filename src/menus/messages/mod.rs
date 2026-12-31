@@ -20,6 +20,8 @@ use lines::{Does, Folder, Lines, Person, Place};
 
 /// How long it is said what came of a wish, in seconds.
 const SAID_FOR: f32 = 5.0;
+/// The same for a note over the page, which nobody waits for.
+const NOTED_FOR: f32 = 9.0;
 /// After the last letter was typed, and between two looks at who is online.
 const TYPED: f32 = 0.3;
 const LOOKS: f32 = 4.0;
@@ -50,6 +52,8 @@ pub struct Messages {
     wishes: VecDeque<Wish>,
     answered: u32,
     said: Option<(String, f32)>,
+    /// What is told over the page without opening anything.
+    note: Option<(Vec<String>, f32)>,
     /// Until it is looked again who is online.
     looks: f32,
     /// Whether it was said that everything new has been seen, until that is so.
@@ -82,6 +86,11 @@ impl Messages {
         self.said = Some((words.into(), SAID_FOR));
     }
 
+    /// Tell something over the page, which goes on below it, or nothing any more.
+    pub fn note(&mut self, lines: Vec<String>) {
+        self.note = (!lines.is_empty()).then_some((lines, NOTED_FOR));
+    }
+
     /// Call every frame, before anything else of the menu. `is_free` is whether nothing of the
     /// page has to be closed or let go first. Returns what the page may know of the input.
     pub fn update(
@@ -92,6 +101,10 @@ impl Messages {
         is_free: bool,
         delta: f32,
     ) -> Input {
+        if let Some((_, left)) = &mut self.note {
+            *left -= delta;
+        }
+        self.note.take_if(|(_, left)| *left <= 0.0);
         let (Some(people), true) = (people, is_free || self.is_open) else {
             // There is nobody to hear of, so there is no button either.
             (self.is_there, self.is_open) = (false, self.is_open && people.is_some());
@@ -136,6 +149,7 @@ impl Messages {
     /// Nothing of it is seen, as while a raid is getting ready.
     pub fn close(&mut self) {
         (self.is_open, self.is_there) = (false, false);
+        self.note = None;
     }
 
     fn show(&mut self) {

@@ -16,7 +16,7 @@ const STRIP: f32 = 10.0;
 
 pub const PITCH: f32 = 12.0;
 /// From the edge of the dialogue to what is written in it.
-const PAD: f32 = 6.0;
+pub const PAD: f32 = 6.0;
 const WIDE: f32 = 222.0;
 const TOP: f32 = 30.0;
 /// Between two buttons, and around the words of one.
@@ -31,6 +31,18 @@ pub fn corner(width: f32) -> Area {
         y: HIGH - STRIP,
         wide,
         high: STRIP,
+    }
+}
+
+/// A note over the page, in the middle of its upper edge.
+pub fn note(lines: &[String], width: f32) -> Area {
+    let widest = lines.iter().map(|line| wide(line)).fold(0.0, f32::max);
+    let wide = widest + 2.0 * PAD;
+    Area {
+        x: ((width - wide) / 2.0).round(),
+        y: 3.0,
+        wide,
+        high: lines.len() as f32 * PITCH + 4.0,
     }
 }
 
