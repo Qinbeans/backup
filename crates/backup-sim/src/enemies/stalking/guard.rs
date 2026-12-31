@@ -142,14 +142,20 @@ impl Enemy {
         (last + to * OFF, OFF / 2.0)
     }
 
-    /// Whether it stands before somebody who keeps to a place.
+    /// Whether it stands before the one that it guards, and does not think of itself.
     fn shields(&self, around: &Around) -> bool {
-        self.boss(around).is_some_and(|boss| boss.kind.keeps > 0)
+        self.boss(around).is_some_and(Self::is_shielded)
+    }
+
+    /// Whoever sends current through the floor has people who would die for them. Those of the others get
+    /// behind something and go round to the sides.
+    pub(in crate::enemies) fn is_shielded(&self) -> bool {
+        self.kind.attack.current.is_some()
     }
 
     /// Whether whoever it stands before is badly hurt. Then nothing holds it back.
     fn avenges(&self, around: &Around) -> bool {
-        let boss = self.boss(around).filter(|boss| boss.kind.keeps > 0);
+        let boss = self.boss(around).filter(|boss| boss.is_shielded());
         boss.is_some_and(|boss| {
             let left = |health: &crate::health::Health| health.left(crate::health::Limb::Torso);
             left(&boss.health) < left(&boss.kind.health) / BADLY_HURT

@@ -136,7 +136,7 @@ impl Whom {
 
 impl Enemy {
     fn shoots_past(&self, other: &Self) -> bool {
-        self.stalk.is_with(&other.stalk) && (self.kind.keeps > 0 || other.kind.keeps > 0)
+        self.stalk.is_with(&other.stalk) && (self.is_shielded() || other.is_shielded())
     }
 
     /// A shell that burst there hits somebody else as hard as this.
