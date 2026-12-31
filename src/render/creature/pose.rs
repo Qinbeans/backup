@@ -194,6 +194,16 @@ mod tests {
         ids.iter().map(|id| Npc::load(id).unwrap()).collect()
     }
 
+    /// Models are made anew now and then, and clips that others add are easily forgotten then. A raid
+    /// would end when somebody without theirs comes.
+    #[test]
+    fn everybody_has_the_clips_for_what_they_do() {
+        for npc in all() {
+            let shape = npc.shape().unwrap();
+            check(&shape, &npc).unwrap_or_else(|error| panic!("{}: {error:#}", npc.name));
+        }
+    }
+
     /// Under each foot in a pose of a clip: the middle of the sole, and how far its lowest
     /// corner is off the floor. In metres.
     fn soles(npc: &Npc, shape: &Shape, clip: &str, seconds: f32) -> Vec<(Vec3, f32)> {
