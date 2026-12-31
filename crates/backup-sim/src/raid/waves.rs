@@ -27,7 +27,8 @@ pub struct Wave {
 /// A wave of which not everybody has to be found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Hunt {
-    /// How many the players have to kill together. Whoever is not of the wave counts too.
+    /// How many the players have to kill together. Whoever is not of the wave counts too, but nobody whom
+    /// another enemy has killed.
     pub kills: u16,
     /// So many are alive at once at most, with those that are left of the waves before.
     pub most: usize,
@@ -108,7 +109,8 @@ impl Raid {
             let one = self.state.enemies[usize::from(who)].as_ref();
             one.is_some_and(Enemy::is_game)
         };
-        // It does not matter whose it is.
+        // It does not matter which of the players it was. Whoever is killed by another enemy dies in an
+        // [`Event::Crossfire`], and does not count.
         let is_kill = |event: &&Event| match event {
             Event::Wounded { who, wound, .. } => wound.killed && !is_game(*who),
             _ => false,

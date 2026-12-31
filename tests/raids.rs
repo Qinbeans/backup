@@ -191,6 +191,35 @@ fn play(map: &str, chance: u64, leaves: bool) -> (Vec<Played>, Vec<Event>) {
     (all, told)
 }
 
+/// Asked for: whoever is killed by another faction is nobody's kill, and no wave gets any shorter by it.
+#[test]
+fn only_what_a_player_kills_counts_for_a_wave() {
+    let raids = ["factory", "forest", "dam", "moor", "carpathia", "quarry"].map(|map| {
+        std::thread::spawn(move || {
+            let mut raid = Player::new(map, 2).raid;
+            let (mut fell, mut first) = (0, None);
+            for _ in 0..STEP_RATE * 240 {
+                raid.wear(PROOF, [Armour::default(); 2]);
+                let events = raid.step(&Command::default());
+                let killed = |event: &&Event| matches!(event, Event::Crossfire { wound, .. } if wound.killed);
+                if let Some(left) = raid.state().kills_left {
+                    fell += events.iter().filter(killed).count();
+                    assert_eq!(*first.get_or_insert(left), left, "{map}");
+                }
+            }
+            assert_eq!(raid.state().wave, 0, "{map}");
+            println!("{map}: {fell} killed by others, {first:?} left");
+            (first.is_some(), fell)
+        })
+    });
+    let raids = raids.map(|raid| raid.join().unwrap());
+    assert!(raids.iter().all(|(begins, _)| *begins));
+    assert!(
+        raids.iter().map(|(_, fell)| fell).sum::<usize>() >= 6,
+        "{raids:?}"
+    );
+}
+
 /// So nobody has to beat them to get on, and whoever wants to knows where to look.
 #[test]
 fn the_boss_of_a_map_stays_around_their_own_place() {

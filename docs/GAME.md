@@ -692,8 +692,9 @@ Waves 1 to 3 have only bandits and raiders. From the fourth on there is one new 
 | 10 | **the Breaker** and 4 guards, 1 elite raider, 2 welders, 9 workers, 4 UGVs, 3 raiders | 16 | 8, 6 s | **the Gunner** and 4 guards, 1 elite raider, 1 welder, 6 workers, 6 UGVs, 5 raiders | 16 | 8, 6 s | **the Engineer** and 4 guards, 2 elite raiders, 1 welder, 5 workers, 5 UGVs, 5 raiders | 15 | 8, 6 s |
 | The flood | Bandits and raiders, by chance, without end | | 1, 5 s, and never more than 8 | The same | | 1, 5 s, and never more than 8 | The same | | 1, 5 s, and never more than 8 |
 
-- **A wave ends by kills** (asked for on 2026-12-30, on every map since 0.8.0): after about four in five of those in the table,
-  whoever killed them, and until then more keep coming. There is no time limit. Whoever is left stays for the next. A boss and their
+- **A wave ends by kills** (asked for on 2026-12-30, on every map since 0.8.0): after about as many as four in five of those in the table,
+  and until then more keep coming. Only what the players kill counts (asked for on 2026-12-31), whichever of them it was, and not whoever
+  is killed by another faction. There is no time limit. Whoever is left stays for the next. A boss and their
   guards count as well, but no wave waits for them, and they do not keep coming: they come with the fifth wave, and with the
   tenth if they were killed.
 
@@ -811,7 +812,7 @@ hunters. To be swarmed gets monotonous, and to come upon somebody who is busy do
   a fight, and hunters less. A shot of yours turns some of them round, and whoever you hit always.
 - **They go for whoever is in sight, or shoots at them**, and stay with them for a while. Whoever finds no way to somebody gives up
   after 25 seconds. Hunters stalk a raider as they stalk you, but not while they are on your trail.
-- **It is nobody's kill** either: no experience. But it counts for the wave, as every death does, and the bodies can be searched.
+- **It is nobody's kill** either: no experience, and it does not count for the wave. But the bodies can be searched.
 - **Workers, UGVs, welders and bosses** belong to nobody and are only after you. They hit back at whoever hits them.
 - **A UGV Mast calls bandits**, and only them: other machines come for you anyway, and two sides would fight
   each other. Bandits who are busy with somebody stay there. The others learn a place, as from a noise, and look for you from there.
