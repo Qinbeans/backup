@@ -76,7 +76,7 @@ void main() {
     fog = max(fog, low * mist.z * clamp((depth - 3.0) / 17.0, 0.0, 1.0));
     if (colDiffuse.a < 0.93) fog *= 0.45; // a tracer is so bright that it is seen through it
     else if (colDiffuse.a < 0.96) fog = 0.0; // it shines through all of it
-    if (thermal > 0.0) {
+    if (seesWarmth()) {
         // Everything is about as warm as the air, and only a little warmer where fire is.
         vec3 side = normalize(cross(dFdx(place), dFdy(place)));
         float much = AMBIENT * (0.15 + 1.4 * sqrt(grey(own))) * (0.65 + 0.35 * abs(side.y) + 0.1 * side.x);
@@ -91,4 +91,8 @@ void main() {
     lit = behindHazes(lit, colDiffuse.a < 0.99 ? 1.0 : 0.0);
     lit = behindClouds(lit, fogColor, fogRange, colDiffuse.a < 0.99 ? 1.0 : 0.0);
     color = vec4(gain > 0.0 ? amplified(lit) : lit, 1.0);
+    // Bodies are drawn as if they shone a little, as above.
+    if (colDiffuse.a > 0.99 && colDiffuse.a < 0.998) {
+        color.rgb = marked(color.rgb, (colDiffuse.a > 0.9942 ? 1.0 : 0.8) * (1.0 - fog));
+    }
 }

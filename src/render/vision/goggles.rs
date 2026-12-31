@@ -1,10 +1,10 @@
-//! Night vision goggles before the eyes: how they come down, and the round picture in them.
+//! Goggles for the dark before the eyes: how they come down, and the round pictures in them.
 
 use beam::Color;
 
 use super::{Round, SETTLES, Sees, Tubes, gained, glare};
 use crate::config::constants::PICTURE_HEIGHT;
-use crate::content::pack::Night;
+use crate::content::pack::{Night, Shows};
 use crate::menus::{Area, Boxes};
 
 /// Seconds in which they are turned down or up.
@@ -44,6 +44,7 @@ pub struct Goggles {
     /// are up.
     phosphor: Option<[f32; 3]>,
     tubes: Tubes,
+    shows: Shows,
     has_any: bool,
     /// How far they are down, from 0 to 1.
     down: f32,
@@ -59,6 +60,7 @@ impl Goggles {
         if let Some(night) = night {
             let phosphor = night.phosphor.map(|channel| f32::from(channel) / 255.0);
             (self.phosphor, self.tubes) = (Some(phosphor), Tubes::of(night.tubes));
+            self.shows = night.shows;
         }
     }
 
@@ -80,10 +82,11 @@ impl Goggles {
     /// What one sees with them now.
     pub fn sees(&self) -> Sees {
         match self.phosphor.filter(|_| self.down > 0.0) {
+            Some(_) if self.shows == Shows::Warmth => Sees::Heat,
             Some(phosphor) => Sees::Night {
                 gain: self.gain,
                 phosphor,
-                tubes: self.tubes,
+                outlines: self.shows == Shows::Outlines,
             },
             None => Sees::Eye,
         }
@@ -102,6 +105,12 @@ impl Goggles {
     /// Whether one eye is free, for a scope.
     pub fn leaves_an_eye(&self) -> bool {
         self.tubes == Tubes::One
+    }
+
+    /// Whether what is beside their picture is seen without them: with the free eye, or as they are on their way up
+    /// or down.
+    pub fn leave_a_view(&self) -> bool {
+        self.leaves_an_eye() || self.lowered() < 1.0
     }
 
     /// How far they are down. They begin and end slowly.
@@ -251,15 +260,32 @@ mod tests {
         goggles.wear(Some(Night {
             phosphor: [64, 255, 80],
             tubes: 2,
+            shows: Shows::Light,
         }));
         goggles.follow(true, [0.1; 2], TURNS * 0.4);
         assert!(goggles.round([4.0, 3.0]).raised > 1.0 && !goggles.are_up());
         goggles.follow(true, [0.1; 2], TURNS);
         assert!(matches!(goggles.sees(), Sees::Night { gain, .. } if gain > 2.0));
+        assert!(!goggles.leave_a_view());
         // Whoever puts the helmet down sees with their own eyes.
         goggles.wear(None);
         goggles.follow(true, [0.1; 2], TURNS);
         assert_eq!(goggles.sees(), Sees::Eye);
+    }
+
+    #[test]
+    fn thermal_ones_show_warmth_as_soon_as_they_come_down() {
+        let mut goggles = Goggles::default();
+        goggles.wear(Some(Night {
+            phosphor: [255; 3],
+            tubes: 2,
+            shows: Shows::Warmth,
+        }));
+        assert_eq!(goggles.sees(), Sees::Eye);
+        goggles.follow(true, [1.0; 2], TURNS * 0.5);
+        assert!(goggles.sees() == Sees::Heat && goggles.leave_a_view());
+        goggles.follow(true, [1.0; 2], TURNS);
+        assert!(goggles.sees() == Sees::Heat && !goggles.leave_a_view());
     }
 
     #[test]

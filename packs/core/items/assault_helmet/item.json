@@ -1,0 +1,12 @@
+{
+  "id": "assault_helmet",
+  "name": "Assault helmet",
+  "description": "Plates bolted on a rifle helmet. Nothing better goes on a head, and nothing is heavier with goggles.",
+  "price": 6400,
+  "tags": ["armour"],
+  "model": "assault_helmet.vox",
+  "armour": {"limb": "head", "level": "III+", "lasts": 11},
+  "places": {
+    "goggles": ["core:hoot_14", "core:hoot_15", "core:hoot_31", "core:hoot_18", "core:hoot_20", "core:hoot_42"]
+  }
+}

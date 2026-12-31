@@ -328,9 +328,9 @@ impl Friend {
             let light = lights.at(at, (eye - at).normalized());
             let light = light.map(|much| if glows(piece) { much.max(GLOW) } else { much });
             let [r, g, b] = light.map(to_color);
-            match sees {
-                Sees::Heat => warmth(piece, dead, Color::rgb(r, g, b)),
-                Sees::Eye | Sees::Night { .. } => Color::rgb(r, g, b),
+            match sees.needs_warmth() {
+                true => warmth(piece, dead, Color::rgb(r, g, b)),
+                false => Color::rgb(r, g, b),
             }
         };
         armed.body.show(&stance, &lit, &|_| true);

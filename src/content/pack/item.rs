@@ -180,8 +180,8 @@ impl Medicine {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Armour {
-    /// Without one it is a plate, and covers the side of the torso that it is on. What covers
-    /// arms or legs covers both, and wears by hits on either.
+    /// Without one it is a plate or a mask, and covers the side of the torso that it is on, or the face. What
+    /// covers arms or legs covers both, and wears by hits on either.
     pub limb: Option<Region>,
     pub level: Level,
     /// How many points it has. A hit that would do 60 damage takes 6 of them.
@@ -191,8 +191,11 @@ pub struct Armour {
 /// How much damage takes one point of armour.
 pub const POINT: u16 = 10;
 
-/// The places of plates on what carries them, in the order of [`health::Side::ALL`].
-pub const SIDES: [&str; 2] = ["front", "back"];
+/// The places of plates on what carries them, and what is worn before the face, in the order of [`health::Health::plates`].
+pub const SIDES: [&str; health::PLATES] = ["front", "back", MASK];
+pub const MASK: &str = "mask";
+/// The place of goggles on a helmet.
+pub const GOGGLES: &str = "goggles";
 
 impl Armour {
     /// How much damage it can take when it is new.
@@ -277,7 +280,7 @@ impl Level {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Protection {
     pub armour: [health::Armour; 4],
-    pub plates: [health::Armour; 2],
+    pub plates: [health::Armour; health::PLATES],
 }
 
 impl Protection {
@@ -585,7 +588,7 @@ pub struct Shines {
     pub infrared: bool,
 }
 
-/// Night vision goggles.
+/// Goggles for the dark.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Night {
@@ -593,6 +596,21 @@ pub struct Night {
     pub phosphor: [u8; 3],
     /// How many tubes it has: 1 before one eye, 2, or 4 for a wide picture.
     pub tubes: u8,
+    #[serde(default)]
+    pub shows: Shows,
+}
+
+/// What of the world goggles show.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Shows {
+    /// What little light there is, made much of.
+    #[default]
+    Light,
+    /// How warm everything is.
+    Warmth,
+    /// The same as with light, but only the edges of everything, and those of what is warm shine.
+    Outlines,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]

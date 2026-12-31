@@ -42,9 +42,18 @@ pub enum Sees {
     Night {
         gain: f32,
         phosphor: [f32; 3],
-        tubes: Tubes,
+        /// Whether only the edges of everything are left of it, and those of what is warm shine.
+        outlines: bool,
     },
+    /// How warm everything is, through a scope or goggles.
     Heat,
+}
+
+impl Sees {
+    /// Whether bodies have to be marked as warm for it.
+    pub fn needs_warmth(self) -> bool {
+        matches!(self, Self::Heat | Self::Night { outlines: true, .. })
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -52,6 +61,8 @@ pub struct Vision {
     pub sees: Sees,
     /// The part of the picture in which that is so.
     pub round: Round,
+    /// Whether what is beside it is seen with the eye alone.
+    pub bare: bool,
     /// How much of it a light in the eyes takes, or the day, from 0 to 1.
     pub veil: f32,
     /// How far it is out of focus, from 0 to 1.
@@ -63,6 +74,7 @@ impl Default for Vision {
         Self {
             sees: Sees::Eye,
             round: Tubes::Two.round([1.0; 2]),
+            bare: false,
             veil: 0.0,
             blur: 0.0,
         }
@@ -112,20 +124,6 @@ impl Vision {
         }
     }
 
-    /// Whether it is with a single tube, and one eye sees by itself.
-    pub fn has_free_view(&self) -> bool {
-        // Or they are on their way up or down.
-        let is_moving = self.is_night() && self.round.raised > 0.0;
-        is_moving
-            || matches!(
-                self.sees,
-                Sees::Night {
-                    tubes: Tubes::One,
-                    ..
-                }
-            )
-    }
-
     pub fn is_night(&self) -> bool {
         matches!(self.sees, Sees::Night { .. })
     }
@@ -172,7 +170,7 @@ mod tests {
             sees: Sees::Night {
                 gain: 4.0,
                 phosphor: [0.5, 1.0, 0.0],
-                tubes: Tubes::Two,
+                outlines: false,
             },
             ..Vision::default()
         };

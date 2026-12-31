@@ -272,7 +272,8 @@ impl Hands {
     }
 
     /// Draw them as they are seen through this. `time` is in seconds.
-    pub fn see(&self, vision: &Vision, time: f32) {
+    pub fn see(&mut self, vision: &Vision, time: f32) {
+        self.arms.are_warm = vision.sees.needs_warmth();
         self.shader.see(vision, time);
     }
 

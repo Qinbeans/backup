@@ -25,7 +25,8 @@
     {"item": "core:mk7_magazine_hybrid", "pattern": ["core:6_8_spicy_hybrid"], "loot": 25},
     {"item": "core:6_8_spicy_hybrid", "loot": 30, "count": [5, 15]},
     {"item": "core:medkit", "loot": 40},
-    {"item": "core:bandage", "loot": 60}
+    {"item": "core:bandage", "loot": 60},
+    {"item": "core:hoot_42", "loot": 5}
   ],
   "attack": {
     "reach": 60,

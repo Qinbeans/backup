@@ -11,7 +11,7 @@ out vec4 painted;
 
 void main() {
     vec3 light = min(color, vec3(1.0));
-    if (thermal > 0.0) {
+    if (seesWarmth()) {
         painted = vec4(warm(AIR * 0.4 + (AIR - AIR * 0.4) * hiddenByClouds()), 1.0);
         return;
     }

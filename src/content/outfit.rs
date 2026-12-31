@@ -20,6 +20,8 @@ pub struct Outfit {
     pub helmet: Option<&'static str>,
     /// That of what is on its place before the eyes.
     pub goggles: Option<&'static str>,
+    /// And before the face.
+    pub mask: Option<&'static str>,
     /// Those of what else is worn over the clothes.
     pub gear: Vec<&'static str>,
     /// That of what is worn on the hands.
@@ -41,6 +43,7 @@ impl Outfit {
         Self {
             helmet: None,
             goggles: None,
+            mask: None,
             ..self
         }
     }
@@ -54,7 +57,8 @@ impl Outfit {
             if Kind::is_hair(piece) {
                 return hair.is_some_and(|look| look.shows.contains(piece));
             }
-            let mut gear = self.gear.iter().chain(&self.helmet).chain(&self.goggles);
+            let on_head = [&self.helmet, &self.goggles, &self.mask];
+            let mut gear = self.gear.iter().chain(on_head.into_iter().flatten());
             // The straps of a bag that can lean are a piece of their own.
             let whole = piece.strip_suffix("_straps").unwrap_or(piece);
             is_body(piece) || gear.any(|gear| name(gear) == whole)

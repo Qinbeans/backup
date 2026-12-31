@@ -17,6 +17,13 @@ X, Y, Z = np.ogrid[tuple(slice(l + 0.5, l + s + 0.5) for l, s in zip(LOW, SIZE))
 PALETTE = {}
 
 
+def widen(half):
+    """For what is broader than a gun: so much to either side. To be called before anything is taken from here by name."""
+    global LOW, SIZE, X, Y, Z
+    LOW, SIZE = np.array([-half, *LOW[1:]]), np.array([2 * half, *SIZE[1:]])
+    X, Y, Z = np.ogrid[tuple(slice(l + 0.5, l + s + 0.5) for l, s in zip(LOW, SIZE))]
+
+
 def ink(text):
     return PALETTE.setdefault(text, len(PALETTE) + 1)
 

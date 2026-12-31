@@ -325,7 +325,7 @@ fn they_shoot_at_whoever_they_see_without_coming_for_them() {
 fn shelled(mut raid: Raid, seconds: u32, does: impl Fn(u32) -> Command) -> (Vec<Vec3>, u32) {
     let (mut burst, mut hurt, mut due) = (Vec::new(), 0, None);
     for step in 0..STEP_RATE * seconds {
-        raid.wear([proof(); 4], [Armour::default(); 2]);
+        raid.wear([proof(); 4], Default::default());
         for event in raid.step(&does(step)) {
             match event {
                 Event::Lobbed { flies, .. } => {
@@ -391,7 +391,7 @@ fn whoever_is_close_is_struck_at_and_not_shelled() {
     let mut raid = alone(5.0, 3);
     let (mut shells, mut blows) = (0, 0);
     for _ in 0..STEP_RATE * 25 {
-        raid.wear([proof(); 4], [Armour::default(); 2]);
+        raid.wear([proof(); 4], Default::default());
         for event in raid.step(&Command::default()) {
             match event {
                 Event::Lobbed { .. } => shells += 1,

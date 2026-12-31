@@ -1,7 +1,7 @@
 //! What happens in a raid from outside: the commands of each step, and calls between them.
 
 use backup_sim::explosives::GRENADES;
-use backup_sim::health::{Armour, Limb, Medicine};
+use backup_sim::health::{Armour, Limb, Medicine, PLATES};
 use backup_sim::player::{KINDS, Loaded, Magazine, Posture};
 use backup_sim::protocol::Command;
 
@@ -25,7 +25,7 @@ pub enum Call {
     },
     Wear {
         armour: [Armour; 4],
-        plates: [Armour; 2],
+        plates: [Armour; PLATES],
     },
     Burden(u32),
     /// So many grenades of each kind.

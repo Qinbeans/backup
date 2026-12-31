@@ -122,9 +122,10 @@ pub fn slot(slot: Slot) -> (Area, &'static str) {
     let (x, y, wide, high, name) = match slot {
         Slot::FirstWeapon => (160.0, 48.0, 5.0, 2.0, "Weapon"),
         Slot::SecondWeapon => (160.0, 80.0, 5.0, 2.0, "Weapon"),
-        Slot::Helmet => (160.0, 112.0, 3.0, 3.0, "Head"),
+        Slot::Helmet => (160.0, 112.0, 3.0, 2.0, "Head"),
+        Slot::Mask => (160.0, 142.0, 3.0, 2.0, "Face"),
         Slot::Vest => (205.0, 112.0, 3.0, 3.0, "Vest"),
-        Slot::Backpack => (160.0, 157.0, 3.0, 3.0, "Pack"),
+        Slot::Backpack => (160.0, 172.0, 3.0, 2.0, "Pack"),
         Slot::Container => (205.0, 157.0, 3.0, 3.0, "Box"),
         Slot::Gloves => (160.0, 202.0, 3.0, 2.0, "Hands"),
     };

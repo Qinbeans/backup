@@ -73,6 +73,7 @@ pub struct ScreenShader {
     veil: i32,
     blur: i32,
     coarse: i32,
+    outlines: i32,
     bare: i32,
     waves: i32,
     each_wave: [[i32; 2]; WAVES],
@@ -103,6 +104,7 @@ impl ScreenShader {
             veil: shader.get_location("veil"),
             blur: shader.get_location("blur"),
             coarse: shader.get_location("coarse"),
+            outlines: shader.get_location("outlines"),
             bare: shader.get_location("bare"),
             waves: shader.get_location("waves"),
             each_wave: std::array::from_fn(|i| {
@@ -116,10 +118,15 @@ impl ScreenShader {
 
     /// Show the world as it is seen through this from now on.
     pub fn see(&self, vision: &Vision) {
-        let (phosphor, bloom, coarse) = match vision.sees {
-            Sees::Eye => ([0.0; 3], 0.0, 0.0),
-            Sees::Night { phosphor, .. } => (phosphor, BLOOM, 0.0),
-            Sees::Heat => ([1.0; 3], 0.0, COARSE),
+        let (phosphor, bloom, coarse, outlines) = match vision.sees {
+            Sees::Eye => ([0.0; 3], 0.0, 0.0, 0.0),
+            Sees::Night {
+                phosphor,
+                outlines: false,
+                ..
+            } => (phosphor, BLOOM, 0.0, 0.0),
+            Sees::Night { phosphor, .. } => (phosphor, 0.0, 0.0, 1.0),
+            Sees::Heat => ([1.0; 3], 0.0, COARSE, 0.0),
         };
         let [r, g, b] = phosphor;
         let shader = &self.shader;
@@ -128,7 +135,8 @@ impl ScreenShader {
         shader.set_float(self.veil, vision.veil);
         shader.set_float(self.blur, vision.blur);
         shader.set_float(self.coarse, coarse);
-        shader.set_float(self.bare, if vision.has_free_view() { 1.0 } else { 0.0 });
+        shader.set_float(self.outlines, outlines);
+        shader.set_float(self.bare, if vision.bare { 1.0 } else { 0.0 });
         self.tubes.tell(shader, &vision.round);
     }
 

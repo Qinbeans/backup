@@ -41,6 +41,7 @@ pub enum Worn {
     Backpack,
     Container,
     Gloves,
+    Mask,
 }
 
 /// The places for worn things, which are not tiles: one thing each, of any size.
@@ -53,11 +54,12 @@ pub enum Slot {
     Backpack,
     Container,
     Gloves,
+    Mask,
 }
 
 impl Slot {
     /// Saved files know them by their number in here.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::FirstWeapon,
         Self::SecondWeapon,
         Self::Helmet,
@@ -65,6 +67,7 @@ impl Slot {
         Self::Backpack,
         Self::Container,
         Self::Gloves,
+        Self::Mask,
     ];
 
     pub fn takes(self) -> Worn {
@@ -75,6 +78,7 @@ impl Slot {
             Self::Backpack => Worn::Backpack,
             Self::Container => Worn::Container,
             Self::Gloves => Worn::Gloves,
+            Self::Mask => Worn::Mask,
         }
     }
 }

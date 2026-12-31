@@ -1,0 +1,9 @@
+{
+  "id": "jaw_guard",
+  "name": "Jaw guard",
+  "description": "A thick chin that hangs from the helmet. Stops pistols that come from the front.",
+  "price": 900,
+  "tags": ["armour", "mask"],
+  "model": "jaw_guard.vox",
+  "armour": {"level": "IIIA", "lasts": 6}
+}

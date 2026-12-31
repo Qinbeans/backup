@@ -10,8 +10,8 @@ use backup_sim::utils::angle::Turn;
 
 use super::contents;
 use crate::content::pack::{
-    Again, Ammo, Changes, Dot, Handled, Item, Level, Magazine, POINT, Region, SIDES, Swing, Weapon,
-    calibre_name, first_dot,
+    Again, Ammo, Changes, Dot, Handled, Item, Level, MASK, Magazine, POINT, Region, SIDES, Shows,
+    Swing, Weapon, calibre_name, first_dot,
 };
 use crate::content::placeholders::{self, Loads};
 use crate::content::words;
@@ -523,6 +523,7 @@ fn protects(
                     Some(Region::Torso) => "body",
                     Some(Region::Arms) => "arms",
                     Some(Region::Legs) => "legs",
+                    None if is_mask(item) => "face",
                     None => "one side",
                 },
             ),
@@ -590,6 +591,11 @@ fn protects(
     Some((Shape { axes, shares }, numbers))
 }
 
+/// Whether it goes before the face.
+fn is_mask(item: &Item) -> bool {
+    item.tags.iter().any(|tag| tag == MASK)
+}
+
 /// What there is to choose a sight by.
 fn sees(dot: &Dot) -> Vec<Number> {
     let (what, value) = dot.zooms();
@@ -650,7 +656,12 @@ fn plain(item: Item) -> Result<Details> {
     }
     if let Some(night) = item.night {
         let [r, ..] = night.phosphor;
-        let colour = if r < 128 { "green" } else { "white" };
+        let colour = match night.shows {
+            Shows::Warmth => "warmth",
+            Shows::Outlines => "outlines",
+            Shows::Light if r < 128 => "green",
+            Shows::Light => "white",
+        };
         numbers.extend([
             number("Worn on", "combat helmet"),
             number("Picture", colour),

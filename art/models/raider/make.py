@@ -203,10 +203,20 @@ parts = [
 WRIST, HAND = b.WRIST, 24
 parts = b.with_hands(parts, "support")
 # What one can wear knows only the colours until here.
+NEWER = [
+    ("hoot_20", ([(40, 41, 44), (28, 29, 32)], [(138, 115, 80), (108, 89, 64)], [(104, 70, 140), (196, 140, 240)])),
+    ("hoot_42", ([(44, 45, 48), (31, 32, 35)], [(52, 54, 58), (40, 42, 46)], [(150, 84, 40), (250, 176, 100)])),
+]
+for _, colours in NEWER:
+    for one in sum(colours, []):
+        ink(*one)
 WORN = len(b.PALETTE)
 face = faces.Face(b, 4, ((166, 128, 104), (154, 117, 94)), (58, 46, 36))
 next(part for part in parts if part.name == "head").fill(face.balaclava(MASK, FRAME))
 parts = posing.with_feet(b, parts, people.ANKLE)
+# After everything else, so that the dirt on that stays where it was.
+for name, colours in NEWER:
+    parts.append(Part(name, (-5, 3, 53), (5, 10, 62), (0, 6, 60), "head").fill(goggles(colours, 2)))
 
 # Both hands on the gun, which the right one holds by its grip and the left one from below. Where
 # the gun is says where the arms are: the grip, beside the right shoulder and ahead of it, in voxels

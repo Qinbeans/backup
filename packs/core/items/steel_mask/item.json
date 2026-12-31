@@ -1,0 +1,9 @@
+{
+  "id": "steel_mask",
+  "name": "Steel mask",
+  "description": "Two slits and a hand of steel. Whoever wears it does not blink.",
+  "price": 4200,
+  "tags": ["armour", "mask"],
+  "model": "steel_mask.vox",
+  "armour": {"level": "III+", "lasts": 8}
+}

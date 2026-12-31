@@ -15,7 +15,8 @@ import numpy as np
 
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
-bags = importlib.import_module("bags")
+sys.path.insert(1, str(HERE.parent))
+bags, headgear = importlib.import_module("bags"), importlib.import_module("headgear")
 carriers, trophies = importlib.import_module("carriers"), importlib.import_module("trophies")
 
 
@@ -189,6 +190,9 @@ parts.append(Part("small_vest", (-9, -5, 33), (9, 6, 49), (0, 0, 33), "torso").f
 # Last, so that the dirt on the others stays where it was.
 at = next(i for i, p in enumerate(parts) if p.name == "backpack")
 parts += bags.bags(b, of, parts.pop(at), parts[0])
+parts += [theirs("raider", name) for name in ("hoot_20", "hoot_42")]
+HEADGEAR = [Part(name, low, high, (0, 0, 57), "head").fill(fill) for name, (low, high, fill) in headgear.Headgear(b).all().items()]
+parts += HEADGEAR
 # Those of the bosses, which are also made for their tiles here.
 BOSSES = trophies.trophies(b)
 parts += BOSSES + carriers.carriers(b)
@@ -224,7 +228,7 @@ if __name__ == "__main__":
         one["model"] = one["model"].replace("bandit.vox", "player.vox")
     whole = {"name": "Player", "parts": rig, "clips": dict(stand=stand, hold=hold, **moves)}
     (out / "player.rig.json").write_text(json.dumps(whole, default=float))
-    for part in BOSSES:
+    for part in BOSSES + [part for part in HEADGEAR if part.name in headgear.HELMETS]:
         folder = Path(sys.argv[1]) / "items" / part.name
         folder.mkdir(parents=True, exist_ok=True)
         # The stash shows things from the right, and these are only something from the front.

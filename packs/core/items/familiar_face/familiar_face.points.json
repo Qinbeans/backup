@@ -1,0 +1,15 @@
+{
+  "model": "familiar_face.vox",
+  "size": [
+    43,
+    68,
+    88
+  ],
+  "points": {
+    "mask": [
+      22.0,
+      34.0,
+      44.0
+    ]
+  }
+}

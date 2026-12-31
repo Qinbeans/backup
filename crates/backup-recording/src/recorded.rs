@@ -2,7 +2,7 @@ use std::ops::Deref;
 
 use backup_sim::STEP_RATE;
 use backup_sim::explosives::GRENADES;
-use backup_sim::health::{Armour, Medicine};
+use backup_sim::health::{Armour, Medicine, PLATES};
 use backup_sim::party::Out;
 use backup_sim::player::{KINDS, Loaded, Magazine, Weapon};
 use backup_sim::protocol::{Change, Command, Commands, Event, Told};
@@ -222,7 +222,7 @@ impl Recorded {
         self.note(&Call::Carry { place, carried });
     }
 
-    pub fn wear(&mut self, armour: [Armour; 4], plates: [Armour; 2]) {
+    pub fn wear(&mut self, armour: [Armour; 4], plates: [Armour; PLATES]) {
         self.raid.wear(armour, plates);
         self.note(&Call::Wear { armour, plates });
     }

@@ -1353,6 +1353,8 @@ impl Playing {
             sees => sees,
         };
         let has_goggles = goggles != Sees::Eye;
+        // No light blinds what only sees warmth.
+        let is_night = matches!(goggles, Sees::Night { .. });
         // Of the finer picture, in which the world is drawn.
         let picture = &self.stage.manager;
         let shape = picture.get_screen_width() as f32 / picture.get_screen_height().max(1) as f32;
@@ -1368,7 +1370,8 @@ impl Playing {
         Vision {
             sees: goggles,
             round: self.goggles.round(pixels),
-            veil: if has_goggles {
+            bare: has_goggles && self.goggles.leave_a_view(),
+            veil: if is_night {
                 veil.max(self.goggles.glare())
             } else {
                 0.0
@@ -1494,7 +1497,7 @@ impl Playing {
             holds: 9999,
             rating: 250,
         };
-        self.raid.wear([all; 4], [Armour::default(); 2]);
+        self.raid.wear([all; 4], Default::default());
         let hands = &self.player().hands;
         let inside = [0, 1].map(|place| {
             let magazine = hands.loaded(place)?.magazine?;
@@ -2347,7 +2350,7 @@ impl Playing {
 
         if let Some(boxes) = &mut self.before_the_eyes {
             // An eye that looks through a scope sees nothing of them.
-            let is_in_the_way = vision.is_night() || !self.through.hides();
+            let is_in_the_way = vision.sees != Sees::Eye || !self.through.hides();
             vision::show(&self.goggles, boxes, width, is_in_the_way);
         }
         if let Some(red) = &mut self.red {

@@ -429,9 +429,9 @@ impl Creature {
         let lit = |at, piece: &str| {
             let least = if glows(piece) { GLOW } else { 0.0 };
             let lit = self.lit(at, eye, lights, least);
-            match sees {
-                Sees::Heat => warmth(piece, dead, lit),
-                Sees::Eye | Sees::Night { .. } => lit,
+            match sees.needs_warmth() {
+                true => warmth(piece, dead, lit),
+                false => lit,
             }
         };
         self.body.show(&stance, &lit, &is_there);

@@ -27,6 +27,7 @@ uniform float veil;    // how much of it a light in the eyes takes
 uniform float blur;    // from 0, sharp, to 1
 uniform float bare;    // 1 if what is beside it is seen with the eye alone
 uniform float coarse;  // how many lines the picture of the thermal scope has; 0 is without it
+uniform float outlines; // 1 if only the edges of it are left, and those of what is warm shine
 // The round part in which that is so is in tubes.glsl, which goes before this.
 
 // Waves of blasts, which bend the world like hot air. Places are those of the light in a sight.
@@ -108,12 +109,49 @@ vec3 bent(vec2 size) {
     return vec3(all.xy / wide * 0.5, all.z);
 }
 
+// How bright it is there, and whether that is warm, as vision.glsl marks it.
+vec2 marks(ivec2 at, ivec2 size) {
+    vec3 there = texelFetch(fine, clamp(at, ivec2(0), size - 1), 0).rgb;
+    return vec2(there.g, smoothstep(0.2, 0.5, there.b - there.r));
+}
+
+const vec3 GROUND = vec3(0.10, 0.17, 0.19); // what is between the edges, which are of copper, and white hot
+const vec3 COPPER = vec3(0.86, 0.45, 0.26);
+const vec3 HOT = vec3(1.0, 0.93, 0.76);
+
+// Only the edges of everything.
+vec3 outlined(ivec2 at, ivec2 size) {
+    int line = max(int(round(float(size.y) / 480.0)), 1);
+    vec2 own = marks(at, size);
+    vec2 across = vec2(0.0), down = vec2(0.0);
+    for (int i = -1; i <= 1; i++) {
+        float much = i == 0 ? 2.0 : 1.0;
+        across += much * (marks(at + ivec2(1, i) * line, size) - marks(at + ivec2(-1, i) * line, size));
+        down += much * (marks(at + ivec2(i, 1) * line, size) - marks(at + ivec2(i, -1) * line, size));
+    }
+    vec2 edge = sqrt(across * across + down * down);
+    // How much of what is around it is warm says how near the edge of that is.
+    float around = 0.0;
+    for (int i = 0; i < 12; i++) {
+        float turn = float(i) * 2.39996;
+        float far = (i < 5 ? 2.5 : 5.5) * float(line);
+        around += marks(at + ivec2(round(vec2(cos(turn), sin(turn)) * far)), size).y;
+    }
+    around /= 12.0;
+    float glow = 4.0 * around * (1.0 - around);
+    float lines = smoothstep(0.25, 1.1, edge.x) * mix(0.55, 1.0, own.y);
+    vec3 seen = GROUND * (0.35 + 1.1 * own.x) * mix(1.0, 0.7, own.y);
+    seen += COPPER * (lines + glow * 0.5);
+    return mix(seen, HOT, clamp(edge.y * 0.4, 0.0, 1.0));
+}
+
 // The world in night vision or in a thermal scope: coarse, out of focus, or with halos around lights.
 vec3 through(ivec2 at, ivec2 size) {
     vec3 seen = texelFetch(fine, at, 0).rgb;
     vec2 here = (vec2(at) + 0.5) / vec2(size) * 2.0 - 1.0;
     float inside = step(outwards(here * vec2(float(size.x) / float(size.y), 1.0)), 1.0);
     if (bare > 0.0 && inside <= 0.0) return seen;
+    if (outlines > 0.0 && inside > 0.0) seen = outlined(at, size);
     if (coarse > 0.0 && inside > 0.0) {
         float cell = max(float(size.y) / coarse, 1.0);
         ivec2 there = ivec2((floor(vec2(at) / cell) + 0.5) * cell);
@@ -137,6 +175,8 @@ vec3 through(ivec2 at, ivec2 size) {
         much += halo * bloom * (1.0 - much);
         seen = phosphor * much;
     }
+    // Too much light takes the picture, but not what is found by its warmth.
+    if (outlines > 0.0) return mix(seen, max(seen, COPPER * 0.6), veil * inside * (1.0 - smoothstep(0.3, 0.9, seen.g)));
     return mix(seen, phosphor, veil * inside);
 }
 

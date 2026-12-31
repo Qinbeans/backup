@@ -6,5 +6,7 @@
   "tags": ["armour"],
   "model": "combat_helmet.vox",
   "armour": {"limb": "head", "level": "IIIA", "lasts": 8},
-  "places": {"goggles": ["core:hoot_14", "core:hoot_15", "core:hoot_31", "core:hoot_18"]}
+  "places": {
+    "goggles": ["core:hoot_14", "core:hoot_15", "core:hoot_31", "core:hoot_18", "core:hoot_20", "core:hoot_42"]
+  }
 }

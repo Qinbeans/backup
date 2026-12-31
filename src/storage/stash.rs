@@ -24,7 +24,7 @@ use crate::content::appearance::Appearance;
 use crate::content::kit::{Gun, Kit};
 use crate::content::looks::Looks;
 use crate::content::outfit::Outfit;
-use crate::content::pack::{self, Protection, SIDES};
+use crate::content::pack::{self, MASK, Protection, SIDES};
 use crate::content::placeholders::{self, Loads, MOST_ROWS, STASH_SIZE};
 use crate::content::recipes;
 use crate::trade;
@@ -541,22 +541,28 @@ impl Locker {
 
     /// What is worn that protects, and where it does.
     fn protects(&self) -> impl Iterator<Item = (Id, pack::Armour, Option<&str>)> {
-        let worn = [Slot::Helmet, Slot::Vest].map(|slot| self.worn(slot));
-        let own = worn.into_iter().flatten();
-        own.flat_map(move |id| {
-            let host = self.stash.get(id);
-            let mounts = host.and_then(|packed| self.catalogue.kind(&packed.item));
-            let mounts = mounts.map_or(&[][..], |kind| &kind.mounts);
-            let on = self.stash.fitted(id).filter_map(|(at, on, _)| {
-                let mount = mounts.get(usize::from(at))?;
-                Some((on, Some(mount.name.as_str())))
-            });
-            std::iter::once((id, None)).chain(on)
-        })
-        .filter_map(|(id, place)| {
-            let armour = placeholders::armour(&self.stash.get(id)?.item.kind)?;
-            Some((id, armour, place))
-        })
+        let worn = [
+            (Slot::Helmet, None),
+            (Slot::Vest, None),
+            (Slot::Mask, Some(MASK)),
+        ];
+        let own = worn.map(|(slot, place)| Some((self.worn(slot)?, place)));
+        own.into_iter()
+            .flatten()
+            .flat_map(move |(id, place)| {
+                let host = self.stash.get(id);
+                let mounts = host.and_then(|packed| self.catalogue.kind(&packed.item));
+                let mounts = mounts.map_or(&[][..], |kind| &kind.mounts);
+                let on = self.stash.fitted(id).filter_map(|(at, on, _)| {
+                    let mount = mounts.get(usize::from(at))?;
+                    Some((on, Some(mount.name.as_str())))
+                });
+                std::iter::once((id, place)).chain(on)
+            })
+            .filter_map(|(id, place)| {
+                let armour = placeholders::armour(&self.stash.get(id)?.item.kind)?;
+                Some((id, armour, place))
+            })
     }
 
     fn protection(&self) -> Protection {
@@ -661,6 +667,7 @@ impl Locker {
                 let mut on = self.stash.fitted(helmet);
                 on.find_map(|(_, id, _)| folder(id).filter(|on| placeholders::night(on).is_some()))
             }),
+            mask: worn(Slot::Mask).and_then(folder),
             gear: gear
                 .into_iter()
                 .filter_map(|slot| folder(worn(slot)?))
@@ -1896,6 +1903,44 @@ pub(super) mod tests {
     }
 
     #[test]
+    fn a_mask_is_worn_without_a_helmet_and_takes_what_comes_from_the_front() {
+        let folder = std::env::temp_dir().join(format!("backup-stash-{}", uuid::Uuid::new_v4()));
+        let mut locker = Locker::at(folder.join("stash.json")).unwrap();
+        for kind in ["steel_mask", "drawn_face"] {
+            // A place takes one thing, so the last one makes room.
+            if let Some(last) = locker.worn(Slot::Mask) {
+                locker.stash.throw_away(last, &locker.catalogue).unwrap();
+            }
+            let mask = locker.catalogue.new_item(&format!("placeholder:{kind}"));
+            let on = Place::Worn(Slot::Mask);
+            let mask = locker.stash.add(mask, on, &locker.catalogue).unwrap();
+            let model = format!("items/{kind}");
+            let seen = locker.outfit(Looks::default());
+            assert_eq!((seen.mask, seen.helmet), (Some(&model[..]), None));
+            let kit = locker.kit().armour;
+            let holds = kit.plates.map(|plate| plate.holds);
+            // The other one is only for its looks.
+            let new = locker.left(mask).map_or(0, |(_, new)| new);
+            assert_eq!((holds, new > 0), ([0, 0, new], kind == "steel_mask"));
+            let mut health = Health::new(Health::PERSON, kit.armour).with_plates(kit.plates);
+            let head = backup_sim::health::Limb::Head;
+            health.hurt(head, backup_sim::health::Side::Front, 20, 10);
+            locker.wear_down(&locker.guards(), &health);
+            assert_eq!(
+                locker.left(mask).is_some_and(|(left, new)| left < new),
+                new > 0
+            );
+        }
+        locker.save();
+        let again = Locker::at(folder.join("stash.json")).unwrap();
+        assert_eq!(
+            again.outfit(Looks::default()).mask,
+            Some("items/drawn_face")
+        );
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
     fn what_plates_can_still_take_is_saved_and_old_carriers_get_some() {
         let folder = std::env::temp_dir().join(format!("backup-stash-{}", uuid::Uuid::new_v4()));
         let path = folder.join("stash.json");
@@ -1929,7 +1974,7 @@ pub(super) mod tests {
         assert_eq!(again.kit(), locker.kit());
         assert_eq!(
             again.kit().armour.plates.map(|plate| plate.holds),
-            [200, 140]
+            [200, 140, 0]
         );
         let mut things = again.stash.things();
         assert!(things.any(|(_, packed)| packed.place == pockets));

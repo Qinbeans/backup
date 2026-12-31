@@ -1,0 +1,8 @@
+{
+  "id": "drawn_face",
+  "name": "Drawn face",
+  "description": "Straight out of a drawn story, glasses and all. Stops nothing, but it keeps smiling.",
+  "price": 400,
+  "tags": ["clothes", "mask"],
+  "model": "drawn_face.vox"
+}

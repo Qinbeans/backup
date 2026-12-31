@@ -15,7 +15,7 @@ mod written;
 
 use crate::character::Stats;
 use crate::explosives::Grenades;
-use crate::health::Armour;
+use crate::health::{Armour, PLATES};
 use crate::protocol::{Command, Event};
 use crate::utils::angle::Turn;
 use crate::wire::wire;
@@ -72,7 +72,7 @@ pub struct Loadout {
     /// What is worn, by limb.
     pub armour: [Armour; 4],
     /// In front and behind.
-    pub plates: [Armour; 2],
+    pub plates: [Armour; PLATES],
     /// Whose it is.
     pub stats: Stats,
     /// What everything they have with them weighs.

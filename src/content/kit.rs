@@ -216,7 +216,7 @@ mod tests {
         assert_eq!(holds, [40, 0, 0, 0], "on the head");
         assert_eq!(
             rules.plates.map(|plate| (plate.holds, plate.rating)),
-            [(0, 0), (300, 50)]
+            [(0, 0), (300, 50), (0, 0)]
         );
         assert_ne!(rules.magazines.iter().nth(1).unwrap().round, g9.round);
         let wrong = Kit {

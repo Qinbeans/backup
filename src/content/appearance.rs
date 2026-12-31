@@ -39,6 +39,7 @@ struct Written {
     looks: [String; Kind::ALL.len()],
     helmet: Option<String>,
     goggles: Option<String>,
+    mask: Option<String>,
     gear: Vec<String>,
     gloves: Option<String>,
     guns: [Option<WrittenGun>; 2],
@@ -59,6 +60,7 @@ impl From<Appearance> for Written {
             looks,
             helmet,
             goggles,
+            mask,
             gear,
             gloves,
             gun: _,
@@ -76,6 +78,7 @@ impl From<Appearance> for Written {
             looks: looks.ids().map(String::from),
             helmet: helmet.map(String::from),
             goggles: goggles.map(String::from),
+            mask: mask.map(String::from),
             gear: gear.into_iter().map(String::from).collect(),
             gloves: gloves.map(String::from),
             guns: one.guns.map(|gun| gun.map(written)),
@@ -91,6 +94,7 @@ impl From<Written> for Appearance {
             looks: Looks::named(looks),
             helmet: known(one.helmet),
             goggles: known(one.goggles),
+            mask: known(one.mask),
             // A vest and a backpack.
             gear: one
                 .gear
@@ -118,6 +122,7 @@ mod tests {
             looks: Looks::default().with(Kind::Hair, 1),
             helmet: Some("items/combat_helmet"),
             goggles: Some("items/hoot_15"),
+            mask: Some("items/jaw_guard"),
             gear: vec!["items/vest"],
             gloves: None,
             gun: Some(Gun::new("weapons/g9")),

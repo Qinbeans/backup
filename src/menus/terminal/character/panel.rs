@@ -89,6 +89,7 @@ fn worn(outfit: &Outfit, locker: &Locker) -> Vec<(String, bool)> {
         Slot::Helmet => outfit.helmet.is_some(),
         Slot::Vest | Slot::Backpack => !outfit.gear.is_empty(),
         Slot::Gloves => outfit.gloves.is_some(),
+        Slot::Mask => outfit.mask.is_some(),
         Slot::Container => false,
     };
     let named = |slot| {
@@ -98,7 +99,14 @@ fn worn(outfit: &Outfit, locker: &Locker) -> Vec<(String, bool)> {
     // Only one of the guns is in the hands.
     let gun = [Slot::FirstWeapon, Slot::SecondWeapon].into_iter();
     let gun = gun.filter(|slot| is_seen(*slot)).find_map(named);
-    let others = [Slot::Helmet, Slot::Vest, Slot::Backpack, Slot::Gloves].into_iter();
+    let others = [
+        Slot::Helmet,
+        Slot::Mask,
+        Slot::Vest,
+        Slot::Backpack,
+        Slot::Gloves,
+    ]
+    .into_iter();
     let others = others.filter(|slot| is_seen(*slot)).filter_map(named);
     let looks = [Kind::Shirt, Kind::Pants].into_iter();
     let looks = looks.filter_map(|kind| Some(outfit.looks.get(kind)?.name.clone()));

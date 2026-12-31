@@ -1,0 +1,9 @@
+{
+  "id": "mesh_mask",
+  "name": "Mesh mask",
+  "description": "Steel wire before the mouth. Keeps teeth in and buckshot out.",
+  "price": 160,
+  "tags": ["armour", "mask"],
+  "model": "mesh_mask.vox",
+  "armour": {"level": "I", "lasts": 3}
+}

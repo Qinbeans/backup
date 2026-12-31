@@ -1,0 +1,9 @@
+{
+  "id": "skull_mask",
+  "name": "Skull mask",
+  "description": "Black, with all its teeth. The last thing that somebody sees should be worth it.",
+  "price": 2400,
+  "tags": ["armour", "mask"],
+  "model": "skull_mask.vox",
+  "armour": {"level": "III", "lasts": 8}
+}

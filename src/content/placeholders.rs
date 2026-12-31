@@ -6,6 +6,7 @@ mod dna;
 mod eight_six;
 mod explosives;
 mod filled;
+mod headgear;
 mod k_rifles;
 mod launchers;
 mod long_rifles;
@@ -1575,6 +1576,7 @@ fn base() -> impl Iterator<Item = &'static Thing> {
         long_rifles::THINGS,
         nine_by_39::THINGS,
         night::THINGS,
+        headgear::THINGS,
         k_rifles::THINGS,
         rounds::THINGS,
         filled::THINGS,

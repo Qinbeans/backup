@@ -7,6 +7,7 @@
   "says": ["You are too thin. Sit. Eat.", "My husband oiled this one."],
   "sells": {
     "5": [
+      "core:solenya_helmet",
       "core:k47", "core:k74", "core:k74u", "core:k9", "core:k47_magazine", "core:k47_20_round_magazine",
       "core:k74_magazine", "core:k74_20_round_magazine", "core:k9_magazine", "core:7_62x39", "core:7_62x39_tracer",
       "core:5_45x39", "core:5_45x39_tracer", "core:7_62x39_hollow_point", "core:5_45x39_hollow_point", "core:9x39", "core:g5", "core:gn", "core:go", "core:kobold_dot",

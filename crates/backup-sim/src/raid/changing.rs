@@ -2,7 +2,7 @@
 
 use super::Raid;
 use crate::explosives::GRENADES;
-use crate::health::{Armour, Medicine};
+use crate::health::{Armour, Medicine, PLATES};
 use crate::party::Out;
 use crate::player::{KINDS, Loaded, Magazine, Weapon};
 use crate::protocol::{Change, Snapshot};
@@ -37,7 +37,7 @@ impl Raid {
     // The same as `change` for the first player, who is the only one in a raid alone.
 
     /// See [`Change::Wear`].
-    pub fn wear(&mut self, armour: [Armour; 4], plates: [Armour; 2]) {
+    pub fn wear(&mut self, armour: [Armour; 4], plates: [Armour; PLATES]) {
         self.change(0, &Change::Wear { armour, plates });
     }
 
