@@ -418,7 +418,7 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
     }
     // What is drawn can be made while the rules learn the ways. A copy shares what is in it.
     let drawn = {
-        let (level, air) = (room.clone(), air);
+        let (level, air) = (Arc::new(room.clone()), air);
         let work = thread::Builder::new().name("building".into());
         work.spawn(move || {
             let lights = Arc::new(Lights::of(&level, &air));

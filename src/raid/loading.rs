@@ -101,7 +101,13 @@ impl Loading {
                         .unwrap_or_else(|why| std::panic::resume_unwind(why));
                     self.state = State::Adding(Box::new(Adding::new(stage, prepared?)?));
                 }
-                State::Adding(adding) if adding.left() > 0 => adding.step(stage)?,
+                State::Adding(adding) if adding.left() > 0 => {
+                    // Something can be drawn while a part of the level is still worked out.
+                    if !adding.prepared.building.is_ready() {
+                        return Ok(None);
+                    }
+                    adding.step(stage)?;
+                }
                 State::Adding(adding) => {
                     // The others may still be at it.
                     let live = adding.prepared.raid.live();

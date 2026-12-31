@@ -13,9 +13,10 @@ mod tops;
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
+use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use backup_sim::level::cells::CUBE;
 use backup_sim::level::{BLOCK_SIZE, Car, Cell, Level};
 use backup_sim::utils::vec3::Vec3;
@@ -43,14 +44,20 @@ const CHUNK: i32 = 16;
 const LARGE: i32 = 300;
 const THREADS: usize = 12;
 
+/// How many parts of a large level each thread has ready at most before they are taken. All of them at once
+/// would take as much memory again as those that are drawn, and hardly any of that is given back later.
+const AHEAD: usize = 4;
+
 /// A level as it is worked out, which any thread can do. It is then added a chunk at a time, so
 /// that something can be drawn meanwhile.
 pub struct Building {
+    /// Those that are still worked out, and those that come after them.
+    making: Making,
     parts: VecDeque<Meshes>,
-    /// The numbers of the next chunk and mesh, and of the first car.
+    /// The numbers of the next chunk and mesh, and how many of the last parts are cars.
     chunk: usize,
     mesh: usize,
-    first_car: usize,
+    cars: usize,
     is_dry: bool,
     lamps: Vec<Vec3>,
     /// The squares of a large level as they are seen from afar, which come first, and those where
@@ -59,35 +66,130 @@ pub struct Building {
     near: Vec<([i32; 2], Meshes)>,
 }
 
-impl Building {
-    pub fn new(level: &Level, lights: &Lights) -> Result<Self> {
-        let (mut squares, mut near) = (Vec::new(), Vec::new());
-        let mut parts = VecDeque::new();
-        if is_large(level) {
-            squares = land::squares(level);
-            parts.extend(each(&squares, |square| {
+/// One part of a level, by its lowest corner.
+#[derive(Clone, Copy)]
+enum Part {
+    /// A square of a large one as it is seen from afar.
+    Far([i32; 2]),
+    Chunk(Cell),
+}
+
+impl Part {
+    fn make(self, level: &Level, lights: &Lights) -> Meshes {
+        match self {
+            Self::Far(square) => {
                 let mut meshes = Meshes::default();
                 land::far::add(&mut meshes, level, lights, square);
                 meshes.joined()
-            }));
+            }
+            Self::Chunk(low) => chunk(level, lights, low),
+        }
+    }
+}
+
+/// Parts that several threads work out, a few ahead of whoever takes them. They come in order.
+#[derive(Default)]
+struct Making {
+    from: Vec<Receiver<Meshes>>,
+    taken: usize,
+    left: usize,
+    /// The next one, if it is there already.
+    next: Option<Meshes>,
+}
+
+impl Making {
+    fn new(parts: Vec<Part>, level: &Arc<Level>, lights: &Arc<Lights>) -> Result<Self> {
+        let left = parts.len();
+        let threads = THREADS.min(left);
+        let parts = Arc::new(parts);
+        let thread = |i: usize| -> Result<_> {
+            let (done, from) = mpsc::sync_channel(AHEAD);
+            let (parts, level, lights) = (parts.clone(), level.clone(), lights.clone());
+            // Those beside each other take about as long, so every thread gets some from everywhere.
+            let work = move || {
+                for part in parts.iter().skip(i).step_by(threads) {
+                    if done.send(part.make(&level, &lights)).is_err() {
+                        return;
+                    }
+                }
+            };
+            let named = thread::Builder::new().name("building".into());
+            named
+                .spawn(work)
+                .context("no thread for a part of the level")?;
+            Ok(from)
+        };
+        Ok(Self {
+            from: (0..threads).map(thread).collect::<Result<_>>()?,
+            taken: 0,
+            left,
+            next: None,
+        })
+    }
+
+    /// Whether nobody has to wait for the next one.
+    fn is_ready(&mut self) -> bool {
+        if self.left > 0 && self.next.is_none() {
+            match self.from[self.taken % self.from.len()].try_recv() {
+                Ok(next) => self.next = Some(next),
+                Err(TryRecvError::Empty) => return false,
+                // That is said when it is taken.
+                Err(TryRecvError::Disconnected) => {}
+            }
+        }
+        true
+    }
+
+    fn take(&mut self) -> Result<Meshes> {
+        let next = match self.next.take() {
+            Some(next) => next,
+            None => self.from[self.taken % self.from.len()]
+                .recv()
+                .context("a part of the level could not be made")?,
+        };
+        self.taken += 1;
+        self.left -= 1;
+        Ok(next)
+    }
+}
+
+impl Building {
+    /// The parts are still worked out when this is done.
+    pub fn new(level: &Arc<Level>, lights: &Arc<Lights>) -> Result<Self> {
+        let (mut squares, mut near) = (Vec::new(), Vec::new());
+        if is_large(level) {
+            squares = land::squares(level);
             let first = land::near::first(level, level.spawn);
             let made = each(&first, |square| land::near::square(level, lights, square));
             near = first.into_iter().zip(made).collect();
         }
-        parts.extend(all(level, lights));
-        parts.extend(outdoors::beyond(level, lights));
-        parts.extend(outdoors::around(level, lights));
-        let first_car = parts.len();
-        parts.extend(cars::all(level, lights)?);
+        let far = squares.iter().map(|square| Part::Far(*square));
+        let parts = far.chain(chunks(level).map(Part::Chunk)).collect();
+        let making = Making::new(parts, level, lights)?;
         Ok(Self {
-            parts,
-            chunk: 0,
-            mesh: 0,
-            first_car,
-            is_dry: lights.is_dry,
-            lamps: light::dying(level),
+            making,
             squares,
             near,
+            ..Self::at_once(level, lights, Vec::new())?
+        })
+    }
+
+    /// With these parts, and all that is around them.
+    fn at_once(level: &Level, lights: &Lights, parts: Vec<Meshes>) -> Result<Self> {
+        let mut parts = VecDeque::from(parts);
+        parts.extend(outdoors::beyond(level, lights));
+        parts.extend(outdoors::around(level, lights));
+        let cars = cars::all(level, lights)?;
+        Ok(Self {
+            making: Making::default(),
+            chunk: 0,
+            mesh: 0,
+            cars: cars.len(),
+            is_dry: lights.is_dry,
+            lamps: light::dying(level),
+            squares: Vec::new(),
+            near: Vec::new(),
+            parts: parts.into_iter().chain(cars).collect(),
         })
     }
 
@@ -117,7 +219,12 @@ impl Building {
 
     /// How many chunks are left.
     pub fn left(&self) -> usize {
-        self.parts.len()
+        self.making.left + self.parts.len()
+    }
+
+    /// Whether the next one is there. Otherwise [`Self::add_next`] waits for it.
+    pub fn is_ready(&mut self) -> bool {
+        self.making.is_ready()
     }
 
     /// Nothing of it yet.
@@ -141,10 +248,16 @@ impl Building {
         shader: &WorldShader,
         manager: &Manager,
     ) -> Result<()> {
-        let Some(mut meshes) = self.parts.pop_front() else {
-            return Ok(());
+        // Cars come last.
+        let car = self.cars.checked_sub(self.left());
+        let mut meshes = match self.making.left {
+            0 => self.parts.pop_front().unwrap_or_default(),
+            _ => self.making.take()?,
         };
-        let i = self.chunk;
+        // What is far away has a place in that order, whatever there is.
+        if meshes.0.is_empty() && self.chunk >= self.squares.len() {
+            return Ok(());
+        }
         self.chunk += 1;
         let [low, high] = meshes.bounds().map(|[x, y, z]| Vec3::new(x, y, z));
         let mut nodes = Vec::new();
@@ -169,7 +282,7 @@ impl Building {
             }
             if material == Material::Pane {
                 node.set_tint(shown::DARK);
-                shown.panes.push((i - self.first_car, node.clone()));
+                shown.panes.extend(car.map(|car| (car, node.clone())));
             }
             nodes.push(node);
         }
@@ -193,7 +306,7 @@ pub fn show(
     shader: &WorldShader,
     manager: &Manager,
 ) -> Result<Shown> {
-    let mut building = Building::new(level, lights)?;
+    let mut building = Building::at_once(level, lights, all(level, lights))?;
     let mut shown = building.shown();
     while building.left() > 0 {
         building.add_next(name, &mut shown, camera, shader, manager)?;
