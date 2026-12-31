@@ -134,10 +134,16 @@ impl Raid {
                 && u32::from(one.since) >= roamers.again.min(u32::from(u16::MAX))
                 && nearest(&players, one.position) > LEFT_ALONE
         };
-        let one = self.state.enemies[roamers.first + i].as_ref();
-        if one.is_none_or(|one| !roamers.who[i].holds && is_gone(one)) {
+        let number = roamers.first + i;
+        let is_free = match self.state.enemies[number].as_ref() {
+            Some(one) => is_gone(one) && !roamers.who[i].holds,
+            // Their body has vanished, or there has not been a place for them yet.
+            None => self.bodies.vanished(number).is_none_or(|died| {
+                self.state.step - died >= roamers.again.into() && !roamers.who[i].holds
+            }),
+        };
+        if is_free {
             let new = roamers.place(i, &self.level, &self.paths, &self.state, &whom, self.seed);
-            let number = roamers.first + i;
             if new.is_some() {
                 self.put(number, new);
             }

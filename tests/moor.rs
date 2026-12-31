@@ -150,7 +150,7 @@ impl Player {
 /// The raid at the moment when a way out opens, which is once the time of the wave is over.
 fn opened(map: &str, chance: u64) -> Player {
     let mut player = Player::new(map, chance, 0);
-    for _ in 0..STEP_RATE * 60 * 8 {
+    for _ in 0..STEP_RATE * 60 * 12 {
         if player
             .fight(60.0, ["moor", "carpathia"].contains(&map))
             .contains(&Event::PortalOpened)

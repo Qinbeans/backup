@@ -205,7 +205,7 @@ mod tests {
             gun.paint([0, y, z], SHADE);
         }
         (10..30).for_each(|z| gun.paint([1, 6, z], SHADE));
-        [1, 4, 7].map(|z| gun.paint([0, 12, z], SHADE));
+        [1, 4, 7].iter().for_each(|z| gun.paint([0, 12, *z], SHADE));
         let thick = sturdy(gun.clone(), 4);
         assert_eq!(thick.size(), gun.size());
         assert_eq!(covered(&thick), covered(&gun) + 3 * 20);

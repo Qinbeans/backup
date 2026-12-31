@@ -89,7 +89,7 @@ impl Wave {
 }
 
 /// Whether any of the players could see somebody of this kind who stands or lies there.
-fn is_seen(level: &Level, players: &[Vec3], enemy: &Enemy) -> bool {
+pub(super) fn is_seen(level: &Level, players: &[Vec3], enemy: &Enemy) -> bool {
     let up = |up| Vec3::new(0.0, up, 0.0);
     let parts = [enemy.kind().eyes, 0.3].map(|high| enemy.position + up(high));
     let mut eyes = players.iter().map(|player| *player + up(EYE_HEIGHT));
@@ -167,24 +167,37 @@ impl Raid {
             there -= 1;
         }
         // First those who have not been there, and then the places of the dead.
-        let has_room = |enemy: &Enemy| {
+        let has_room = |i: usize, enemy: &Enemy| {
             let (far, since) = (away(enemy), enemy.since);
+            // Whom nobody has searched keeps their things a little longer, unless nobody else is there.
+            if there > 0 && since < LIES && !self.bodies.is_searched(i, enemy) {
+                return false;
+            }
             let is_hidden = far > ASIDE && !is_seen(&self.level, &players, enemy);
-            let is_only_one = enemy.kind().stalks.is_some_and(|s| s.role == Role::Elite);
             enemy.is_dead()
-                && !is_only_one
                 && (far > LEFT_ALONE && since >= LIES
                     || since >= LIES_HIDDEN && (is_hidden || there == 0 && far > BESIDE))
         };
         let own = || (first..last).zip(&self.state.enemies[first..last]);
         let comes = |i: usize| !self.waits(&self.waves[number].who[i - first]);
-        let new = own().find(|(i, one)| one.is_none() && comes(*i));
+        let vanished = |i: usize| self.bodies.vanished(i);
+        let new = own().find(|(i, one)| one.is_none() && vanished(*i).is_none() && comes(*i));
         let new = new.map(|(i, _)| i);
+        let is_only_one = |i: usize| {
+            let kind = &self.waves[number].who[i - first];
+            kind.stalks.is_some_and(|s| s.role == Role::Elite)
+        };
+        // Whoever has been dead for the longest. Best nobody loses anything by that.
         let oldest = || {
-            let dead = own().filter_map(|(i, one)| Some((i, one.as_ref()?)));
-            let dead = dead.filter(|(_, one)| has_room(one));
-            dead.max_by_key(|(i, one)| (one.since, last - i))
-                .map(|(i, _)| i)
+            let dead = own().filter_map(|(i, one)| match one {
+                Some(one) => {
+                    let died = self.state.step.saturating_sub(one.since.into());
+                    has_room(i, one).then_some((!self.bodies.is_searched(i, one), died, i))
+                }
+                None => Some((false, vanished(i)?, i)),
+            });
+            let dead = dead.filter(|(_, _, i)| !is_only_one(*i));
+            dead.min().map(|(_, _, i)| i)
         };
         if let Some(i) = new.or_else(oldest) {
             let kind = self.waves[number].who[i - first];

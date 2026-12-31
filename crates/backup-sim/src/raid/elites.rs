@@ -77,8 +77,7 @@ impl Raid {
         }
         let first = self.elites.first;
         let mut all = (first..).zip(&self.elites.who);
-        let is_due =
-            |(i, (_, at)): &(usize, &(Kind, u64))| *at <= step && self.state.enemies[*i].is_none();
+        let is_due = |(i, (_, at)): &(usize, &(Kind, u64))| *at <= step && self.came[*i] == 0;
         let Some((i, kind)) = all.find(is_due).map(|(i, (kind, _))| (i, *kind)) else {
             return;
         };
