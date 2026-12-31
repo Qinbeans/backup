@@ -284,7 +284,10 @@ fn shells_get_to_the_roof_of_the_weather_station() {
     println!("{near:.1?}");
     // Rick only hears them, so not each of them is near enough to hurt.
     let hits = near.iter().filter(|far| **far < 5.0).count();
-    assert!(hits >= 4 && near.iter().all(|far| *far < 12.0), "{near:.1?}");
+    assert!(
+        hits >= 4 && near.iter().all(|far| *far < 12.0),
+        "{near:.1?}"
+    );
 }
 
 #[test]

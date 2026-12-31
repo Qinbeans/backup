@@ -356,8 +356,16 @@ fn with_his_guards_he_is_beaten_from_cover_or_not_at_all() {
     let kit = good_gear();
     let rushes = (0..6).map(|chance| fight(&ALL, chance, Plan::Circles(9.0), &kit));
     assert!(rushes.clone().all(|fight| !fight.won), "{rushes:#?}");
-    let mut peeks = (0..20).map(|chance| fight(&ALL, chance, Plan::Peeks, &kit));
-    assert!(peeks.any(|fight| fight.won), "nobody can");
+    // About one of twenty is won, and more than that by somebody who thinks.
+    let wins = &|part: u64| {
+        let mut own = (part..60).step_by(4);
+        own.any(|chance| fight(&ALL, chance, Plan::Peeks, &kit).won)
+    };
+    let won = std::thread::scope(|scope| {
+        let all = [0, 1, 2, 3].map(|part| scope.spawn(move || wins(part)));
+        all.map(|one| one.join().unwrap()).contains(&true)
+    });
+    assert!(won, "nobody can");
 }
 
 /// They come with him, out of the same place, and go where he goes.

@@ -62,6 +62,8 @@ const AGAIN: u16 = (STEP_RATE * 2) as u16;
 /// The fastest that anybody runs from one place to the next, in metres a second, and how far it has to be.
 const FASTEST: f32 = 5.0;
 const FAR: f32 = 3.5;
+/// Guards run no more than so many times faster, as there are four of them with one boss.
+const GUARDS: f32 = 1.5;
 /// Further off than this whoever comes for somebody and does not see them runs as well, in metres.
 const UNSEEN: f32 = 18.0;
 /// So much longer is a step then.
@@ -157,7 +159,10 @@ impl Enemy {
         if Vec3::new(way.x, 0.0, way.z).length() < FAR || self.health.broken(Limb::LEGS) > 0 {
             return hunts;
         }
-        (hunts * self.tactics().faster()).min(FASTEST.max(hunts))
+        let guards =
+            (self.kind.stalks).is_some_and(|stalks| matches!(stalks.role, Role::Guard { .. }));
+        let most = if guards { GUARDS } else { f32::MAX };
+        (hunts * self.tactics().faster().min(most)).min(FASTEST.max(hunts))
     }
 
     /// How fast it comes nearer to somebody so far away.
