@@ -210,6 +210,12 @@ impl Near {
         Ok(())
     }
 
+    /// Every node that has something in it. Each has the name of its mesh.
+    pub fn nodes(&self) -> impl Iterator<Item = &Mesh3D> {
+        let there = self.slots.iter().filter(|slot| slot.used > 0);
+        there.flat_map(|slot| slot.nodes.iter().map(|(_, node)| node))
+    }
+
     /// Draw what can be seen from now on.
     pub fn see(&mut self, sight: &Sight) {
         for slot in &mut self.slots {

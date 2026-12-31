@@ -2593,7 +2593,8 @@ impl SceneBehavior for Playing {
 
     fn on_exit(&mut self, _: &Scene, manager: &Manager) {
         manager.set_mouse_captured(false);
-        if let Err(error) = self.floor.free_all(manager) {
+        let freed = self.floor.free_all(manager);
+        if let Err(error) = freed.and_then(|()| self.shown.free(manager)) {
             self.stage.fail(error);
         }
         // The menu is drawn with the same shader.
