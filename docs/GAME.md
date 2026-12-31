@@ -275,7 +275,7 @@ part of the game. The sizes and the rest are a proposal.
 - **Secured containers** of 2, 4 and 6 slots are 1 x 2, 2 x 2 and 3 x 2 tiles, so shape matters too.
 - **Worn things have their own places**, not tiles, and they lie as on the sheet of a character: the head on top with the face
   beside it, the vest below the head, the bag on its one side, the secured container and the gloves on the other, and the two
-  guns below. What is in the pockets of the vest comes last.
+  guns below. To the right of them is what one carries: the pockets of the vest on top, and the bag below them.
 - **Rounds stack.** Magazines do not, because each remembers what is in it. The number on each says
   how many rounds are left, the colour of the round on top which kind, and the line at its foot how
   full it is. What a tile shows is a still picture; the model is for looking at closely.

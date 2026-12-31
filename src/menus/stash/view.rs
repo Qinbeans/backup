@@ -302,7 +302,11 @@ impl View {
             self.draw(area, EMPTY, name, WORDS);
         }
         let mut words = Vec::new();
-        for (grid, name) in [(Grid::Vest, "Pockets"), (Grid::Container, "Box")] {
+        for (grid, name) in [
+            (Grid::Vest, "Pockets"),
+            (Grid::Backpack, "Bag"),
+            (Grid::Container, "Box"),
+        ] {
             if locker.stash.room(grid, &locker.catalogue).high == 0 {
                 continue;
             }
@@ -470,7 +474,7 @@ fn in_the_way(locker: &Locker, drag: &Drag, gun: Id, pointer: (f32, f32)) -> Vec
 }
 
 /// What is said below everything else: in one line, or beside the window of a gun in two. The first
-/// of those ends before the slot for the hands.
+/// of those ends before what is in the box.
 fn below(said: &str, color: Color, window: Option<Area>, width: f32) -> Vec<Words> {
     let (x, y) = SAID;
     let line = |words: &str, up| Words {
@@ -488,9 +492,9 @@ fn below(said: &str, color: Color, window: Option<Area>, width: f32) -> Vec<Word
     if said.len() <= letters(window.x) {
         return vec![line(said, 0.0)];
     }
-    let (pockets, _) = layout::grid(Grid::Vest);
+    let (inside, _) = layout::grid(Grid::Container);
     let two = |said: &str| {
-        let first = letters(pockets - 1.0);
+        let first = letters(inside - 1.0);
         let (end, _) = said
             .char_indices()
             .rfind(|(at, c)| *c == ' ' && *at <= first)?;
@@ -904,24 +908,24 @@ mod tests {
             wide: 172.0,
             high: 100.0,
         };
-        let (x, y) = layout::grid(Grid::Vest);
-        let pockets = Area {
+        let (x, y) = layout::grid(Grid::Container);
+        let inside = Area {
             x,
             y,
-            wide: f32::from(layout::LARGEST_POCKETS.wide) * TILE,
-            high: f32::from(layout::LARGEST_POCKETS.high) * TILE,
+            wide: f32::from(layout::LARGEST_BOX.wide) * TILE,
+            high: f32::from(layout::LARGEST_BOX.high) * TILE,
         };
-        let pockets = grown(pockets, 1.0);
+        let inside = grown(inside, 1.0);
         let one = below(long, REFUSAL, None, 427.0);
         assert_eq!(one.len(), 1);
-        assert!(!covers(pockets, &one[0]));
+        assert!(!covers(inside, &one[0]));
         let part = "Mk7 backward handle: Drag it onto what is green, or right click it";
         for said in [long, part, "What you have for this place is lit up"] {
             let two = below(said, REFUSAL, Some(window), 427.0);
             assert_eq!(two.len(), 2, "{said}");
             for line in two {
                 assert!(!covers(window, &line), "{}", line.words);
-                assert!(!covers(pockets, &line), "{}", line.words);
+                assert!(!covers(inside, &line), "{}", line.words);
             }
         }
     }

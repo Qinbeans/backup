@@ -111,9 +111,9 @@ pub fn top_at(y: f32, rows: u8) -> u8 {
 pub fn grid(grid: Grid) -> (f32, f32) {
     match grid {
         Grid::Stash | Grid::Inside(_) => (14.0, 48.0),
-        Grid::Backpack => (252.0, 48.0),
-        Grid::Vest => (181.0, 201.0),
-        Grid::Container => (252.0, 194.0),
+        Grid::Vest => (252.0, 48.0),
+        Grid::Backpack => (252.0, 85.0),
+        Grid::Container => (181.0, 201.0),
     }
 }
 
