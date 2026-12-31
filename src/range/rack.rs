@@ -367,7 +367,7 @@ mod tests {
     use backup_sim::level::rooms::test_room;
     use backup_sim::protocol::{Command, Commands, Event};
     use backup_sim::raid::{Flight, Raid, ZERO};
-    use backup_sim::stash::{Grid, Place, Stash};
+    use backup_sim::stash::{Grid, Place, Slot, Stash};
     use backup_sim::utils::angle::Turn;
     use backup_sim::utils::vec3::Vec3;
 
@@ -546,6 +546,31 @@ mod tests {
         assert_eq!(thrown, 10);
         assert_eq!(kinds.len(), placeholders::grenades().count());
         assert!(rack.close().unwrap().is_empty());
+    }
+
+    #[test]
+    fn goggles_that_are_changed_there_are_the_ones_that_are_worn() {
+        let mut rack = Rack::new(with_gun("placeholder:mk4"), Stats::default()).unwrap();
+        assert_eq!(rack.kit().goggles, None);
+        let place = Place::Worn(Slot::Helmet);
+        let Locker {
+            stash, catalogue, ..
+        } = &mut rack.copy;
+        let item = catalogue.new_item("placeholder:combat_helmet");
+        let helmet = stash.add(item, place, catalogue).unwrap();
+        for name in ["hoot_42", "hoot_15"] {
+            let Locker {
+                stash, catalogue, ..
+            } = &mut rack.copy;
+            let old = stash.fitted(helmet).map(|(_, id, _)| id).next();
+            if let Some(old) = old {
+                stash.throw_away(old, catalogue).unwrap();
+            }
+            let kind = format!("placeholder:{name}");
+            placeholders::fit(stash, helmet, "goggles", &kind, catalogue).unwrap();
+            assert!(rack.close().unwrap().is_empty(), "the guns are the same");
+            assert!(rack.kit().goggles.unwrap().ends_with(name));
+        }
     }
 
     #[test]

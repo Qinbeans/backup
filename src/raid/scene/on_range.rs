@@ -140,6 +140,7 @@ impl Playing {
             }
             if is_done {
                 manager.set_mouse_captured(true);
+                self.dress_anew(manager);
             }
             return true;
         }
@@ -159,6 +160,16 @@ impl Playing {
             self.set_up();
         }
         false
+    }
+
+    /// Put on the gloves and goggles that are worn now, which may be others than one came with.
+    fn dress_anew(&mut self, manager: &Manager) {
+        let Some(kit) = self.range.as_ref().map(|range| range.rack.kit()) else {
+            return;
+        };
+        if let Err(error) = self.dress(kit.gloves, kit.goggles, manager) {
+            self.stage.fail(error);
+        }
     }
 
     /// Fire this one of the kinds that go into the gun in the hands.

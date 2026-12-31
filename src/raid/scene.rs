@@ -936,9 +936,7 @@ impl Playing {
             }
             Answer::Carries { place, gun } => self.carry(*place, gun.as_ref(), manager)?,
             Answer::Looks { who, looks } if *who == self.me => {
-                self.hands.wear(looks.worn.gloves, manager)?;
-                let night = looks.worn.goggles.and_then(placeholders::night);
-                self.goggles.wear(night);
+                self.dress(looks.worn.gloves, looks.worn.goggles, manager)?;
             }
             Answer::Looks { who, looks } => {
                 let mut friends = self.friends.iter_mut();
@@ -1029,6 +1027,18 @@ impl Playing {
         search.end();
         self.attend(manager);
         self.has_closed(manager);
+    }
+
+    /// These are on the player's own hands and before their eyes from now on.
+    fn dress(
+        &mut self,
+        gloves: Option<&'static str>,
+        goggles: Option<&'static str>,
+        manager: &Manager,
+    ) -> Result<()> {
+        self.hands.wear(gloves, manager)?;
+        self.goggles.wear(goggles.and_then(placeholders::night));
+        Ok(())
     }
 
     /// The weapon in one of the two places is another from now on.
@@ -1357,7 +1367,9 @@ impl Playing {
         let light = [1.0, -1.0].map(|up| self.lights.at(eye, Vec3::new(0.0, up, 0.0)));
         // The moon is only on one side of everything, and what lies in shadow matters.
         let light = light.map(|light| light.iter().sum::<f32>() / 3.0);
-        let light = [light[0].min(light[1]), light[0]];
+        // The lamps of the range blind no goggles, so that one can try them there.
+        let open = if self.range.is_some() { 0.0 } else { light[0] };
+        let light = [light[0].min(light[1]), open];
         let is_down = self.player().goggles && !self.player().health.is_dead();
         self.goggles.follow(is_down, light, delta);
         let is_scoped = self.through.hides();
