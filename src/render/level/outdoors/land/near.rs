@@ -44,7 +44,7 @@ pub fn square(level: &Level, lights: &Lights, [from_x, from_z]: Square) -> Meshe
             ground::column(&mut faces, level, [x, z]);
         }
     }
-    meshes
+    meshes.joined()
 }
 
 struct Slot {

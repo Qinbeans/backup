@@ -104,7 +104,7 @@ pub fn around(level: &Level, lights: &Lights) -> Vec<Meshes> {
             let up = Vec3::new(0.0, 1.0, 0.0);
             faces.quad(cover, [a, b, c, d], None, up, Lit::Part([1.0; 3]));
         }
-        meshes
+        meshes.joined()
     };
     let each = groups.len().div_ceil(8).max(1);
     let mut all: Vec<Meshes> = thread::scope(|scope| {

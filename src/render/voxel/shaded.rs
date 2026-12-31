@@ -38,5 +38,5 @@ pub fn shaded(
             .map(|corner| std::array::from_fn(|i| (corner[i] as f32 - centre[i]) * voxel));
         arrays.push(&tile, corners, uv, colors);
     }
-    arrays
+    arrays.joined()
 }

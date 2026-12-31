@@ -68,7 +68,7 @@ impl Building {
             parts.extend(each(&squares, |square| {
                 let mut meshes = Meshes::default();
                 land::far::add(&mut meshes, level, lights, square);
-                meshes
+                meshes.joined()
             }));
             let first = land::near::first(level, level.spawn);
             let made = each(&first, |square| land::near::square(level, lights, square));
@@ -286,7 +286,7 @@ fn chunk(level: &Level, lights: &Lights, low: Cell) -> Meshes {
     if low[1] == 0 {
         outdoors::add(&mut meshes, level, lights, [low[0], low[2]]);
     }
-    meshes
+    meshes.joined()
 }
 
 fn push(meshes: &mut Meshes, tile: &Tile<Material>, cars: &[Car], lights: &Lights, lit: &mut Lit) {
