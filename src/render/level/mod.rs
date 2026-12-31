@@ -447,6 +447,31 @@ mod tests {
         assert_eq!(parts, whole.len());
     }
 
+    #[test]
+    fn parts_that_are_made_ahead_are_the_same_in_the_same_order() {
+        let level = Arc::new(factory(1));
+        let lights = Arc::new(Lights::of(&level, &Air::default()));
+        let parts = chunks(&level).map(Part::Chunk).collect();
+        let mut making = Making::new(parts, &level, &lights).unwrap();
+        let mut made = Vec::new();
+        while making.left > 0 {
+            // However often somebody asks, none is lost.
+            for _ in 0..3 {
+                making.is_ready();
+            }
+            made.push(making.take().unwrap());
+        }
+        assert!(making.is_ready());
+        made.retain(|meshes| !meshes.0.is_empty());
+        let at_once = all(&level, &lights);
+        assert_eq!(made.len(), at_once.len());
+        assert!(
+            made.iter()
+                .zip(&at_once)
+                .all(|(one, other)| one.0 == other.0)
+        );
+    }
+
     /// More than one mesh can hold.
     #[test]
     fn a_full_mesh_is_followed_by_another() {
