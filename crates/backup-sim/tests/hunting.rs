@@ -457,7 +457,7 @@ fn a_hunt_is_the_same_everywhere() {
     );
     assert_eq!(
         now.checksum(),
-        0x658d_ae34_752e_3fd9,
+        0xc332_3661_6e10_ffd9,
         "{:#018x}",
         now.checksum()
     );
