@@ -5,7 +5,8 @@
   "boss": {
     "who": "core:raw_tank",
     "with": {"of": ["core:raw_tank_guard_mk4", "core:raw_tank_guard_c11", "core:raw_tank_guard_saba", "core:raw_tank_guard_mk7"], "count": 4},
-    "comes": [5, 10]
+    "comes": [5, 10],
+    "place": [164, 12, 172]
   },
   "waves": [
     {
@@ -98,7 +99,6 @@
         {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_saw", "core:ugv_ram"], "count": 4},
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 5},
         {"of": ["core:welder"], "count": 1},
-        {"of": ["core:breaker_b"], "count": 1},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_f"], "count": 2}
       ],
       "together": 9, "every_s": 6, "kills": 18, "most": 12

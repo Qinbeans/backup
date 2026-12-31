@@ -215,6 +215,7 @@ impl Creature {
             | Did::Threw
             | Did::Scared
             | Did::Knelt
+            | Did::Fumbled
             | Did::Called
             | Did::Quaked
             | Did::Stamped => {}

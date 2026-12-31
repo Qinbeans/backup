@@ -34,6 +34,7 @@
   },
   "shown": ["coat", "scarf"],
   "moves": {"half_width": 0.3, "height": 1.9, "roams": 1.2, "hunts": 3.0, "turns_per_second": 260},
+  "tactics": "drilled",
   "senses": {"eyes": 1.65, "sees": 90, "hears": 14, "startled_ms": 500},
   "attack": {
     "reach": 50,

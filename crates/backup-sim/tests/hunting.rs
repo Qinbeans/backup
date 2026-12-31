@@ -339,7 +339,7 @@ fn torch() -> Weapon {
             recover: 1,
         },
         spread: [0, 0],
-        rounds: [Some(round), None, None, None, None],
+        rounds: [Some(round), None, None, None, None, None, None, None],
         check: 60,
         settings: 1,
         ranges: 1,

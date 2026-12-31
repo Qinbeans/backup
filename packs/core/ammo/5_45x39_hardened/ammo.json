@@ -1,0 +1,18 @@
+{
+  "_": "After the 7N24: 4.15 grams at 840 m/s with a harder core.",
+  "id": "5_45x39_hardened",
+  "name": "5.45x39 hardened",
+  "description": "Heavier, with a harder core. Only the best plates stop it.",
+  "tags": ["ammo", "solenya"],
+  "price": 590,
+  "calibre": "core:5_45x39",
+  "pellets": 1,
+  "damage": 50,
+  "penetration": 49,
+  "speed": 840,
+  "slows": 9.3,
+  "pattern": 1.0,
+  "recoil": 1.0,
+  "loud": 1.25,
+  "stack": 40
+}

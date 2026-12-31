@@ -51,6 +51,7 @@
     "turns_per_second": 130,
     "strides": [1.053, 1.337]
   },
+  "tactics": "expert",
   "senses": {
     "eyes": 3.16,
     "sees": 26,

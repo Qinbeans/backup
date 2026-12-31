@@ -86,6 +86,7 @@ fn is_met(raid: &Raid, enemy: &Enemy) -> bool {
 fn they_come_from_everywhere_to_everywhere() {
     let cast = Cast::new(1, &["raider_a".into()]).unwrap();
     let mut kind = cast.kinds().unwrap()[0];
+    kind.tracks = true;
     // With bare hands, so that they come all the way.
     kind.attack.reach = 1.4;
     kind.attack.hits = None;

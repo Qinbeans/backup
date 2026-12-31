@@ -3,6 +3,6 @@
   "name": "K74 grip",
   "description": "Brown plastic that looks like rust and never does.",
   "price": 35,
-  "tags": ["attachment", "russian"],
+  "tags": ["attachment", "solenya"],
   "part_of": {"gun": "core:k74", "piece": "grip"}
 }

@@ -49,6 +49,9 @@ const TOLD: u32 = 35;
 /// That is so far from the player, as a part of how far off they appear at least.
 const LOOKS: [f32; 2] = [0.6, 1.6];
 const TRIES: u32 = 8;
+/// Whoever has found nobody looks on every so many steps, around where a player is by then, and nearer.
+const LOOKS_ON: u32 = STEP_RATE * 8;
+const NEARER: [f32; 2] = [0.3, 0.9];
 
 /// Whoever knows nothing of any player and is further than this from all, in metres, makes room for
 /// somebody nearer.
@@ -99,6 +102,7 @@ impl Raid {
             return false;
         };
         let Some(hunt) = wave.hunt else { return false };
+        let (together, every) = (wave.together as u32, wave.every.max(1));
         // Animals are nobody's enemies.
         let is_game = |who: u8| {
             let one = self.state.enemies[usize::from(who)].as_ref();
@@ -125,8 +129,9 @@ impl Raid {
             let mut dead = self.state.enemies.iter().flatten();
             return dead.all(|one| !one.is_dead() || one.since >= portal::OPENS);
         }
+        self.look_on();
         // The first of them one after the other, as each needs a place.
-        if since < wave.together as u32 || since % wave.every.max(1) == 0 {
+        if since < together || since % every == 0 {
             self.send_one(number, hunt.most);
         }
         false
@@ -201,13 +206,49 @@ impl Raid {
         if rng.below(100) < TOLD {
             return one.sent_to(player);
         }
-        let [least, most] = LOOKS.map(|part| part * self.level.arrivals.near);
-        let mut all = self.paths.iter();
-        let paths = all.find(|(body, _)| *body == one.kind().body);
-        let place = paths.and_then(|(_, paths)| {
-            let mut places = (0..TRIES).filter_map(|_| paths.anywhere_near(player, most, &mut rng));
-            places.find(|at| (*at - player).length() >= least)
-        });
+        let place = self.place_around(&one, player, LOOKS, &mut rng);
         one.sent_to(place.unwrap_or(player))
+    }
+
+    /// Some place in the surroundings of a player that somebody could look for them at.
+    fn place_around(
+        &self,
+        one: &Enemy,
+        player: Vec3,
+        far: [f32; 2],
+        rng: &mut Rng,
+    ) -> Option<Vec3> {
+        let [least, most] = far.map(|part| part * self.level.arrivals.near);
+        let mut all = self.paths.iter();
+        let (_, paths) = all.find(|(body, _)| *body == one.kind().body)?;
+        let mut places = (0..TRIES).filter_map(|_| paths.anywhere_near(player, most, rng));
+        places.find(|at| (*at - player).length() >= least)
+    }
+
+    /// Whoever came for a player and has found nobody does not stay behind when that player goes on.
+    /// They come along and look around there, still without knowing where it is.
+    fn look_on(&mut self) {
+        let players: Vec<Vec3> = self.whom_for(0).into_iter().map(|(_, at)| at).collect();
+        let far = NEARER[1] * self.level.arrivals.near;
+        for i in 0..self.state.enemies.len() {
+            // Not all of them in the same step.
+            if (self.state.step + i as u64 * 41) % u64::from(LOOKS_ON) != 0 {
+                continue;
+            }
+            let Some(one) = self.state.enemies[i].filter(Enemy::looks_on) else {
+                continue;
+            };
+            let away = |player: &Vec3| (*player - one.position).length();
+            let near = players.iter().min_by(|a, b| away(a).total_cmp(&away(b)));
+            let Some(player) = near.copied().filter(|player| away(player) > far) else {
+                continue;
+            };
+            let own = (i as u64) << 40;
+            let seed = Rng::new(self.seed ^ 0x4c4f_4f4b_4f4e).next_u64();
+            let mut rng = Rng::new(seed ^ self.state.step ^ own);
+            if let Some(place) = self.place_around(&one, player, NEARER, &mut rng) {
+                self.state.enemies[i] = Some(one.sent_to(place));
+            }
+        }
     }
 }

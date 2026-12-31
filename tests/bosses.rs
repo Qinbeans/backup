@@ -29,11 +29,16 @@ fn kind(id: &str) -> Kind {
     Cast::new(1, &[id.into()]).unwrap().kinds().unwrap()[0]
 }
 
+/// Without a place to stay at, so that he goes wherever he can.
 fn raid(map: &str, id: &str, chance: u64) -> Raid {
     let maps = maps::open().unwrap();
     let map = maps.get(maps::Id::of(map).unwrap().number()).unwrap();
     let level = map.build(chance).unwrap();
-    Raid::new(level, chance, &Kit::default().rules().unwrap()).with_enemy(kind(id))
+    let free = Kind {
+        keeps: 0,
+        ..kind(id)
+    };
+    Raid::new(level, chance, &Kit::default().rules().unwrap()).with_enemy(free)
 }
 
 /// Somebody who runs from one end of the map to the other, and cannot be hurt.

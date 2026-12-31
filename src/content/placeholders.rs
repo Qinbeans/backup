@@ -5,6 +5,7 @@
 mod dna;
 mod eight_six;
 mod explosives;
+mod filled;
 mod k_rifles;
 mod launchers;
 mod long_rifles;
@@ -307,6 +308,9 @@ const THINGS: &[Thing] = &[
             "placeholder:g9_magazine_hollow_point",
             "placeholder:g9_magazine_armour_piercing",
             "placeholder:g9_magazine_subsonic",
+            "placeholder:g9_magazine_wl",
+            "placeholder:g9_magazine_solenya",
+            "placeholder:g9_magazine_solenya_light",
         ],
         starts: &[(5, 0)],
         ..PLAIN
@@ -325,6 +329,9 @@ const THINGS: &[Thing] = &[
             "placeholder:smg9_magazine_hollow_point",
             "placeholder:smg9_magazine_armour_piercing",
             "placeholder:smg9_magazine_subsonic",
+            "placeholder:smg9_magazine_wl",
+            "placeholder:smg9_magazine_solenya",
+            "placeholder:smg9_magazine_solenya_light",
         ],
         starts: &[(0, 0)],
         ..PLAIN
@@ -1570,6 +1577,7 @@ fn base() -> impl Iterator<Item = &'static Thing> {
         night::THINGS,
         k_rifles::THINGS,
         rounds::THINGS,
+        filled::THINGS,
         quiet::THINGS,
         shotguns::THINGS,
         tracers::THINGS,

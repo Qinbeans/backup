@@ -281,7 +281,9 @@ fn others(me: u8, before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cu
         match *event {
             Event::Enemy { who, at, did } => {
                 let enemy = now.enemies.get(usize::from(who)).and_then(Option::as_ref);
-                let runs = enemy.is_some_and(|enemy| enemy.mood == Mood::Hunting);
+                let runs = enemy.is_some_and(|enemy| {
+                    matches!(enemy.mood, Mood::Hunting | Mood::Dashing) && !enemy.is_creeping()
+                });
                 if matches!(did, Did::Stepped { .. }) && enemy.is_some_and(Enemy::grunts) {
                     add(Source::Enemy(who), "grunt", mouth(who));
                 }
@@ -338,6 +340,8 @@ fn others(me: u8, before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cu
                     // It shouts, so that everybody around knows.
                     Did::Called | Did::Scared | Did::Pinned => (Source::Enemy(who), "notice"),
                     Did::Knelt => (Source::Enemy(who), "mend"),
+                    // Not a word, but one hears what they think of it.
+                    Did::Fumbled => (Source::Enemy(who), "grunt"),
                     Did::Threw => (Source::Enemy(who), "swing"),
                     Did::Levelled => (Source::Enemy(who), "notice"),
                     Did::Launched => {

@@ -3,7 +3,7 @@
   "name": "Midwife guard",
   "description": "Metal with slots instead of wood, in the same two screws. Room for a light and a grip.",
   "price": 260,
-  "tags": ["attachment", "russian"],
+  "tags": ["attachment", "solenya"],
   "model": "midwife_guard.vox",
   "changes": {"hip": 0.97}
 }

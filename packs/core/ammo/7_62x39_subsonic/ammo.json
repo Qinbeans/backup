@@ -1,0 +1,18 @@
+{
+  "_": "After the 57-N-231U, 12.6 grams with a hardened steel core. How fast it is was not found: slower than sound, as the others.",
+  "id": "7_62x39_subsonic",
+  "name": "7.62x39 subsonic",
+  "description": "Heavy, slow and quiet, with a hard core.",
+  "tags": ["ammo", "solenya"],
+  "price": 230,
+  "calibre": "core:7_62x39",
+  "pellets": 1,
+  "damage": 66,
+  "penetration": 24,
+  "speed": 300,
+  "slows": 1.5,
+  "pattern": 1.0,
+  "recoil": 0.75,
+  "loud": 0.95,
+  "stack": 40
+}

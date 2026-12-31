@@ -2,7 +2,7 @@
   "id": "k47_40_round_magazine",
   "name": "K47 40-round magazine",
   "description": "Ten more rounds, further around the bend. Mind the ground.",
-  "tags": ["magazine", "russian"],
+  "tags": ["magazine", "solenya"],
   "price": 130,
   "calibres": ["core:7_62x39"],
   "holds": 40,

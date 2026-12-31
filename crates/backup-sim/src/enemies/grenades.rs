@@ -3,6 +3,7 @@
 
 use super::behaviour::Around;
 use super::launchers::Launches;
+use super::tactics::Tactics;
 use super::{Enemy, Mood, Whom};
 use crate::explosives::{Danger, Grenade, Live};
 use crate::level::Level;
@@ -19,6 +20,9 @@ pub struct Wits {
     pub evades: bool,
     pub throws: Option<Throws>,
     pub launches: Option<Launches>,
+    /// How well it fights, and whether its body can go down on one knee for that.
+    pub tactics: Tactics,
+    pub kneels: bool,
 }
 
 /// How somebody throws grenades.
@@ -446,5 +450,5 @@ impl Enemy {
     }
 }
 
-wire!(struct Wits { evades, throws, launches });
+wire!(struct Wits { evades, throws, launches, tactics, kneels });
 wire!(struct Throws { grenade, carries, from, to, after, wind_up, every, percent });

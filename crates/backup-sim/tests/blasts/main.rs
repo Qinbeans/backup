@@ -531,6 +531,7 @@ fn an_enemy_runs_from_one_and_most_get_away() {
             evades,
             throws: None,
             launches: None,
+            ..Wits::default()
         };
         let mut raid = Raid::new(level.clone(), 5, &with([1, 0, 0])).with_enemy_at(
             walker(wits),
@@ -571,6 +572,7 @@ fn thrower() -> Kind {
             percent: 50,
         }),
         launches: None,
+        ..Wits::default()
     })
 }
 

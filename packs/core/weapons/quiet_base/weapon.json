@@ -1,7 +1,7 @@
 {
   "_": "What the Shaft and the Threadcutter share: everything but what is behind the trigger. Weights and rates are in docs/research/2026-12-28-quiet-guns.md. built_in is the silencer, which is a part of the gun.",
   "abstract": true,
-  "tags": ["rifle", "gun", "russian"],
+  "tags": ["rifle", "gun", "solenya"],
   "calibre": "core:9x39",
   "muzzle": {"round": "core:9x39", "speed": 290},
   "fire": {"rounds_per_minute": 900},

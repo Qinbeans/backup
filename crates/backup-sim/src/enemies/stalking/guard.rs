@@ -166,7 +166,7 @@ impl Enemy {
         let boss = self.stalk.party != 0 && self.kind.tracks;
         boss && self.number % 2 == 0
             && whom.is_busy
-            && self.stalk.is_fresh(2)
+            && (self.stalk.is_fresh(2) || self.hears_busy(whom))
             && (BESIDE..PUSHES).contains(&away)
     }
 
@@ -227,6 +227,8 @@ impl Enemy {
                     return self.take_aim(events);
                 }
                 let speed = match self.mood {
+                    // Fast from one place to the next, but not at somebody.
+                    Mood::Hunting if !self.pushes(around, whom, away) => self.dash(),
                     Mood::Hunting => self.kind.hunts,
                     _ => self.kind.roams,
                 };
@@ -351,7 +353,9 @@ impl Enemy {
     fn duck(&mut self, around: &Around, rng: &mut Rng) {
         self.stalk.shots = 0;
         let near = (self.position, COVER);
-        match self.finds(around, rng, near, |at| !self.overlooks(around, at)) {
+        match self.finds(around, rng, near, |at| {
+            !self.is_open_to(around, eye(self.stalk.last), at)
+        }) {
             Some(at) => {
                 self.goal = at;
                 self.become_(Mood::Hunting);

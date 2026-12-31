@@ -18,11 +18,17 @@ const K47_MAGAZINES: &[&str] = &[
     "placeholder:k47_magazine",
     "placeholder:k47_magazine_armour_piercing",
     "placeholder:k47_magazine_tracer",
+    "placeholder:k47_magazine_hollow_point",
+    "placeholder:k47_magazine_subsonic",
+    "placeholder:k47_magazine_hardened",
 ];
 const K74_MAGAZINES: &[&str] = &[
     "placeholder:k74_magazine",
     "placeholder:k74_magazine_armour_piercing",
     "placeholder:k74_magazine_tracer",
+    "placeholder:k74_magazine_hollow_point",
+    "placeholder:k74_magazine_subsonic",
+    "placeholder:k74_magazine_hardened",
 ];
 const K9_MAGAZINES: &[&str] = &[
     "placeholder:k9_magazine",

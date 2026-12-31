@@ -4,7 +4,7 @@
   "name": "K9",
   "description": "Black, short, and polite once its silencer is on. The rounds are heavy, slow and not cheap.",
   "price": 2340,
-  "tags": ["rifle", "gun", "russian"],
+  "tags": ["rifle", "gun", "solenya"],
   "model": "k9.rig.json",
   "calibre": "core:9x39",
   "magazines": ["core:k9_magazine"],

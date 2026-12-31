@@ -2,7 +2,7 @@
   "id": "k47_20_round_magazine",
   "name": "K47 20-round magazine",
   "description": "Ten rounds less, and nearly straight. One can lie flat behind it.",
-  "tags": ["magazine", "russian"],
+  "tags": ["magazine", "solenya"],
   "price": 45,
   "calibres": ["core:7_62x39"],
   "holds": 20,

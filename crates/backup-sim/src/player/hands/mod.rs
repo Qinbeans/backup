@@ -40,7 +40,7 @@ const OUT: u16 = 27_720;
 const LOWERS: u16 = 15;
 
 /// How many kinds of loose shells there can be.
-pub const KINDS: usize = 48;
+pub const KINDS: usize = 64;
 
 /// What is in a weapon when a raid begins.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

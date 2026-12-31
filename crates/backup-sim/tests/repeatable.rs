@@ -87,7 +87,7 @@ fn loadout() -> Loadout {
             recover: 11,
         },
         spread: [400, 30],
-        rounds: [Some(BALL), None, None, None, None],
+        rounds: [Some(BALL), None, None, None, None, None, None, None],
         check: 60,
         settings: 2,
         ranges: 1,
@@ -141,6 +141,9 @@ fn loadout() -> Loadout {
                 pattern: [300; 2],
                 ..BALL
             }),
+            None,
+            None,
+            None,
             None,
             None,
             None,

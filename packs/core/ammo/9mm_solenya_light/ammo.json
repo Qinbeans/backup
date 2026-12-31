@@ -1,0 +1,17 @@
+{
+  "_": "After the 7N31: 4.2 grams at 600 m/s. The same core with hardly anything around it.",
+  "id": "9mm_solenya_light",
+  "name": "9 mm Solenya light",
+  "description": "Solenya make. Half the weight, much faster, and nothing else in 9 mm gets through as much.",
+  "tags": ["ammo", "solenya"],
+  "price": 520,
+  "calibre": "core:9mm",
+  "pellets": 1,
+  "damage": 34,
+  "penetration": 39,
+  "speed": 600,
+  "pattern": 1.0,
+  "recoil": 1.2,
+  "loud": 1.2,
+  "stack": 50
+}

@@ -36,6 +36,7 @@
     {"item": "core:medkit", "loot": 100},
     {"item": "core:bandage", "loot": 100}
   ],
+  "tactics": "expert",
   "attack": {
     "reach": 45,
     "wind_up_ms": 1500,

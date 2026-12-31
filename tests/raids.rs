@@ -191,6 +191,46 @@ fn play(map: &str, chance: u64, leaves: bool) -> (Vec<Played>, Vec<Event>) {
     (all, told)
 }
 
+/// So nobody has to beat them to get on, and whoever wants to knows where to look.
+#[test]
+fn the_boss_of_a_map_stays_around_their_own_place() {
+    let maps = maps::open().unwrap();
+    let all = [
+        ("factory", [29.0, 1.5, 22.0]),
+        ("forest", [64.0, 3.0, 57.0]),
+        ("quarry", [164.0, 12.0, 172.0]),
+    ];
+    for (map, [x, y, z]) in all {
+        let place = Vec3::new(x, y, z);
+        let map_of = maps.get(maps::Id::of(map).unwrap().number()).unwrap();
+        for chance in 0..3 {
+            let cast = Cast::of_raid(&map_of.raid().unwrap(), 4, chance).unwrap();
+            let kinds = cast.kinds().unwrap();
+            let level = map_of.build(chance).unwrap();
+            let raid = Raid::new(level, chance, &Kit::default().rules().unwrap());
+            let mut raid = cast.ends(raid.with_waves(cast.waves(&kinds)), &kinds);
+            let boss = cast.first_boss();
+            let mut far = Vec::new();
+            for step in 0..STEP_RATE * 90 {
+                raid.wear(PROOF, [Armour::default(); 2]);
+                raid.step(&Command::default());
+                let one = raid.state().enemies[boss];
+                if let Some(one) = one.filter(|_| step % STEP_RATE == 0) {
+                    far.push((one.position - place).length());
+                }
+            }
+            println!("{map} {chance}: {far:.0?}");
+            assert!(far.len() > 60, "{map} {chance}: nobody comes");
+            assert!(far[0] < 16.0, "{map} {chance}: {far:?}");
+            let keeps = f32::from(kinds[boss].keeps);
+            assert!(
+                far.iter().all(|far| *far < keeps + 12.0),
+                "{map} {chance}: {far:?}"
+            );
+        }
+    }
+}
+
 #[test]
 fn ten_waves_can_be_played_to_the_end() {
     // One raid in twelve or so ends before this player is at the way out: not these.

@@ -34,7 +34,8 @@
     "right_leg": ["leg_right", "shin_right"]
   },
   "moves": {"half_width": 0.3, "height": 1.85, "roams": 1.3, "hunts": 2.7, "turns_per_second": 320},
-  "senses": {"eyes": 1.65, "sees": 18, "hears": 10, "startled_ms": 300, "tracks": true},
+  "tactics": "trained",
+  "senses": {"eyes": 1.65, "sees": 18, "hears": 10, "startled_ms": 300},
   "attack": {
     "reach": 7,
     "wind_up_ms": 480,

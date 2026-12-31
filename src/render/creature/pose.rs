@@ -16,6 +16,17 @@ const SEARCH: &str = "search";
 
 const THROW: &str = "throw";
 const MEND: &str = "mend";
+/// For whoever knows how to fight: head down from one place to the next, and on one knee. And for whoever
+/// does not.
+const SPRINT: &str = "sprint";
+const DUCK: &str = "duck";
+const KNEEL_AIM: &str = "kneel_aim";
+const KNEEL_SHOOT: &str = "kneel_shoot";
+const FUMBLE: &str = "fumble";
+/// So many seconds after a shot the gun is down again on one knee.
+const LOWERS: f32 = 0.8;
+/// How far down somebody is on one knee whom a hit makes flinch there, in seconds of that clip.
+const SHRINKS: f32 = 0.2;
 /// How somebody stops who ran somebody down, if there is more to it than after a blow.
 pub const RAMMED: &str = "rammed";
 /// The shoulder down, to ram somebody.
@@ -105,8 +116,10 @@ pub fn of(
     let shoots = enemy.kind().attack.hits.is_some();
     let (clip, seconds) = match enemy.mood {
         Mood::Dead => ("die", since),
+        _ if enemy.is_flinching() && enemy.kneels() => (DUCK, SHRINKS),
         _ if enemy.is_flinching() => ("hurt", enemy.flinched() + part * STEP),
         Mood::Standing => around("stand"),
+        Mood::Searching | Mood::Covering if enemy.kneels() => (DUCK, since),
         // With its head up.
         Mood::Searching if enemy.is_game() => around("alert"),
         // With the gun up, if they know how to.
@@ -115,7 +128,13 @@ pub fn of(
         Mood::Roaming | Mood::Stalking => ("walk", walked),
         // It ends with its eye on whoever it sees.
         Mood::Startled | Mood::Calling => ("startled", since),
-        Mood::Hunting => ("run", walked),
+        Mood::Hunting | Mood::Dashing if enemy.is_dashing() && shape.clip(SPRINT).is_ok() => {
+            (SPRINT, walked)
+        }
+        Mood::Hunting if enemy.is_creeping() => ("walk", walked),
+        Mood::Hunting | Mood::Dashing => ("run", walked),
+        Mood::WindingUp if enemy.kneels() && since_shot < since => (KNEEL_SHOOT, since_shot),
+        Mood::WindingUp if enemy.kneels() => (KNEEL_AIM, since),
         Mood::WindingUp if shoots && since_shot < since => ("shoot", since_shot),
         Mood::WindingUp if shoots => ("aim", since),
         Mood::WindingUp => ("wind_up", since),
@@ -128,8 +147,12 @@ pub fn of(
         Mood::Levelling if shape.clip("aim").is_ok() => ("aim", since),
         Mood::Levelling => ("wind_up", since),
         // Down on its heels with its head low, if it can, and else with an arm before it.
-        Mood::Ducking if shape.clip("duck").is_ok() => ("duck", since),
+        Mood::Ducking | Mood::Covering if shape.clip(DUCK).is_ok() => (DUCK, since),
+        // Whoever is as large as that only stands behind something.
+        Mood::Covering => around("stand"),
         Mood::Ducking => ("hurt", 0.0),
+        Mood::Fumbling if shape.clip(FUMBLE).is_ok() => (FUMBLE, since),
+        Mood::Fumbling => ("hurt", since / STAGGER),
         Mood::FallingBack => ("run", walked),
         // Down and up again, however long it takes for it.
         Mood::Mending => (MEND, since * mending(shape, enemy)),
@@ -141,6 +164,8 @@ pub fn of(
         Mood::Stamping => ("stamp", since),
         Mood::Charging => ("charge", walked),
         Mood::Dazed => ("dazed", since),
+        Mood::Recovering if enemy.kneels() && since_shot > LOWERS => (DUCK, since),
+        Mood::Recovering if enemy.kneels() => (KNEEL_SHOOT, since_shot),
         Mood::Recovering if has_struck && shoots => ("shoot", since_shot),
         Mood::Recovering if has_struck => ("swing", since),
         Mood::Recovering => ("hurt", since / STAGGER),

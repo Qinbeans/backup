@@ -49,8 +49,10 @@
     "roams": 1.0,
     "hunts": 2.1,
     "turns_per_second": 130,
-    "strides": [0.741, 0.941]
+    "strides": [0.741, 0.941],
+    "keeps": 15
   },
+  "tactics": "expert",
   "senses": {
     "eyes": 2.22,
     "sees": 26,

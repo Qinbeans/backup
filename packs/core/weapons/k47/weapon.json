@@ -4,7 +4,7 @@
   "name": "K47",
   "description": "Wood, sheet metal and seventy years of practice. Hits hard, climbs hard, and never asks to be cleaned.",
   "price": 1305,
-  "tags": ["rifle", "gun", "russian"],
+  "tags": ["rifle", "gun", "solenya"],
   "model": "k47.rig.json",
   "calibre": "core:7_62x39",
   "magazines": ["core:k47_magazine", "core:k47_20_round_magazine", "core:k47_40_round_magazine", "core:k47_drum_magazine"],

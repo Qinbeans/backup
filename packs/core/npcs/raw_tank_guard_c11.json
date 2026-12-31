@@ -26,6 +26,8 @@
   "health": {"head": 60, "torso": 220, "left_arm": 90, "right_arm": 90, "left_leg": 90, "right_leg": 90},
   "moves": {"hunts": 3.0},
   "launches": {"round": "core:35mm_he", "flat": true, "from": 17, "to": 70, "wind_up_ms": 1500, "every_ms": 6000, "backs_off": true},
+  "tactics": "expert",
+  "senses": {"tracks": true},
   "attack": {"reach": 1.8, "wind_up_ms": 560, "recover_ms": 800, "damage": 24, "penetration": 8},
   "hunts": {"as": "guard", "notices_ms": 1200, "hears_shots": 4, "leaves_after": 6, "keeps": 26}
 }

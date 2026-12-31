@@ -2,6 +2,7 @@
   "_": "What the targets of the range that are shaped like people share. Each has a file of its own beside this folder, such as ../target_iv.json, which says what it wears and is called by the level of that. They stand where range/range.json says, never come to a raid, do nothing, and have as much health as a player.",
   "abstract": true,
   "extends": "core:elite_raider",
+  "tactics": "none",
   "experience": 0,
   "tint": [1.0, 0.86, 0.7],
   "wears": [],

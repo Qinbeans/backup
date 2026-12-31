@@ -96,7 +96,8 @@
   "boss": {
     "who": "core:breaker_a",
     "with": {"of": ["core:breaker_guard_saba", "core:breaker_guard_giselle", "core:breaker_guard_hyna", "core:breaker_guard_mk4"], "count": 4},
-    "comes": [5, 10]
+    "comes": [5, 10],
+    "place": [29, 1.5, 22]
   },
   "flood": {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e", "core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e"], "every_s": 5}
 }

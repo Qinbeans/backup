@@ -335,6 +335,9 @@ numbers are a proposal. Armour decides which one wants.
 | 9 mm hollow point | 55 | 7 | 350 | Bare skin |
 | 9 mm armour piercing | 34 | 28 | 440 | Through soft armour |
 | 9 mm subsonic | 36 | 14 | 300 | Quiet |
+| 9 mm WL | 70 | 5 | 410 | Wild Load (asked for): bare skin, and nothing else |
+| 9 mm Solenya | 38 | 33 | 460 | Through a level III plate. BABUSHKA has it |
+| 9 mm Solenya light | 34 | 39 | 600 | The same, and nearly through III+. Kicks more |
 | 5.56 ball | 50 | 29 | 910 | The usual one. A level III plate stops it |
 | 5.56 green tip | 44 | 37 | 900 | Through a level III plate |
 | 5.56 armour piercing | 38 | 49 | 955 | Through all but level IV |
@@ -348,15 +351,21 @@ numbers are a proposal. Armour decides which one wants.
 | 7.62 NATO match | 88 | 27 | 770 | The most damage of all rifle rounds, on those without a plate |
 | 7.62 NATO armour piercing | 64 | 53 | 912 | The only one that gets through level IV, and only from a long barrel close by |
 | 7.62 NATO subsonic | 62 | 17 | 320 | Quiet. Falls 4 m in 300 m |
-| 9x39 ball | 64 | 27 | 290 | Quiet from every gun, and through soft armour. Falls fast |
-| 9x39 heavy ball | 70 | 20 | 290 | Quiet. Bare skin, kicks a little more |
-| 9x39 sniper | 62 | 34 | 290 | Quiet, and through a level III plate |
-| 9x39 armour piercing | 54 | 42 | 290 | Quiet, and through all but level IV |
-| 9x39 hardened | 60 | 45 | 290 | The same, and hits harder. Only found, not sold |
-| 7.62x39 ball | 64 | 29 | 718 | Hits harder than 5.56 and drops sooner. Does not fit the guns of 7.62 NATO, nor the other way round |
-| 7.62x39 armour piercing | 56 | 43 | 718 | Through all but level IV |
-| 5.45x39 ball | 47 | 29 | 880 | Hardly kicks. A level III plate stops it |
-| 5.45x39 armour piercing | 40 | 42 | 890 | Through all but level IV |
+| 9x39 ball | 70 | 28 | 290 | Quiet from every gun, and through soft armour. Falls fast |
+| 9x39 heavy ball | 80 | 21 | 290 | Quiet. Bare skin, kicks a little more |
+| 9x39 sniper | 68 | 36 | 290 | Quiet, and through a level III plate |
+| 9x39 armour piercing | 60 | 45 | 290 | Quiet, and through all but level IV |
+| 9x39 hardened | 66 | 49 | 290 | The same, and hits harder. Only found, not sold |
+| 7.62x39 ball | 69 | 29 | 718 | Hits harder than 5.56 and drops sooner. Does not fit the guns of 7.62 NATO, nor the other way round |
+| 7.62x39 armour piercing | 62 | 45 | 718 | Through all but level IV |
+| 7.62x39 hardened | 67 | 49 | 718 | The same, and hits harder |
+| 7.62x39 hollow point | 86 | 18 | 710 | Bare skin |
+| 7.62x39 subsonic | 66 | 24 | 300 | Quiet with a silencer, and through soft armour |
+| 5.45x39 ball | 53 | 29 | 880 | Hardly kicks. A level III plate stops it |
+| 5.45x39 armour piercing | 45 | 44 | 890 | Through all but level IV |
+| 5.45x39 hardened | 50 | 49 | 840 | The same, and hits harder |
+| 5.45x39 hollow point | 70 | 18 | 875 | Bare skin |
+| 5.45x39 subsonic | 50 | 18 | 303 | Quiet with a silencer |
 | 8.6 BLK subsonic | 72 | 20 | 320 | Quiet, and hits hardest of all that are |
 | 8.6 BLK copper | 80 | 33 | 600 | Through a level III plate, loud, and it kicks |
 
@@ -378,7 +387,7 @@ numbers are a proposal. Armour decides which one wants.
   slower. What is slower than sound is much quieter. A shot is heard 36 m off, a subsonic one 14,
   with a silencer 13, and both together 5. A shotgun with its own silencer is heard 18 m off. A silencer also makes it hard to
   say where a shot came from: hunters and snipers guess the place three times less exactly, whoever fired it. Whoever is
-  hit knows of it all the same, and raiders know where you are anyway.
+  hit knows of it all the same.
 - **Tracers** (5.56 and 7.62 NATO) are the only shots that one sees on their way: a line that everybody sees, lights 5 m from
   the muzzle, falls as the bullet does and burns out after 800 or 900 m. They do a little less than ball.
   Whoever a tracer flies past within 12 m, in sight of it, knows exactly where it came from, however quiet the shot was.
@@ -669,19 +678,19 @@ then the flood. You begin with only a G9 and the 15 rounds in it.
 
 Waves 1 to 3 have only bandits and raiders. From the fourth on there is one new kind at a time. Most UGVs are saws; a mast comes from the first of them on, and a ram later.
 
-| Wave | Factory | At once, and one more every | Forest | At once, and one more every | Dam | At once, and one more every |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | 5 bandits | 2, 12 s | 4 bandits, 1 raider | 3, 10 s | 5 bandits, 1 raider | 3, 10 s |
-| 2 | 2 raiders | 2, 12 s | 3 raiders | 2, 10 s | 2 bandits, 3 raiders | 3, 10 s |
-| 3, hard | 5 bandits, 2 raiders | 4, 12 s | 5 bandits, 3 raiders | 5, 10 s | 5 bandits, 4 raiders | 5, 10 s |
-| 4 | **8 workers**, 2 bandits | 4, 9 s | **4 UGVs**, 4 bandits | 3, 10 s | **8 workers**, 1 raider | 4, 9 s |
-| 5 | **4 UGVs**, 5 bandits | 3, 9 s | **9 workers**, 1 raider | 4, 9 s | **4 UGVs**, 2 bandits, 3 raiders | 4, 9 s |
-| 6, hard | **the breaker**, 8 workers, 3 UGVs, 3 raiders | 6, 8 s | **the gunner**, 7 UGVs, 4 bandits, 3 raiders | 6, 8 s | 5 bandits, 3 UGVs, 3 raiders | 6, 8 s |
-| 7 | **1 welder**, 6 workers, 2 bandits | 4, 7 s | **1 welder**, 4 UGVs, 2 raiders | 3, 7 s | **1 welder**, 7 workers, 3 raiders | 5, 7 s |
-| 8 | 5 UGVs, 5 bandits, 3 raiders | 6, 6 s | 9 workers, 3 raiders | 5, 6 s | 6 UGVs, 4 bandits, 1 welder, 2 raiders | 5, 6 s |
-| 9, hard | 2 welders, 9 workers, 3 raiders, 3 UGVs | 7, 6 s | 2 welders, 6 UGVs, 5 bandits, 4 raiders | 7, 6 s | 2 welders, 7 workers, 4 raiders, 3 UGVs | 7, 6 s |
-| 10 | **the gunner**, 2 welders, 9 workers, 4 UGVs, 3 raiders | 8, 6 s | **the breaker**, 1 welder, 6 workers, 6 UGVs, 5 raiders | 8, 6 s | 1 welder, 5 workers, 5 UGVs, 5 raiders | 8, 6 s |
-| The flood | Bandits and raiders, by chance, without end | 1, 5 s, and never more than 8 | The same | 1, 5 s, and never more than 8 | The same | 1, 5 s, and never more than 8 |
+| Wave | Factory | Ends after | At once, and one more every | Forest | Ends after | At once, and one more every | Dam | Ends after | At once, and one more every |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 5 bandits | 4 | 2, 12 s | 1 raider, 4 bandits | 4 | 3, 10 s | 1 raider, 5 bandits | 5 | 3, 10 s |
+| 2 | 2 raiders | 2 | 2, 12 s | 3 raiders | 3 | 2, 10 s | 3 raiders, 2 bandits | 4 | 3, 10 s |
+| 3 | 2 raiders, 5 bandits | 6 | 4, 12 s | 3 raiders, 5 bandits | 7 | 5, 10 s | 4 raiders, 5 bandits | 7 | 5, 10 s |
+| 4 | 8 workers, 2 bandits | 8 | 4, 9 s | 4 UGVs, 4 bandits | 7 | 3, 10 s | 8 workers, 1 raider | 7 | 4, 9 s |
+| 5 | **the Breaker** and 4 guards, 4 UGVs, 5 bandits | 7 | 3, 9 s | **the Gunner** and 4 guards, 9 workers, 1 raider | 8 | 4, 9 s | **the Engineer** and 4 guards, 4 UGVs, 3 raiders, 2 bandits | 7 | 4, 9 s |
+| 6 | 1 elite raider, 8 workers, 3 UGVs, 3 raiders | 12 | 6, 8 s | 1 elite raider, 7 UGVs, 3 raiders, 4 bandits | 12 | 6, 8 s | 1 elite raider, 3 UGVs, 3 raiders, 5 bandits | 10 | 6, 8 s |
+| 7 | 1 welder, 6 workers, 2 bandits | 7 | 4, 7 s | 1 welder, 4 UGVs, 2 raiders | 6 | 3, 7 s | 1 welder, 7 workers, 3 raiders | 9 | 5, 7 s |
+| 8 | 5 UGVs, 3 raiders, 5 bandits | 11 | 6, 6 s | 9 workers, 3 raiders | 10 | 5, 6 s | 1 welder, 6 UGVs, 2 raiders, 4 bandits | 11 | 5, 6 s |
+| 9 | 2 welders, 9 workers, 3 UGVs, 3 raiders | 14 | 7, 6 s | 2 welders, 6 UGVs, 4 raiders, 5 bandits | 14 | 7, 6 s | 2 welders, 7 workers, 3 UGVs, 4 raiders | 13 | 7, 6 s |
+| 10 | **the Breaker** and 4 guards, 1 elite raider, 2 welders, 9 workers, 4 UGVs, 3 raiders | 16 | 8, 6 s | **the Gunner** and 4 guards, 1 elite raider, 1 welder, 6 workers, 6 UGVs, 5 raiders | 16 | 8, 6 s | **the Engineer** and 4 guards, 2 elite raiders, 1 welder, 5 workers, 5 UGVs, 5 raiders | 15 | 8, 6 s |
+| The flood | Bandits and raiders, by chance, without end | | 1, 5 s, and never more than 8 | The same | | 1, 5 s, and never more than 8 | The same | | 1, 5 s, and never more than 8 |
 
 - **A wave ends by kills** (asked for on 2026-12-30, on every map since 0.8.0): after about four in five of those in the table,
   whoever killed them, and until then more keep coming. There is no time limit. Whoever is left stays for the next. A boss and their
@@ -743,6 +752,10 @@ All of them are people, but for the UGVs, which somebody built in the works. Eac
 - **One boss belongs to one map** (asked for, since 0.8.0): the Breaker to the Factory, the Gunner to the Forest, Rick to Carpathia,
   Raw Tank to the Quarry, the Engineer to the Dam, and Dean to the Moor. Each comes with the fifth and the tenth wave, and
   Dean is there from the start. Elite raiders come where a boss of another map had been.
+- **Each has a place of their own** (since 0.8.1), and comes and stays there: the Breaker within 15 metres of the middle of his hall, the
+  Gunner within 30 of the fenced meadow, Raw Tank within 40 of the bottom of the pit, Rick within 18 of the camp, and the Engineer
+  within 24 of his machines. Whoever does not go there does not meet them, and no wave waits for them. Before that three of them came
+  for the player from wherever a wave arrives, and with the fifth wave that was the end of most raids. Dean is the only one who looks for somebody.
 - **All but Dean have guards,** four each. The Breaker's fight from close by, with a Saba, a Giselle, a HYNA and a Mk4, the Gunner's from further
   off, with a Mk4, a Mk7, a HYNA and a Giselle, and Rick's have a Shaft, a K47 and a K74. They stay near him, get behind something, go round to the sides, and
   run at whoever loads or treats a wound.
@@ -771,18 +784,36 @@ All of them are people, but for the UGVs, which somebody built in the works. Eac
 - **It is nobody's kill:** no experience, but what they had can be taken.
 - **Among players it is the same**, once raids are played together. Blows and charges only hurt whom they are for.
 
+**How well they fight** (asked for on 2026-12-31). There are four levels of it, and what somebody has learnt shows from afar:
+
+| Who | What they do |
+| --- | --- |
+| Bosses and their guards | They nearly always get behind something once they have shot or are hit, run there fast, and nobody sees them load. They hear within a metre or so where you are |
+| Elite raiders and Solenya | The same, a little less often and slower |
+| Raiders | They kneel to shoot, and get behind something every other time |
+| Bandits, workers and welders | They stand in the open. One of five shots begins with a fumble, they stumble when they run, and some duck where they stand when they are hit |
+
+- **On one knee** they are a fifth smaller, to be seen and to be hit. A shot at where the head was goes over it.
+- **Whoever runs from one place to the next cannot shoot**, and is no faster than somebody who sprints. That is the moment for a shot.
+- **Nobody is told where you are any more**, except bosses, their guards, machines and the flood. The others see you, hear you, or look around
+  where they think that you are. About a third of those who come in a wave know the place where you were when they came.
+- **They use their ears.** A noise tells them about where you are, the farther away the less exactly, and a silencer makes that three times
+  worse. Whoever hears you load or treat a wound uses that moment to come nearer. Close to a noise raiders and better ones go slowly, so that
+  you do not hear them either. And if one of their side begins to shoot, others come to that place, the best of them from the side.
+- **Snipers, hunters and Dean** have ways of their own, and none of this: theirs is the long game. The same goes for machines.
+
 **Factions** (decided on 2026-12-28): bandits, raiders, hunters and Solenya fight each other on sight. Snipers belong to the
 hunters. To be swarmed gets monotonous, and to come upon somebody who is busy does not.
 
-- **There are not more of them for it.** The same waves are split into sides that come from different directions. In the Factory,
-  the Forest and the Dam about half of those who come go for another faction first, if one is there.
+- **There are not more of them for it.** The same waves are split into sides that come from different directions. On every map
+  about half of those who come go for another faction first, if one is there.
 - **Whoever fights has no eyes for you**, unless you are within 4 metres: it takes them around 15 seconds to find you beside
   a fight, and hunters less. A shot of yours turns some of them round, and whoever you hit always.
 - **They go for whoever is in sight, or shoots at them**, and stay with them for a while. Whoever finds no way to somebody gives up
   after 25 seconds. Hunters stalk a raider as they stalk you, but not while they are on your trail.
-- **It is nobody's kill** either: no experience, and it does not count for a wave on the Moor. But the bodies can be searched.
+- **It is nobody's kill** either: no experience. But it counts for the wave, as every death does, and the bodies can be searched.
 - **Workers, UGVs, welders and bosses** belong to nobody and are only after you. They hit back at whoever hits them.
-- **A UGV Mast calls bandits**, and only them: raiders and other machines come for you anyway, and two sides would fight
+- **A UGV Mast calls bandits**, and only them: other machines come for you anyway, and two sides would fight
   each other. Bandits who are busy with somebody stay there. The others learn a place, as from a noise, and look for you from there.
 - **The flood** after the last wave is all for you.
 
@@ -987,7 +1018,8 @@ rack of shells on the back, and an MN40GL Mk2 in the hands. Three things to know
 
 - **One hears Rick first:** a slow tune, hummed, far through the clouds. As long as it goes on, nobody there knows of you.
 - **The shells come down behind whatever you hide behind.** The tube goes up with a clank, there is a hollow thump, and 2.6
-  seconds of whistling until one lands where you were last seen or heard, 9 to 75 metres away. Whoever keeps moving is
+  seconds of whistling until one lands where you were last seen or heard, 9 to 120 metres away. That is as far as the roof of the
+  weather station, from where one could shoot at Rick without an answer until 0.8.1. Whoever keeps moving is
   somewhere else by then, and a roof or a rock above keeps them off. They hurt everybody near, Solenya too, so none is sent where its people are.
 - **Within 9 metres there are no shells.** Instead Rick rams (asked for): the shoulder goes down for 0.85 seconds, and then all of that weight
   comes, for 8 metres at most. Whoever is hit sees double for a while, as after a blast. Rick turns slowly on the way, so step aside, and is dazed
@@ -1587,12 +1619,12 @@ are at the top: **Traders**, **Market** and **Character**. The rest is a proposa
   | --- | --- | --- | --- | --- |
   | NIGHT NURSE | medicine | medicine | 100% | 50% |
   | FOREMAN | guns, magazines, rounds, parts | the same | 100% | 40% |
-  | BABUSHKA | Russian guns, their magazines, rounds, parts | the same | 100% | 50% |
+  | BABUSHKA | Solenya guns, their magazines, rounds, parts | the same | 100% | 50% |
   | MAGPIE | helmets, vests, backpacks | everything | 110% | 30% |
   | ACTUARY | insurance, which is WIP | nothing | | |
 
-- **BABUSHKA** (decided) sells what is Russian, and FOREMAN does not: he only takes it. She deals with nobody who has less
-  than 5 charisma, neither selling nor buying, and pays more for such things than he does. What is hers is tagged `russian`.
+- **BABUSHKA** (decided) sells what is Solenya, and FOREMAN does not: he only takes it. She deals with nobody who has less
+  than 5 charisma, neither selling nor buying, and pays more for such things than he does. What is hers is tagged `solenya`.
 - **Charisma opens traders and what they sell** (decided). The number is in the trader's own file, as `sells` by the
   charisma that each thing takes. What is closed is on the list all the same, dim, with a lock and what it takes where the
   price would be, so that there is something to look forward to. The gunbench only shows what can be bought or used. Whoever

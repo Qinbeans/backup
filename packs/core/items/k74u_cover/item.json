@@ -3,6 +3,6 @@
   "name": "K74U cover",
   "description": "Turns up on a hinge, with the rear sight on its back.",
   "price": 70,
-  "tags": ["attachment", "russian"],
+  "tags": ["attachment", "solenya"],
   "part_of": {"gun": "core:k74u", "piece": "cover"}
 }

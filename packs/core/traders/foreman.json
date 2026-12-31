@@ -25,7 +25,7 @@
     ],
     "5": [
       "core:mk4", "core:mk16", "core:novacain", "core:g9_33_round_magazine", "core:saba_10_round_magazine",
-      "core:stanag_magazine", "core:stanag_20_round_magazine", "core:9mm_subsonic", "core:flechette", "core:5_56",
+      "core:stanag_magazine", "core:stanag_20_round_magazine", "core:9mm_subsonic", "core:9mm_wl", "core:flechette", "core:5_56",
       "core:5_56_open_tip", "core:5_56_tracer", "core:mk2", "core:mk67", "core:mk11", "core:red_dot",
       "core:eyeotek_holo", "core:maelstrom_sparq", "core:maelstrom_venim", "core:maelstrom_hughie",
       "core:bodger_mount", "core:nosebleed_mount", "core:side_eye", "core:hush_can", "core:silentco_salvage",

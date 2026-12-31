@@ -147,7 +147,7 @@ pub fn loadout(damage: u16) -> Loadout {
             recover: 5,
         },
         spread: [0, 0],
-        rounds: [Some(round), None, None, None, None],
+        rounds: [Some(round), None, None, None, None, None, None, None],
         seen: 200,
         grip: 0,
         barrel: 0,

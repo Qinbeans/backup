@@ -151,6 +151,7 @@ An npc's body and how it moves:
 | `cover` | The part, one of its limbs, that it holds before the others. Nothing hits it while it braces or recovers, and only its lower half or so while it sticks in the ground |
 | `air` | For one with a `current`: the `part` that this comes out of, how much damage that `holds`, and the part `torn`, one of `shown`, that is seen once it is broken. Then there is no more current, its blows take 1.4 times as long, and it turns as much slower |
 | `faction` | `bandits`, `raiders`, `hunters` or `solenya`: they stand together, and fight the other factions. Without it one is only after the player |
+| `tactics` | How well it fights: `none`, `clumsy`, `trained`, `drilled` or `expert`. Left out it is `none`, for machines and whoever hunts by a plan of their own. A `clumsy` one fumbles, the others get behind something, run there and listen, each a little better than the one before |
 | `flinches`, `staggers` | How much one hit has to do before it interrupts them, a little or for longer |
 | `moves.half_width`, `moves.height` | The body, in metres. They only come from and go where it fits |
 | `moves.strides` | How far one round of the walk clip and of the run clip takes them, in metres. The clip follows the way, so feet do not slide |
@@ -173,7 +174,9 @@ And in its `attack`:
 
 - **Clips:** every rig has `stand`, `walk`, `run`, `startled`, `hurt` and `die`. One that hits has `wind_up` and
   `swing`, one that shoots `aim` and `shoot`, one that sprays all three of `wind_up`, `spray` and `swing`, one that charges also
-  `brace`, `charge` and `dazed`, one that lobs also `brace` and `lob`, one that quakes `brace` and `quake`, one that stamps `rear` and `stamp`, and one that `mends` the clip `mend` (`art/models/mending/mend.py`)
+  `brace`, `charge` and `dazed`, one that lobs also `brace` and `lob`, one that quakes `brace` and `quake`, one that stamps `rear` and `stamp`, and one that `mends` the clip `mend` (`art/models/mending/mend.py`).
+  Those with `tactics` can have `sprint`, `duck`, `kneel_aim`, `kneel_shoot` and `fumble` (`art/models/tactics/tactics.py`). With `duck` in its rig one
+  kneels, and is a fifth smaller then. Without the others it uses `run`, `aim`, `shoot` and `hurt`
   and the sound `mend`.
 
 **`mends`**, for one who falls back and treats itself once it is badly hurt. It runs to the nearest place where no player sees
@@ -486,7 +489,7 @@ it is fired or pumped, and any other throws brass.
 ### Rounds
 
 One folder in `ammo` for each kind. A gun with magazines takes every kind of its `calibre`, a
-shotgun those that its `tube` names, and there is room for five kinds. A magazine names the
+shotgun those that its `tube` names, and there is room for eight kinds. A magazine names the
 `calibres` of the rounds that go into it. It takes any mix of them, 60 at most.
 
 Every round needs a line for the loose ones in `src/content/placeholders/`, and one for each kind of magazine that it goes into, which

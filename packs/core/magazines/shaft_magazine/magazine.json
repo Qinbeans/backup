@@ -2,7 +2,7 @@
   "id": "shaft_magazine",
   "name": "Shaft magazine",
   "description": "Twenty rounds. Cut across, so that no hand takes it for an AK's.",
-  "tags": ["magazine", "russian"],
+  "tags": ["magazine", "solenya"],
   "price": 95,
   "calibres": ["core:9x39"],
   "holds": 20,

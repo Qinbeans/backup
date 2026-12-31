@@ -21,7 +21,7 @@ const LIMPING: f32 = 1.5;
 
 impl Enemy {
     pub(super) fn eye(&self) -> Vec3 {
-        self.position + Vec3::new(0.0, self.kind.eyes, 0.0)
+        self.position + Vec3::new(0.0, self.kind.eyes * self.height(), 0.0)
     }
 
     /// The direction it faces.

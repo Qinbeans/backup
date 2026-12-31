@@ -50,7 +50,7 @@ info!(event = "raid_ended", raid_id = %id, mode = "tunnels", wave = 7, outcome =
 - **What enemies do** is `enemy_acted`, with `who` and `did`: `Sprayed`, `Braced`, `Charged` and `Crashed` are the
   welder's fire and a boss who runs somebody down. `Noticed`, `WoundUp` and `Fired` are also how one follows a hunt: when a
   sniper was sure, aimed and shot. `Signalled` is a UGV Mast that is about
-  to call others, and `Called` that it has. `enemy_wounded` has `weak`, whether it was in a weak part, and
+  to call others, and `Called` that it has. `Fumbled` is somebody clumsy who lost a moment. `enemy_wounded` has `weak`, whether it was in a weak part, and
   like `player_hurt` it has `how`: `Shot` or, for a strike with a gun, `Blow`. `Walking` is what a step on two
   broken legs does, to an enemy or, without a `who`, to the player. If another player's shot did it, `player_hurt` has `player`
   instead of `who`. The `limb` in `wound` has its side, such as `LeftArm`. `crossfire` says that another

@@ -35,12 +35,12 @@
     "hunts": 3.0,
     "turns_per_second": 260
   },
+  "tactics": "drilled",
   "senses": {
     "eyes": 1.65,
     "sees": 90,
     "hears": 14,
-    "startled_ms": 450,
-    "tracks": true
+    "startled_ms": 450
   },
   "hunts": {"as": "elite", "notices_ms": 2000, "hears_shots": 4, "leaves_after": 6}
 }

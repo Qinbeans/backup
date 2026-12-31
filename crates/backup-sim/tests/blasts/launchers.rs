@@ -56,7 +56,7 @@ pub const DRUM: Weapon = Weapon {
         recover: 10,
     },
     spread: [0; 2],
-    rounds: [Some(HE), None, None, None, None],
+    rounds: [Some(HE), None, None, None, None, None, None, None],
     check: 30,
     settings: 1,
     ranges: 1,
@@ -151,20 +151,13 @@ fn a_single_barrel_holds_one() {
 /// It takes one of the loose rounds with it, which counts as one of those until it is fired.
 #[test]
 fn one_key_goes_to_the_launcher_under_a_gun_and_back() {
-    let rifle = Weapon {
-        rounds: [
-            Some(Round {
-                bursts: None,
-                kind: 1,
-                ..HE
-            }),
-            None,
-            None,
-            None,
-            None,
-        ],
-        ..DRUM
-    };
+    let mut rifle = DRUM;
+    rifle.rounds = Default::default();
+    rifle.rounds[0] = Some(Round {
+        bursts: None,
+        kind: 1,
+        ..HE
+    });
     let mut raid = Raid::new(field(), 1, &armed([Some(rifle), None], Some(SINGLE), 2));
     let under = Command {
         under: true,
@@ -231,6 +224,7 @@ fn launcher(is_flat: bool, backs_off: bool) -> Kind {
             waits: 200,
             backs_off,
         }),
+        ..Wits::default()
     })
 }
 

@@ -46,12 +46,12 @@
     "turns_per_second": 100,
     "strides": [0.42, 0.5]
   },
+  "tactics": "clumsy",
   "senses": {
     "eyes": 1.74,
     "sees": 16,
     "hears": 10,
-    "startled_ms": 600,
-    "tracks": true
+    "startled_ms": 600
   },
   "attack": {
     "reach": 4.2,

@@ -5,7 +5,7 @@ use anyhow::{Context, Result, ensure};
 use backup_sim::STEP_RATE;
 use backup_sim::enemies::{
     self, Calls, Charge, Current, Faction, Flees, Guard, HitBox, HitBoxes, Kind, Load, Lobs, Mends,
-    PATTERN, Quake, Role, Serves, Spray, Stalks, Wits,
+    PATTERN, Quake, Role, Serves, Spray, Stalks, Tactics, Wits,
 };
 use backup_sim::health::Health;
 use backup_sim::level::collision::Body;
@@ -115,10 +115,36 @@ pub struct Npc {
     mends: Option<Mending>,
     /// Whether it runs from a grenade that lies near it. Whoever is a machine or an animal does not.
     evades: Option<bool>,
+    /// How well it fights. Without it, by ways of its own.
+    #[serde(default)]
+    tactics: Skill,
     /// If it throws grenades at whoever stays hidden. How many it has is what its inventory says.
     throws: Option<Throwing>,
     /// If it fires a launcher.
     launches: Option<Launching>,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Skill {
+    #[default]
+    None,
+    Clumsy,
+    Trained,
+    Drilled,
+    Expert,
+}
+
+impl From<Skill> for Tactics {
+    fn from(skill: Skill) -> Self {
+        match skill {
+            Skill::None => Self::None,
+            Skill::Clumsy => Self::Clumsy,
+            Skill::Trained => Self::Trained,
+            Skill::Drilled => Self::Drilled,
+            Skill::Expert => Self::Expert,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -1250,6 +1276,8 @@ impl Npc {
                     .map(|throws| throws.rules(self.grenades()))
                     .transpose()?,
                 launches,
+                tactics: self.tactics.into(),
+                kneels: shape.clip("duck").is_ok(),
             },
             flees: self.flees.map(|flees| Flees {
                 near: flees.near,

@@ -101,8 +101,13 @@ fn hides(id: &str) {
                     from.push(one.position);
                 }
                 if shots == leaves {
-                    (shots, since) = (0, Some(step));
-                    fights += 1;
+                    shots = 0;
+                    // Nobody turns their back to somebody just before them.
+                    let away = raid.state().players[0].position - one.position;
+                    if away.length() > 7.0 {
+                        since = Some(step);
+                        fights += 1;
+                    }
                 }
             }
             let is_seen = raid
@@ -147,7 +152,12 @@ fn first_burst(id: &str) {
                 }
             };
             let raid = Raid::new(level, seed, &Kit::default().rules().unwrap());
-            let mut raid = raid.with_enemy(kind(id));
+            // It is about what they do once they have come, so they are told where that is.
+            let told = Kind {
+                tracks: true,
+                ..kind(id)
+            };
+            let mut raid = raid.with_enemy(told);
             raid.wear(GOOD.0, GOOD.1);
             let (mut noticed, mut first, mut hit) = (0, None, 0);
             for step in 0..STEP_RATE * 90 {

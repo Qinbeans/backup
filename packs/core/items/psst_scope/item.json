@@ -4,7 +4,7 @@
   "name": "Psst scope",
   "description": "Four times nearer. Its marks know how these heavy rounds fall.",
   "price": 780,
-  "tags": ["attachment", "main_sight", "russian"],
+  "tags": ["attachment", "main_sight", "solenya"],
   "model": "psst_scope.vox",
   "dot": {
     "glass": [13, 13],

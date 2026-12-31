@@ -1,0 +1,18 @@
+{
+  "_": "No real one was found that gets through more than the 7N23, so this one is made up, as 9x39 hardened is to 9x39 armour piercing.",
+  "id": "7_62x39_hardened",
+  "name": "7.62x39 hardened",
+  "description": "The hardest core they make for it. Only the best plates stop it.",
+  "tags": ["ammo", "solenya"],
+  "price": 640,
+  "calibre": "core:7_62x39",
+  "pellets": 1,
+  "damage": 67,
+  "penetration": 49,
+  "speed": 718,
+  "slows": 11.8,
+  "pattern": 1.0,
+  "recoil": 1.0,
+  "loud": 1.35,
+  "stack": 40
+}

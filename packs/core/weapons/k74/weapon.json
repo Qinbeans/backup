@@ -4,7 +4,7 @@
   "name": "K74",
   "description": "The same gun once more, for a round half as heavy. Its brake holds it so still that one forgets to stop.",
   "price": 1455,
-  "tags": ["rifle", "gun", "russian"],
+  "tags": ["rifle", "gun", "solenya"],
   "model": "k74.rig.json",
   "calibre": "core:5_45x39",
   "magazines": ["core:k74_magazine", "core:k74_20_round_magazine", "core:k74_45_round_magazine"],

@@ -3,6 +3,6 @@
   "name": "K47 handguard",
   "description": "Two halves of birch. They smoke a little when one overdoes it.",
   "price": 70,
-  "tags": ["attachment", "russian"],
+  "tags": ["attachment", "solenya"],
   "part_of": {"gun": "core:k47", "piece": "handguard"}
 }

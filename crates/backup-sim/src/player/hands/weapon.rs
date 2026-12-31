@@ -414,7 +414,7 @@ impl Weapon {
 pub const POSITIONS: usize = 4;
 
 /// How many kinds of round one weapon can take.
-pub const ROUNDS: usize = 5;
+pub const ROUNDS: usize = 8;
 
 /// How far off a shot with a plain loudness is heard, in metres.
 pub const HEARD: u8 = 36;

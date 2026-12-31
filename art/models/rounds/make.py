@@ -16,7 +16,7 @@ from pathlib import Path
 DEEP = 2
 BRASS, SHINE = (150, 108, 36), (196, 156, 72)
 CARD, CARD_EDGE = (22, 18, 12), (44, 36, 24)
-ROUNDS = {"9mm": (120, 58, 30), "9mm_hollow_point": (226, 104, 14), "9mm_armour_piercing": (190, 22, 20), "9mm_subsonic": (112, 60, 190)}
+ROUNDS = {"9mm": (120, 58, 30), "9mm_hollow_point": (226, 104, 14), "9mm_armour_piercing": (190, 22, 20), "9mm_subsonic": (112, 60, 190), "9mm_wl": (206, 170, 30), "9mm_solenya": (176, 34, 30), "9mm_solenya_light": (60, 84, 150)}
 RIFLE = {"5_56": (120, 58, 30), "5_56_green_tip": (46, 128, 44), "5_56_armour_piercing": (190, 22, 20), "5_56_open_tip": (226, 104, 14), "5_56_tracer": (236, 60, 34)}
 SHORT_RIFLE = {"300_blk": (150, 78, 40), "300_blk_copper": (198, 74, 52), "300_blk_subsonic": (112, 60, 190)}
 LONG_RIFLE = {
@@ -26,7 +26,9 @@ NEW_RIFLE = {
     "9x39": (120, 58, 30), "9x39_armour_piercing": (190, 22, 20),
     "9x39_heavy": (226, 104, 14), "9x39_sniper": (46, 128, 44), "9x39_hardened": (60, 84, 150), "7_62x39": (150, 78, 40), "7_62x39_armour_piercing": (190, 22, 20),
     "5_45x39": (120, 58, 30), "5_45x39_armour_piercing": (190, 22, 20), "8_6_blk_subsonic": (112, 60, 190), "8_6_blk_copper": (198, 74, 52),
-    "5_45x39_tracer": (52, 168, 60), "7_62x39_tracer": (52, 168, 60)}
+    "5_45x39_tracer": (52, 168, 60), "7_62x39_tracer": (52, 168, 60),
+    "5_45x39_hollow_point": (226, 104, 14), "5_45x39_subsonic": (112, 60, 190), "7_62x39_hollow_point": (226, 104, 14), "7_62x39_subsonic": (112, 60, 190),
+    "5_45x39_hardened": (60, 84, 150), "7_62x39_hardened": (60, 84, 150)}
 SHELLS = {"00_buck": (160, 28, 18), "no_4_buck": (44, 112, 40), "slug": (170, 132, 24), "flechette": (36, 62, 170)}
 
 
@@ -85,6 +87,9 @@ BULLETS = {
     "9mm_hollow_point": (18, 2.6, True, COPPER, (226, 120, 30)),
     "9mm_armour_piercing": (21, 1.45, False, (70, 74, 82), (196, 34, 28)),
     "9mm_subsonic": (23, 3.4, False, (122, 78, 176), (122, 78, 176)),
+    "9mm_solenya": (21, 1.7, False, COPPER, (52, 54, 62)),
+    "9mm_solenya_light": (21, 1.35, False, (70, 74, 82), (72, 100, 176)),
+    "9mm_wl": (16, 3.4, True, (202, 96, 58), (222, 186, 44)),
 }
 
 
@@ -111,6 +116,12 @@ RIFLE_BULLETS = {
     "5_45x39_tracer": (36, 0.6, COPPER, (58, 150, 62), 11),
     "7_62x39_tracer": (36, 0.9, COPPER, (58, 150, 62), 12),
     "5_45x39_armour_piercing": (35, 0.5, COPPER, (28, 28, 32), 9),
+    "5_45x39_hardened": (36, 0.5, (70, 74, 82), (72, 100, 176), 10),
+    "7_62x39_hardened": (36, 0.8, (70, 74, 82), (72, 100, 176), 10),
+    "5_45x39_hollow_point": (33, 1.2, COPPER, (226, 120, 30), 6),
+    "5_45x39_subsonic": (38, 1.6, (122, 78, 176), (122, 78, 176), 0),
+    "7_62x39_hollow_point": (33, 1.6, COPPER, (226, 120, 30), 6),
+    "7_62x39_subsonic": (40, 2.2, (122, 78, 176), (122, 78, 176), 0),
     "8_6_blk_subsonic": (58, 2.4, (122, 78, 176), (122, 78, 176), 0),
     "8_6_blk_copper": (52, 1.5, (202, 96, 58), (38, 92, 168), 8),
     "7_62": (38, 0.8, COPPER, COPPER, 0),
@@ -186,7 +197,7 @@ def rifle(name):
         if y < case:
             return 0, neck
         along = (y - case + 0.5) / out
-        return (0.8 if name.endswith(("open_tip", "match")) and along > 0.8 else 0), end + (wide - end) * (1 - along**(2.6 if name.endswith("subsonic") else 1.7))
+        return (0.8 if name.endswith(("open_tip", "match", "hollow_point")) and along > 0.8 else 0), end + (wide - end) * (1 - along**(2.6 if name.endswith("subsonic") else 1.7))
 
     def color(y, share, angle):
         if y == 0:

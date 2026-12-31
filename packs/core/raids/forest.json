@@ -106,7 +106,8 @@
   "boss": {
     "who": "core:gunner_b",
     "with": {"of": ["core:gunner_guard_mk4", "core:gunner_guard_mk7", "core:gunner_guard_hyna", "core:gunner_guard_giselle"], "count": 4},
-    "comes": [5, 10]
+    "comes": [5, 10],
+    "place": [64, 3, 57]
   },
   "flood": {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e", "core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e"], "every_s": 5}
 }

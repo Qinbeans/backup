@@ -31,6 +31,7 @@
   "flinches": 60,
   "staggers": 140,
   "moves": {"half_width": 0.3, "height": 1.85, "roams": 1.4, "hunts": 3.4, "turns_per_second": 260},
+  "tactics": "expert",
   "senses": {"eyes": 1.65, "sees": 90, "hears": 14, "startled_ms": 450, "tracks": true},
   "hunts": {"as": "guard", "notices_ms": 1500, "hears_shots": 4, "leaves_after": 6, "keeps": 16}
 }

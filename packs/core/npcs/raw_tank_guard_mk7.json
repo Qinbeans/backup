@@ -43,6 +43,8 @@
   ],
   "health": {"head": 60, "torso": 220, "left_arm": 90, "right_arm": 90, "left_leg": 90, "right_leg": 90},
   "moves": {"hunts": 3.4},
+  "tactics": "expert",
+  "senses": {"tracks": true},
   "attack": {
     "reach": 60,
     "wind_up_ms": 900,

@@ -237,6 +237,55 @@ fn shells_find_whoever_is_heard_and_stays_outside_the_wall() {
     assert!(all.iter().all(|fight| fight.shells > 0), "{all:#?}");
 }
 
+/// The weather station is 42 metres above the camp, and its roof was a place to shoot him from without
+/// an answer.
+#[test]
+fn shells_get_to_the_roof_of_the_weather_station() {
+    let kit = Kit {
+        weapons: [Some(placeholders::new_gun("weapons/smg9").unwrap()), None],
+        magazines: vec![("core:smg9_magazine", "core:9mm"); 6],
+        ..Kit::default()
+    };
+    let maps = maps::open().unwrap();
+    let map = maps.get(maps::Id::of("carpathia").unwrap().number());
+    let level = map.unwrap().build(1).unwrap();
+    let (camp, _) = level.guarded.unwrap();
+    let down = Vec3::new(0.0, -1.0, 0.0);
+    let roof = level.first_hit(Vec3::new(200.5, camp.y + 60.0, 165.0), down);
+    let roof = roof.at + Vec3::new(0.0, 0.1, 0.0);
+    let far = (roof - camp).length();
+    assert!(roof.y - camp.y > 35.0 && far > 80.0, "{far} m, {roof:?}");
+    let kind = Cast::new(1, &["rick".into()]).unwrap().kinds().unwrap()[0];
+    let mut near = Vec::new();
+    for chance in 0..4 {
+        let raid = Raid::new(level.clone(), chance, &kit.rules().unwrap());
+        let mut raid = raid.with_enemy_at(kind, camp, Turn::default());
+        raid.put_player(0, roof);
+        for step in 0..STEP_RATE * 60 {
+            let (one, player) = (raid.state().enemies[0].unwrap(), raid.state().players[0]);
+            if player.health.is_dead() {
+                break;
+            }
+            let to = one.middle() - player.eye();
+            let flat = Vec3::new(to.x, 0.0, to.z).length();
+            let events = raid.step(&Command {
+                yaw: Turn::towards(to.x, to.z).unwrap_or_default(),
+                pitch: Turn::towards(to.y, -flat).unwrap_or_default(),
+                fire: step % 120 == 0,
+                ..Command::default()
+            });
+            for event in events {
+                if let Event::Burst { at, .. } = event {
+                    near.push((at - player.position).length());
+                }
+            }
+        }
+    }
+    println!("{near:.1?}");
+    let hits = near.iter().filter(|far| **far < 5.0).count();
+    assert!(hits >= 4 && hits * 2 > near.len(), "{near:.1?}");
+}
+
 #[test]
 fn a_jar_of_pickles_is_found_on_rick_and_sold_by_nobody() {
     let jar = "placeholder:pickles";

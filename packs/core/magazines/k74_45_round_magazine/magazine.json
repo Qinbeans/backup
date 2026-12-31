@@ -2,7 +2,7 @@
   "id": "k74_45_round_magazine",
   "name": "K74 45-round magazine",
   "description": "Half as many again, made for a gun that stands on two legs.",
-  "tags": ["magazine", "russian"],
+  "tags": ["magazine", "solenya"],
   "price": 140,
   "calibres": ["core:5_45x39"],
   "holds": 45,

@@ -1,0 +1,17 @@
+{
+  "_": "After the 7N21: 5.3 grams at 460 m/s, a hardened core that looks out of its nose.",
+  "id": "9mm_solenya",
+  "name": "9 mm Solenya",
+  "description": "Solenya make. A steel core looks out of its nose, and gets a pistol through a plate.",
+  "tags": ["ammo", "solenya"],
+  "price": 320,
+  "calibre": "core:9mm",
+  "pellets": 1,
+  "damage": 38,
+  "penetration": 33,
+  "speed": 460,
+  "pattern": 1.0,
+  "recoil": 1.1,
+  "loud": 1.1,
+  "stack": 50
+}

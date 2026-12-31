@@ -198,7 +198,7 @@ impl Enemy {
     }
 
     /// The one it is after, as they are now.
-    fn whom(&self, around: &Around) -> Whom {
+    pub(super) fn whom(&self, around: &Around) -> Whom {
         match self.foe {
             Foe::Player(who) => around.player(who),
             Foe::Enemy { .. } => {
@@ -247,6 +247,9 @@ impl Enemy {
                 | Mood::FallingBack
                 | Mood::Mending
                 | Mood::Lowering
+                | Mood::Dashing
+                | Mood::Covering
+                | Mood::Fumbling
         )
     }
 
