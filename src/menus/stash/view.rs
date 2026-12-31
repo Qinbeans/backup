@@ -7,13 +7,13 @@ use super::digits;
 use super::drag::{Drag, Subject, Target};
 use super::inspect::{self, Closeup};
 use super::layer::{EMPTY, GRID, LIGHT, Layer, REFUSED, WORDS, behind, grown, label, thing};
-use super::layout::{self, Area, Seen, TILE};
+use super::layout::{self, Area, Seen, TILE, tiles};
 use super::letters;
 use super::lines::{covers, lines};
 use super::panel::Panel;
 use super::paper::Paper;
 use super::parts::{self, Parts};
-use super::pictures::Pictures;
+use super::pictures::{MORE_HELD, Pictures, is_fitted};
 use crate::content::placeholders::{self, looks};
 use crate::menus::boxes::Boxes;
 use crate::menus::fits::{self, goes_now};
@@ -53,6 +53,11 @@ fn is_inside(place: Place) -> bool {
             ..
         }
     )
+}
+
+/// Whether it has a picture of its own on the tiles, or where things are worn.
+fn is_on_tiles(place: Place) -> bool {
+    !is_inside(place) && !is_fitted(place)
 }
 
 /// Words beside the tiles, and where they go.
@@ -99,9 +104,6 @@ impl View {
     };
     /// Two digits on every tile that there is with what is around them, and two for how much of it is gone.
     const MOST_NUMBERS: usize = {
-        const fn tiles(size: Size) -> usize {
-            size.wide as usize * size.high as usize
-        }
         let carried = tiles(layout::LARGEST_PACK)
             + tiles(layout::LARGEST_POCKETS)
             + tiles(layout::LARGEST_BOX);
@@ -142,7 +144,7 @@ impl View {
         let close = format!("{name}, closely");
         let bag = format!("{name}, in a bag");
         let boxes = Boxes::new(scene, Self::MOST);
-        let pictures = Pictures::new(name, scene, stage, locker, more, |at| !is_inside(at))?;
+        let pictures = Pictures::new(name, scene, stage, locker, more, is_on_tiles)?;
         pictures.keep_in(layout::window());
         let tiles = Layer {
             boxes,
@@ -162,7 +164,7 @@ impl View {
             closeup: Closeup::new(&close, scene, stage)?,
             panel: Panel::new(&format!("{name}, details"), scene, stage)?,
             held: Boxes::new(scene, Self::MOST_HELD),
-            held_picture: Pictures::new(&held, scene, stage, locker, more, |_| true)?,
+            held_picture: Pictures::new(&held, scene, stage, locker, more + MORE_HELD, |_| true)?,
             paper: Paper::new(scene, stage)?,
         })
     }

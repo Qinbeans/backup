@@ -142,6 +142,11 @@ pub const LARGEST_PACK: Size = Size::new(5, 10);
 pub const LARGEST_POCKETS: Size = Size::new(3, 2);
 pub const LARGEST_BOX: Size = Size::new(3, 2);
 
+/// How many tiles that is, and so the most things that lie there.
+pub const fn tiles(size: Size) -> usize {
+    size.wide as usize * size.high as usize
+}
+
 /// Where the small name of an area is.
 pub fn name_over(area: Area) -> (f32, f32) {
     (area.x, area.y - letters::HIGH - 2.0)

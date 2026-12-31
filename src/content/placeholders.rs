@@ -1996,6 +1996,13 @@ pub fn everything(catalogue: &Catalogue) -> Result<Stash> {
     Ok(stash)
 }
 
+/// Everything that can be worn as such, by its id.
+#[cfg(test)]
+pub fn worn_as(what: Worn) -> impl Iterator<Item = &'static str> {
+    let worn = things().filter(move |thing| thing.worn == Some(what));
+    worn.map(|thing| thing.id)
+}
+
 /// The kinds of guns. What is only swung is worn like them and is none: see [`swing`].
 pub fn weapons() -> impl Iterator<Item = &'static str> {
     let guns = things().filter(|thing| is_gun(thing.id));

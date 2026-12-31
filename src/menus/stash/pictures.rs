@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 
 use anyhow::Result;
-use backup_sim::stash::{Id, Place, Size};
+use backup_sim::stash::{Id, Packed, Place, Size, Slot};
 use beam::{Camera3D, Manager, Mesh3D, Scene, Vector3};
 
 use super::flat;
-use super::layout::{Area, TILE};
+use super::layout::{self, Area, TILE};
 use crate::config::constants::PICTURE_HEIGHT;
 use crate::content::kit::Gun;
 use crate::content::models::{self, Whose};
@@ -13,6 +13,7 @@ use crate::content::placeholders::{self, Loads};
 use crate::render::shaders::{PictureLook, PictureShader};
 use crate::render::voxel::{Fit, MeshArrays, Model, boxes};
 use crate::stage::Stage;
+use crate::storage::keeping::ROOM;
 use crate::storage::stash::Locker;
 
 const FIELD_OF_VIEW: f32 = 50.0;
@@ -30,8 +31,20 @@ const LOOK: PictureLook = PictureLook {
     lean: 0.0,
 };
 
-/// Pictures that can be added later, as nodes cannot, where no more than a body's things come.
-pub const SPARE: usize = 60;
+/// Pictures that can be added later, as nodes cannot, where no more than a body's things come: one for
+/// everything that a player can have with them and find before them, if each takes a single tile.
+pub const SPARE: usize = layout::tiles(layout::LARGEST_PACK)
+    + layout::tiles(layout::LARGEST_POCKETS)
+    + layout::tiles(layout::LARGEST_BOX)
+    + layout::tiles(ROOM)
+    + Slot::ALL.len();
+/// So many more of what may be held, as that can also be a part from a gun, and guns have many.
+pub const MORE_HELD: usize = 200;
+
+/// Whether something is on another thing, and is seen in the picture of that.
+pub fn is_fitted(place: Place) -> bool {
+    matches!(place, Place::Fitted { .. })
+}
 
 /// A node that shows a thing, or nothing yet. Its mesh is kept under `key`.
 struct Picture {
@@ -204,6 +217,15 @@ impl Pictures {
         self.shader.keep_in(from, to);
     }
 
+    /// What there are pictures of. The parts on other things come last: if there are too few
+    /// pictures, the things themselves have them.
+    fn wanted(locker: &Locker, of: fn(Place) -> bool) -> Vec<(Id, &Packed)> {
+        let things = locker.stash.things().filter(|(_, thing)| of(thing.place));
+        let mut things: Vec<_> = things.collect();
+        things.sort_by_key(|(_, thing)| is_fitted(thing.place));
+        things
+    }
+
     /// Make new pictures of what is new, or has something else on it than before.
     pub fn refresh(&mut self, locker: &Locker, manager: &Manager) -> Result<()> {
         let gone: Vec<Id> = self
@@ -222,8 +244,8 @@ impl Pictures {
         }
         // Things that look the same are worked out once.
         let mut made: Vec<(Shown, &str, MeshArrays)> = Vec::new();
-        for (id, packed) in locker.stash.things() {
-            if self.shown.contains_key(&id) || !(self.of)(packed.place) {
+        for (id, packed) in Self::wanted(locker, self.of) {
+            if self.shown.contains_key(&id) {
                 continue;
             }
             let Some(thing) = Shown::of(id, locker) else {
@@ -295,6 +317,10 @@ fn side(thing: &Shown, is_part: bool, size: Size, pixel: f32) -> Result<MeshArra
     if is_part && matches!(thing, Shown::Model(..)) {
         model = flat::seen(model);
     }
+    // So many voxels go on a pixel.
+    let [_, high, long] = model.size().map(|n| n as f32 / 2.0);
+    let voxel = (room[0] / long).min(room[1] / high);
+    let model = flat::sturdy(model, (pixel / voxel).ceil() as i32);
     let side = model.arrays(room, Fit::Sideways, FINE);
     Ok(side.facing_sideways())
 }
@@ -302,6 +328,33 @@ fn side(thing: &Shown, is_part: bool, size: Size, pixel: f32) -> Result<MeshArra
 #[cfg(test)]
 mod tests {
     use super::*;
+    use backup_sim::stash::Worn;
+
+    #[test]
+    fn the_parts_on_a_gun_take_no_picture_from_the_things_on_the_tiles() {
+        let locker = Locker::with_everything().unwrap();
+        let all = Pictures::wanted(&locker, |_| true);
+        let own = all.iter().filter(|(_, thing)| !is_fitted(thing.place));
+        let own = own.count();
+        assert!(own < all.len(), "there are guns with parts");
+        let after = &all[own..];
+        assert!(after.iter().all(|(_, thing)| is_fitted(thing.place)));
+    }
+
+    #[test]
+    fn what_is_worn_is_seen_from_its_broad_side() {
+        for what in [Worn::Helmet, Worn::Vest, Worn::Backpack] {
+            let mut seen = 0;
+            for kind in placeholders::worn_as(what) {
+                let shown = Shown::new_of(kind).unwrap();
+                let [front, _, side] = shown.model().unwrap().size();
+                // A helmet is about as long as it is wide.
+                assert!(side * 5 >= front * 4, "{kind}: {side} and not {front}");
+                seen += 1;
+            }
+            assert!(seen > 2, "{what:?}");
+        }
+    }
 
     #[test]
     fn stills_are_as_large_as_their_tiles_and_an_empty_magazine_has_no_round_on_it() {

@@ -384,7 +384,10 @@ impl Creature {
             let gun = (&held, muzzle.front.muzzle);
             stance = self.room.keep(stance, level, gun, chest, time);
         }
-        if !now.is_dead() {
+        if now.is_dead() {
+            // Whoever lies there is in nobody's way any more, however near they were a moment ago.
+            self.near.set(None);
+        } else {
             stance = self.clear_of(stance, eye);
         }
         let holds = |region: Region| now.health.armour[region as usize].holds > 0;
