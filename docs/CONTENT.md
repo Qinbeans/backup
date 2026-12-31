@@ -319,7 +319,7 @@ The boss of a map, with those who guard them, is said by `boss`:
   them, or else come from elsewhere and go there. For that their own `hunts.as` has to be `leader`, or they have `moves.keeps`: so many
   metres from there they go for somebody, and then back. Those with them stand before one like that, do not get out of the way when hit, shoot past him,
   and all run at whoever has left him with less than a third. Without `place` they come for
-  the players.
+  the players. No way out opens within `keeps` and 10 metres of a `place` like that.
 - No wave waits for a boss who has a `place`, or is there from the beginning. For the others it does, as for everybody in it.
 - `with` can be left out. It is up to 8, as evenly from `of` as it goes, and all of these `hunts` as `guard`: they appear around
   the boss, stay as near as their `keeps`, are told where whoever the boss goes for is, and go round to the sides once the boss

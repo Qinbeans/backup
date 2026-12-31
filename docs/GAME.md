@@ -753,9 +753,11 @@ All of them are people, but for the UGVs, which somebody built in the works. Eac
 - **One boss belongs to one map** (asked for, since 0.8.0): the Breaker to the Factory, the Gunner to the Forest, Rick to Carpathia,
   Raw Tank to the Quarry, the Engineer to the Dam, and Dean to the Moor. Each comes with the fifth and the tenth wave, and
   Dean is there from the start. Elite raiders come where a boss of another map had been.
-- **Each has a place of their own** (since 0.8.1), and comes and stays there: the Breaker within 15 metres of the middle of his hall, the
-  Gunner within 30 of the fenced meadow, Raw Tank within 40 of the bottom of the pit, Rick within 18 of the camp, and the Engineer
-  within 24 of his machines. Whoever does not go there does not meet them, and no wave waits for them. Before that three of them came
+- **Each has a place of their own** (since 0.8.1), and comes and stays there: the Breaker within 10 metres of
+  the end of the hall that is furthest from where one arrives, the Gunner within 16 of the fenced meadow, Raw Tank within 28 of the crushing
+  plant at the bottom of the pit, Rick within 18 of the camp, and the Engineer within 24 of his machines. Their guards stay
+  near them, and those of the first three take no notice of shots far away. No way out opens there. Whoever does not go there does not meet them, and no wave
+  waits for them. Whoever shoots at them from outside, from where they can do nothing about it, sees them get behind something. Before that three of them came
   for the player from wherever a wave arrives, and with the fifth wave that was the end of most raids. Dean is the only one who looks for somebody.
 - **All but Dean have guards,** four each. The Breaker's fight from close by, with a Saba, a Giselle, a HYNA and a Mk4, the Gunner's from further
   off, with a Mk4, a Mk7, a HYNA and a Giselle, and Rick's have a Shaft, a K47 and a K74. They stay near him, get behind something, go round to the sides, and

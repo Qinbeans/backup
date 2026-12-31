@@ -50,7 +50,7 @@
     "hunts": 2.1,
     "turns_per_second": 130,
     "strides": [0.741, 0.941],
-    "keeps": 15
+    "keeps": 10
   },
   "tactics": "expert",
   "senses": {

@@ -683,7 +683,7 @@ impl Npc {
                     stays == keeps.is_some(),
                     "hunts.keeps: for guards and leaders"
                 );
-                ensure!(keeps.is_none_or(|keeps| keeps >= 10), "hunts.keeps");
+                ensure!(keeps.is_none_or(|keeps| keeps >= 5), "hunts.keeps");
                 ensure!((1..=60_000).contains(&notices_ms), "hunts.notices_ms");
                 ensure!((0.1..=20.0).contains(&hears_shots), "hunts.hears_shots");
                 ensure!((1..=30).contains(&leaves_after), "hunts.leaves_after");

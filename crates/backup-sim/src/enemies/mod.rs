@@ -410,6 +410,8 @@ impl Enemy {
             air: self.air,
             foe: self.foe,
             kneels: self.kneels,
+            // How it goes shows by that, and is heard.
+            velocity: self.velocity.map(rounded),
             left: 0,
             stalk: Stalk::default(),
             ..unknown

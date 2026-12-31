@@ -208,6 +208,7 @@ impl Enemy {
             };
             events.push(self.did(Did::Scared));
             (self.wary.runs, self.wary.back) = (true, self.goal);
+            self.kneels = false;
             self.gets_away(around, &danger);
         } else if self.wary.stays > 0 {
             if !self.is_near_one(around) {

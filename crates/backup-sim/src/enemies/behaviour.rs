@@ -51,6 +51,8 @@ const WEAKENS: [u16; 3] = [100, 75, 50];
 /// How much further a blow lands than where it begins, in metres: stepping back in time
 /// helps, and one step does not.
 pub(super) const LUNGES: f32 = 0.35;
+/// So much less likely a shot hits somebody of whom there is no more to see than their head.
+const ONLY_HEAD: f32 = 0.25;
 /// It goes to the nearest to its player of so many places to look for them.
 const LOOKS_IN: u32 = 5;
 /// After so many footsteps whoever came with a wave has looked for long enough, and goes to the player.
@@ -220,7 +222,7 @@ impl Enemy {
         }
         let blow = match self.kind.stalks {
             Some(stalks) => self.stalk_on(&stalks, around, &whom, events),
-            None => self.act(around, &whom, events),
+            None => self.act(around, &whom, is_hit, events),
         };
         self.velocity = (self.position - before) * (1.0 / STEP);
         self.sets_posture(around, &whom);
@@ -228,13 +230,20 @@ impl Enemy {
     }
 
     /// One step of whoever does not hunt.
-    fn act(&mut self, around: &mut Around, whom: &Whom, events: &mut Events) -> Option<Blow> {
+    fn act(
+        &mut self,
+        around: &mut Around,
+        whom: &Whom,
+        is_hit: bool,
+        events: &mut Events,
+    ) -> Option<Blow> {
         let at = self.position;
         let who = self.number;
         let did = |did| Event::Enemy { who, at, did };
         let is_told = self.is_flood || self.kind.tracks && self.is_at_home(whom.position);
         // Whoever is hit knows of it, however quiet the shot was.
-        let is_told = !whom.is_dead && (whom.is_player() && is_told || self.flinching > 0);
+        let is_told =
+            !whom.is_dead && (whom.is_player() && is_told || is_hit || self.flinching > 0);
         let (sees, hears) = (
             self.sees(around, whom),
             is_told || !whom.is_dead && self.hears(whom, events),
@@ -299,7 +308,9 @@ impl Enemy {
                     self.goal = self.within_reach_of_home(whom.position);
                 }
                 let away = (whom.position - self.position).length();
-                let is_near = sees && away <= self.kind.attack.reach;
+                let is_near = sees
+                    && away <= self.kind.attack.reach
+                    && (self.kind.attack.hits.is_none() || self.aims_at(around, whom).is_some());
                 if self.stamps(around, whom) {
                     events.push(did(Did::Reared));
                     self.become_(Mood::Rearing);
@@ -502,6 +513,14 @@ impl Enemy {
         met.is_some_and(|(who, ..)| !whom.is_number(who) && !friends.is_against(self, who))
     }
 
+    /// What of somebody it can hit from where it holds its gun: their chest, or no more than their head.
+    fn aims_at(&self, around: &Around, whom: &Whom) -> Option<Vec3> {
+        let from = self.muzzle();
+        [whom.chest, whom.eye]
+            .into_iter()
+            .find(|at| around.level.is_seen_by_enemies(from, *at))
+    }
+
     /// Shoot at a player who can be seen.
     fn shoot(
         &self,
@@ -517,19 +536,31 @@ impl Enemy {
             }
         };
         let from = self.muzzle();
-        let to = whom.chest - from;
-        let mut chance = self.good(to.length(), whom);
+        let aim = self.aims_at(around, whom);
+        let to = aim.unwrap_or(whom.chest) - from;
+        let is_head = aim.is_some_and(|at| at != whom.chest);
+        let mut chance = match aim {
+            Some(_) => self.good(to.length(), whom),
+            None => 0.0,
+        };
+        if is_head {
+            chance *= ONLY_HEAD;
+        }
         if whom.velocity.length() > 1.0 {
             chance *= 0.5;
         }
         if (rng.below(100) as f32) < chance {
             // Somebody may have walked into it since.
             let is_caught = (around.friends).is_in_the_way(self, whom, from, to);
-            trace(events, from, whom.chest);
+            trace(events, from, from + to);
             if is_caught {
                 return None;
             }
-            return Some(self.wound(rng));
+            let mut blow = self.wound(rng);
+            if is_head {
+                blow.region = Region::Head;
+            }
+            return Some(blow);
         }
         let ahead = to.normalized();
         let stray = Stray {
@@ -676,12 +707,12 @@ impl Enemy {
     }
 
     /// The place that it does not leave, if it has one.
-    fn home(&self) -> Option<Vec3> {
+    pub(super) fn home(&self) -> Option<Vec3> {
         self.stalk.post.filter(|_| self.kind.keeps > 0)
     }
 
     /// Whether somebody there is near enough to its own place to go for.
-    fn is_at_home(&self, at: Vec3) -> bool {
+    pub(super) fn is_at_home(&self, at: Vec3) -> bool {
         let keeps = f32::from(self.kind.keeps);
         self.home().is_none_or(|home| (at - home).length() <= keeps)
     }

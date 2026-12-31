@@ -20,6 +20,9 @@ const SPREADS: f32 = 16.0;
 const APART: f32 = 4.5;
 /// How far they go for cover, in metres.
 const COVER: f32 = 12.0;
+/// For so many steps they do not think of shooting on the way there.
+const GETS_THERE: u16 = (STEP_RATE * 5 / 2) as u16;
+const GETS_AWAY: u32 = 50;
 /// So many places they think of.
 const THOUGHT: usize = 14;
 /// How long they stay behind cover, and how long they watch from a place, in steps.
@@ -227,7 +230,9 @@ impl Enemy {
                 }
             }
             Mood::Hunting | Mood::Stalking => {
-                let is_enough = away < CLOSE || is_time && rng.below(100) < ENOUGH;
+                // Whoever has been hit gets behind something first.
+                let is_enough =
+                    away < CLOSE && self.drill.waits == 0 || is_time && rng.below(100) < ENOUGH;
                 let is_enough = is_enough && !self.pushes(around, whom, away);
                 if is_in_reach && is_enough && !self.is_blocked(around, whom) {
                     return self.take_aim(events);
@@ -364,6 +369,12 @@ impl Enemy {
         }) {
             Some(at) => {
                 self.goal = at;
+                // Every other time they fire back from where they are as soon as they can.
+                self.drill.waits = if rng.below(100) < GETS_AWAY {
+                    GETS_THERE
+                } else {
+                    0
+                };
                 self.become_(Mood::Hunting);
             }
             None => self.spread(around, rng),

@@ -26,6 +26,8 @@ const TRIED: usize = 24;
 /// So near to their own place whoever holds one appears, and not as near to a player as this, in metres.
 const NEAR: f32 = 12.0;
 const AWAY: f32 = 15.0;
+/// So much further than they themselves their guards go, in metres.
+const STANDS_BY: f32 = 10.0;
 
 const UP: Vec3 = Vec3::new(0.0, 1.6, 0.0);
 
@@ -115,6 +117,10 @@ impl Raid {
         boss.first =
             self.in_waves() + super::MOST_OF_FLOOD + self.roamers.who.len() + self.elites.who.len();
         assert!(boss.first + boss.many() <= MOST_ENEMIES, "too many enemies");
+        if let (Place::At(at), Some(first)) = (boss.place, boss.who.first()) {
+            // That is theirs then, and no way out opens there.
+            self.level.guarded = Some((at, f32::from(first.keeps) + STANDS_BY));
+        }
         self.boss = boss;
         self.state.returns = Some(Returns::default());
         if self.boss.roams() {

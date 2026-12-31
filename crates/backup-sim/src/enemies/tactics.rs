@@ -37,7 +37,7 @@ pub(super) struct Drill {
     /// For how many steps they stay there.
     stays: u16,
     /// Steps until they think of it again.
-    waits: u16,
+    pub(super) waits: u16,
     /// They go to where they have heard somebody, and have not seen them there.
     pub(super) by_ear: bool,
 }
@@ -59,6 +59,12 @@ const LOOKS_OUT: u16 = 70;
 const WARY: u32 = 12;
 /// If there was nothing they think of it again after so many.
 const AGAIN: u16 = (STEP_RATE * 2) as u16;
+/// Whoever holds a place and is shot at from where they cannot do anything about it looks further for that, in
+/// metres, and stays longer. Else they get behind something only every so many steps: the others are there to
+/// be hidden behind.
+const FURTHER: f32 = 14.0;
+const SITS: [u16; 2] = [(STEP_RATE * 6) as u16, (STEP_RATE * 10) as u16];
+const PROUD: u16 = (STEP_RATE * 12) as u16;
 /// The fastest that anybody runs from one place to the next, in metres a second, and how far it has to be.
 const FASTEST: f32 = 5.0;
 const FAR: f32 = 3.5;
@@ -230,19 +236,36 @@ impl Enemy {
         around.level.is_seen_by_enemies(head, eye)
     }
 
+    /// Whether somebody there sees any of it: whoever is large sticks out at the sides.
+    fn sticks_out(&self, around: &Around, eye: Vec3, there: Vec3) -> bool {
+        let aside = eye - there;
+        let aside = Vec3::new(-aside.z, 0.0, aside.x).normalized() * self.kind.body.half_width;
+        let parts = [0.25, 0.6, 0.95].map(|part| Vec3::new(0.0, self.kind.eyes * part, 0.0));
+        let mut all = parts
+            .into_iter()
+            .flat_map(|up| [there + up, there + up + aside, there + up - aside]);
+        all.any(|at| around.level.is_seen_by_enemies(at, eye))
+    }
+
     /// The nearest place it thinks of where whoever it is after does not see it. That can be right behind
     /// what it stands at.
     fn finds_cover(&self, around: &Around, whom: &Whom, rng: &mut Rng) -> Option<Vec3> {
-        if !self.is_open_to(around, whom.eye, self.position) {
+        let holds = self.kind.keeps > 0;
+        let shows = |at: Vec3| match holds {
+            true => self.sticks_out(around, whom.eye, at),
+            false => self.is_open_to(around, whom.eye, at),
+        };
+        if !shows(self.position) {
             return Some(self.position);
         }
+        let around_it = if holds { FURTHER } else { AROUND };
         let far = |at: &Vec3| (*at - self.position).length();
         let places = (0..THOUGHT).filter_map(|_| {
-            let at = around.paths.anywhere_near(self.position, AROUND, rng)?;
+            let at = around.paths.anywhere_near(self.position, around_it, rng)?;
             let fits = (at - whom.position).length() > CLOSE
                 && self.within_reach_of_home(at) == at
                 && !self.kind.body.is_stuck(around.level, at)
-                && !self.is_open_to(around, whom.eye, at);
+                && !shows(at);
             fits.then_some(at)
         });
         places.min_by(|a, b| far(a).total_cmp(&far(b)))
@@ -278,8 +301,9 @@ impl Enemy {
                     true => self.kind.attack.reload.max(self.drill.stays),
                     false => self.drill.stays,
                 };
-                let is_found = self.since > self.kind.startled
-                    && (self.sees(around, whom) || self.hears_busy(whom));
+                let is_found = is_hit
+                    || self.since > self.kind.startled
+                        && (self.sees(around, whom) || self.hears_busy(whom));
                 if self.since < stays && (loads || !is_found) {
                     return true;
                 }
@@ -288,6 +312,7 @@ impl Enemy {
                 }
                 // It gets up, and shoots from there if it can. If not, it goes to where they were.
                 self.goal = self.within_reach_of_home(self.drill.last);
+                self.drill.waits = if self.kind.keeps > 0 { PROUD } else { 0 };
                 self.become_(Mood::Hunting);
                 return true;
             }
@@ -306,7 +331,19 @@ impl Enemy {
         if self.tactics() == Tactics::Clumsy {
             return self.fumbles(whom, is_hit, away, rng, events);
         }
+        // Whoever cannot get at them, or shoot back, does not stand there for them.
+        let is_calm = matches!(self.mood, Mood::Standing | Mood::Roaming | Mood::Startled);
+        let is_target = is_hit
+            && !self.is_at_home(whom.position)
+            && away > self.kind.attack.reach
+            && (is_calm || matches!(self.mood, Mood::Hunting | Mood::Recovering));
+        let place = is_target.then(|| self.finds_cover(around, whom, rng));
+        if let Some(place) = place.flatten() {
+            self.hides_at(place, whom, between(rng, SITS));
+            return true;
+        }
         let [after, once_hit] = self.tactics().hides();
+        let after = if self.kind.keeps > 0 { 0 } else { after };
         let is_free = matches!(self.mood, Mood::Hunting | Mood::Recovering);
         let is_empty = self.mood == Mood::Loading && self.since == 1;
         let has_shot = self.mood == Mood::Recovering && self.since == 1 && self.since_shot <= 2;
@@ -317,22 +354,28 @@ impl Enemy {
             _ => return false,
         };
         let has_gun = self.kind.attack.hits.is_some();
-        if !has_gun || self.drill.waits > 0 || away < CLOSE || rng.below(100) >= share {
+        let waits = self.drill.waits > 0 && !(is_empty && self.kind.keeps > 0);
+        if !has_gun || waits || away < CLOSE || rng.below(100) >= share {
             return false;
         }
         let Some(place) = self.finds_cover(around, whom, rng) else {
             self.drill.waits = AGAIN;
             return false;
         };
+        self.hides_at(place, whom, between(rng, STAYS));
+        true
+    }
+
+    /// Get there, and stay for so many steps.
+    fn hides_at(&mut self, place: Vec3, whom: &Whom, stays: u16) {
         self.drill.last = whom.position;
-        self.drill.stays = between(rng, STAYS);
+        self.drill.stays = stays;
         self.knows = 0;
         self.goal = place;
         self.become_(match place == self.position {
             true => Mood::Covering,
             false => Mood::Dashing,
         });
-        true
     }
 
     /// What goes wrong for whoever has never learnt it.

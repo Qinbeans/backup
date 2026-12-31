@@ -308,3 +308,89 @@ fn who_has_learnt_more_hears_better_where_a_shot_came_from_and_a_silencer_helps(
     let muffled = average(Tactics::Trained, true);
     assert!(muffled > trained * 1.8, "{muffled} and {trained}");
 }
+
+/// Shoot at them all the time, a little above their middle.
+fn shooting_at(raid: &Raid, step: u32) -> Command {
+    let one = raid.state().enemies[0].unwrap();
+    let eye = raid.state().players[0].eye();
+    let to = one.position + Vec3::new(0.0, 1.1, 0.0) - eye;
+    let flat = (to.x * to.x + to.z * to.z).sqrt();
+    Command {
+        yaw: Turn::towards(to.x, to.z).unwrap_or_default(),
+        pitch: Turn::towards(to.y, -flat).unwrap_or_default(),
+        aiming: true,
+        fire: step % 12 == 0,
+        ..Command::default()
+    }
+}
+
+/// Somebody with no more than their hands, who holds a place that the player is not in.
+#[test]
+fn whoever_holds_a_place_gets_out_of_the_way_of_shots_from_outside() {
+    let kind = |keeps| {
+        let mut kind = fighter(Tactics::Expert);
+        (kind.keeps, kind.wits.kneels) = (keeps, false);
+        (kind.attack.hits, kind.attack.reach) = (None, 2.0);
+        kind
+    };
+    let at = Vec3::new(20.0, 0.5, 36.0);
+    let raid = Raid::new(field(true), 3, &armed(false));
+    let raid = raid.with_enemy_at(kind(10), at, Turn::default());
+    let mut raid = raid.with_all_together();
+    let mut covering = 0;
+    for step in 0..SECOND * 20 {
+        raid.step(&shooting_at(&raid, step));
+        let one = raid.state().enemies[0].unwrap();
+        assert!((one.position - at).length() < 12.0, "{:?}", one.position);
+        covering += u32::from(one.mood == Mood::Covering);
+    }
+    // They know of it although nobody was to be seen or thrown off balance.
+    assert!(covering > SECOND * 6, "{covering}");
+}
+
+#[test]
+fn nobody_shoots_through_what_only_their_eyes_are_above() {
+    let mut level = field(false);
+    // Up to 1.5 metres, right before them, and they have to go round it.
+    level.fill([32, 1, 86], [48, 4, 87], Block::Concrete);
+    let mut shots = 0;
+    for seed in 0..4 {
+        let raid = Raid::new(level.clone(), seed, &Loadout::default());
+        let mut kind = fighter(Tactics::Trained);
+        kind.wits.kneels = false;
+        let at = Vec3::new(20.0, 0.5, 42.5);
+        let mut raid = raid.with_enemy_at(kind, at, Turn::from_degrees(180.0));
+        for _ in 0..SECOND * 20 {
+            let events = raid.step(&Command::default());
+            let is_shot =
+                |event: &Event| matches!(event, Event::Enemy { did, .. } if *did == Did::Fired);
+            if !events.iter().any(is_shot) {
+                continue;
+            }
+            let from = raid.state().enemies[0].unwrap().position + Vec3::new(0.0, 1.4, 0.0);
+            let player = raid.state().players[0];
+            let chest = player.position + Vec3::new(0.0, 1.2, 0.0);
+            let is_free = [player.eye(), chest].map(|to| raid.level().is_seen(from, to));
+            assert!(is_free.contains(&true), "{seed}: from {from:?}");
+            shots += 1;
+        }
+    }
+    assert!(shots > 20, "{shots}");
+}
+
+#[test]
+fn friends_see_who_runs_and_who_creeps_as_well() {
+    let mut raid = facing(Tactics::Expert, true, 2);
+    let mut ran = 0;
+    for _ in 0..SECOND * 30 {
+        raid.step(&Command::default());
+        let (is, seen) = (raid.state().enemies[0], raid.view(0).enemies[0]);
+        let (is, Some(seen)) = (is.unwrap(), seen) else {
+            continue;
+        };
+        assert_eq!(is.is_dashing(), seen.is_dashing());
+        assert_eq!(is.is_creeping(), seen.is_creeping());
+        ran += u32::from(is.is_dashing());
+    }
+    assert!(ran > 20, "{ran}");
+}

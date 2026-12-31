@@ -225,7 +225,7 @@ fn only_what_a_player_kills_counts_for_a_wave() {
 fn the_boss_of_a_map_stays_around_their_own_place() {
     let maps = maps::open().unwrap();
     let all = [
-        ("factory", [29.0, 1.5, 22.0]),
+        ("factory", [44.0, 1.5, 12.0]),
         ("forest", [64.0, 3.0, 57.0]),
         ("quarry", [164.0, 12.0, 172.0]),
     ];
@@ -239,6 +239,10 @@ fn the_boss_of_a_map_stays_around_their_own_place() {
             let raid = Raid::new(level, chance, &Kit::default().rules().unwrap());
             let mut raid = cast.ends(raid.with_waves(cast.waves(&kinds)), &kinds);
             let boss = cast.first_boss();
+            // No way out opens there, and nobody has to go past them.
+            assert!(raid.level().is_guarded(place), "{map}");
+            assert!(!raid.level().is_guarded(raid.level().spawn), "{map}");
+            let keeps = f32::from(kinds[boss].keeps);
             let mut far = Vec::new();
             for step in 0..STEP_RATE * 90 {
                 raid.wear(PROOF, [Armour::default(); 2]);
@@ -247,11 +251,18 @@ fn the_boss_of_a_map_stays_around_their_own_place() {
                 if let Some(one) = one.filter(|_| step % STEP_RATE == 0) {
                     far.push((one.position - place).length());
                 }
+                let guards = raid.state().enemies.iter().skip(boss + 1).take(4).flatten();
+                for one in guards.filter(|one| !one.is_dead() && step % STEP_RATE == 0) {
+                    let away = (one.position - place).length();
+                    assert!(
+                        away < keeps + 26.0,
+                        "{map} {chance}: a guard is {away} m off"
+                    );
+                }
             }
             println!("{map} {chance}: {far:.0?}");
             assert!(far.len() > 60, "{map} {chance}: nobody comes");
             assert!(far[0] < 16.0, "{map} {chance}: {far:?}");
-            let keeps = f32::from(kinds[boss].keeps);
             assert!(
                 far.iter().all(|far| *far < keeps + 12.0),
                 "{map} {chance}: {far:?}"
