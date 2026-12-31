@@ -83,6 +83,17 @@ impl Hand {
         })
     }
 
+    /// Another one that looks the same. `all` makes nodes with the same meshes.
+    pub(super) fn another(&self, all: &impl Fn(&[Mesh3D]) -> Result<Vec<Mesh3D>>) -> Result<Self> {
+        let gloved = self.gloved.as_ref();
+        let gloved = gloved.map(|(part, meshes)| anyhow::Ok((part.clone(), all(meshes)?)));
+        Ok(Self {
+            bare: all(&self.bare)?,
+            gloved: gloved.transpose()?,
+            ..*self
+        })
+    }
+
     pub fn meshes(&self) -> impl Iterator<Item = &Mesh3D> {
         let gloved = self.gloved.iter().flat_map(|(_, meshes)| meshes);
         self.bare.iter().chain(gloved)

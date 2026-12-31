@@ -16,7 +16,7 @@ use beam::{Camera3D, Color, Manager, Mesh3D};
 use super::level::{Lights, Sight, to_color};
 use super::shaders::WorldShader;
 use super::view::vector;
-use super::voxel::{MeshArrays, boxes};
+use super::voxel::{MeshArrays, nothing};
 use crate::utils::rotation::Rotation;
 pub use look::Look;
 
@@ -95,10 +95,6 @@ pub struct Floor {
 
 fn key(mesh: usize) -> String {
     format!("mesh {mesh} on the floor")
-}
-
-fn nothing() -> Result<beam::Mesh> {
-    boxes::closed(&[([0; 3], [1; 3], [0; 3])], 0.001).upload()
 }
 
 /// Those of all things that are drawn: the newest, as long as there are not too many or too many

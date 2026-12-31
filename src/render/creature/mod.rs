@@ -14,7 +14,7 @@ mod splashes;
 use std::cell::Cell;
 use std::collections::BTreeSet;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use backup_sim::STEP;
 use backup_sim::enemies::{Enemy, Mood};
 use backup_sim::explosives::Explosive;
@@ -22,7 +22,7 @@ use backup_sim::health::Region;
 use backup_sim::level::Level;
 use backup_sim::protocol::Did;
 use backup_sim::utils::vec3::Vec3;
-use beam::{Camera3D, Color, Manager, Mesh3D};
+use beam::{Camera3D, Color, Manager, Mesh, Mesh3D};
 
 use super::body::{Body, Dress, Front, Stance};
 use super::friend::Shining;
@@ -32,6 +32,7 @@ use super::level::{Lights, to_color};
 use super::shaders::WorldShader;
 use super::view::vector;
 use super::vision::{Sees, warmth};
+use super::voxel::nothing;
 use crate::content::looks::Colours;
 use crate::content::models::Placed;
 use crate::content::outfit::glows;
@@ -128,29 +129,51 @@ fn dress(npc: &Npc) -> Result<Dress> {
 }
 
 impl Creature {
-    /// `who` is its number among the enemies.
+    /// `who` is its number among the enemies. It takes much less time if there is somebody `like` it, who is
+    /// the same npc.
     pub fn new(
         who: usize,
         npc: &Npc,
+        like: Option<&Self>,
         camera: &Camera3D,
         shader: &WorldShader,
         manager: &Manager,
     ) -> Result<Self> {
-        let add = |key: String, arrays: &super::voxel::MeshArrays| -> Result<Mesh3D> {
-            let name = format!("{key} on enemy {who}");
-            let mesh = arrays.upload()?;
-            let mesh = Mesh3D::new(manager, &name, &key, mesh, vector(Vec3::ZERO));
+        let on = |key: &str, who: usize| format!("{key} on enemy {who}");
+        // If there is a mesh with this key already, that is taken, and not this one.
+        let node = |key: &str, mesh: Mesh| {
+            let mesh = Mesh3D::new(manager, &on(key, who), key, mesh, vector(Vec3::ZERO));
             mesh.set_shader(&shader.shader);
             mesh.set_active(false);
             camera.add(&mesh);
-            Ok(mesh)
+            mesh
         };
-        let body = Body::new(dress(npc)?, None, &add)?;
+        let body = match like {
+            Some(like) => {
+                let end = on("", like.who);
+                like.body.another(&|mesh| {
+                    let name = mesh.get_name();
+                    let key = name.strip_suffix(&end).context("a mesh without a key")?;
+                    Ok(node(key, nothing()?))
+                })?
+            }
+            None => Body::new(dress(npc)?, None, &|key, arrays| {
+                Ok(node(&key, arrays.upload()?))
+            })?,
+        };
         let name = format!("enemy {who}");
         let flash = || Flash::new(&name, FIRE, camera, shader, manager);
-        let muzzle = npc.fires()?.map(|carried| -> Result<Muzzle> {
-            let mut front = Front::of(&carried)?;
-            front.muzzle = front.muzzle * npc.gun_size;
+        let front = match like {
+            Some(like) => like.muzzle.as_ref().map(|muzzle| muzzle.front.clone()),
+            None => {
+                let front = npc.fires()?.map(|carried| Front::of(&carried));
+                front.transpose()?.map(|front| Front {
+                    muzzle: front.muzzle * npc.gun_size,
+                    ..front
+                })
+            }
+        };
+        let muzzle = front.map(|front| -> Result<Muzzle> {
             Ok(Muzzle {
                 front,
                 flash: flash()?,

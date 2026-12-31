@@ -101,7 +101,13 @@ impl Loading {
                         .unwrap_or_else(|why| std::panic::resume_unwind(why));
                     self.state = State::Adding(Box::new(Adding::new(stage, prepared?)?));
                 }
-                State::Adding(adding) if adding.left() > 0 => adding.step(stage)?,
+                State::Adding(adding) if adding.left() > 0 => {
+                    // Something can be drawn while a part of the level is still worked out.
+                    if !adding.prepared.building.is_ready() {
+                        return Ok(None);
+                    }
+                    adding.step(stage)?;
+                }
                 State::Adding(adding) => {
                     // The others may still be at it.
                     let live = adding.prepared.raid.live();
@@ -267,8 +273,11 @@ impl Adding {
         let who = self.creatures.len();
         if let Some(cast) = cast.as_ref().filter(|cast| who < cast.most()) {
             let npc = cast.npc(who);
-            self.creatures
-                .push(Creature::new(who, npc, camera, shader, manager)?);
+            let mut others = (0..).zip(&self.creatures);
+            let like = others.find(|(other, _)| cast.npc(*other).id == npc.id);
+            let like = like.map(|(_, creature)| creature);
+            let creature = Creature::new(who, npc, like, camera, shader, manager)?;
+            self.creatures.push(creature);
             return Ok(());
         }
         if let Some((who, one)) = friends.get(self.friends.len()) {

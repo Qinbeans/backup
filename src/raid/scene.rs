@@ -418,7 +418,7 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
     }
     // What is drawn can be made while the rules learn the ways. A copy shares what is in it.
     let drawn = {
-        let (level, air) = (room.clone(), air);
+        let (level, air) = (Arc::new(room.clone()), air);
         let work = thread::Builder::new().name("building".into());
         work.spawn(move || {
             let lights = Arc::new(Lights::of(&level, &air));
@@ -2593,7 +2593,8 @@ impl SceneBehavior for Playing {
 
     fn on_exit(&mut self, _: &Scene, manager: &Manager) {
         manager.set_mouse_captured(false);
-        if let Err(error) = self.floor.free_all(manager) {
+        let freed = self.floor.free_all(manager);
+        if let Err(error) = freed.and_then(|()| self.shown.free(manager)) {
             self.stage.fail(error);
         }
         // The menu is drawn with the same shader.

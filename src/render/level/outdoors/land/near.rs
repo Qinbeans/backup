@@ -44,7 +44,7 @@ pub fn square(level: &Level, lights: &Lights, [from_x, from_z]: Square) -> Meshe
             ground::column(&mut faces, level, [x, z]);
         }
     }
-    meshes
+    meshes.joined()
 }
 
 struct Slot {
@@ -208,6 +208,12 @@ impl Near {
         slot.square = Some(square);
         slot.is_shown = false;
         Ok(())
+    }
+
+    /// Every node that has something in it. Each has the name of its mesh.
+    pub fn nodes(&self) -> impl Iterator<Item = &Mesh3D> {
+        let there = self.slots.iter().filter(|slot| slot.used > 0);
+        there.flat_map(|slot| slot.nodes.iter().map(|(_, node)| node))
     }
 
     /// Draw what can be seen from now on.

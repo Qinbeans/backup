@@ -65,7 +65,7 @@ pub fn beyond(level: &Level, lights: &Lights) -> Vec<Meshes> {
                 trees::add(faces, &Tree { kind, foot, size });
             }
         }
-        meshes
+        meshes.joined()
     };
     all.map(part).collect()
 }
