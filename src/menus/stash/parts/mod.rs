@@ -21,6 +21,7 @@ use marks::Marks;
 use rails::Rails;
 
 use super::drag::Subject;
+use super::goggles;
 use super::inspect::voxel;
 use super::layout::{self, Area};
 use super::pictures::Shown;
@@ -154,6 +155,8 @@ pub struct Parts {
     is_closely: bool,
     /// Where what is for a rail is marked.
     marks_on: Marks,
+    /// What is wrong with its sight, which is said under the gun.
+    warns: Option<String>,
 }
 
 /// How the window is laid out.
@@ -264,6 +267,7 @@ impl Parts {
             known: None,
             is_closely: false,
             marks_on: Marks::default(),
+            warns: None,
         }
     }
 
@@ -291,6 +295,9 @@ impl Parts {
             .known
             .as_ref()
             .is_some_and(|(.., stash)| *stash == locker.stash);
+        if !is_same {
+            self.warns = goggles::warns(locker, self.gun);
+        }
         // The gunbench knows its rails already.
         if !is_same && !self.shape.is_bench {
             match Rails::of(locker, self.gun) {

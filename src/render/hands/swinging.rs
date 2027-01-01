@@ -244,6 +244,7 @@ mod tests {
             aside: 0.0,
             setting: 0,
             aiming: false,
+            goggled: 0.0,
             moved: Vec3::ZERO,
             off: [0.0; 2],
             raised,

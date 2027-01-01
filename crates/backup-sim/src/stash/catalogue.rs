@@ -142,7 +142,8 @@ pub struct Item {
     /// How many positions the selector and the sight of a gun were turned on, and 1 if its stock is
     /// set the other way than it comes. It keeps that from one raid to the next.
     pub dials: [u8; 3],
-    /// The slot of a rail that it is clamped into, while it is on a gun.
+    /// The slot of a rail that it is clamped into, while it is on a gun. Of a section of rail it is the
+    /// rearmost hole that it is bolted into, and what is on the section has its slots counted from that.
     pub slot: Option<u8>,
 }
 

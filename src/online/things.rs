@@ -402,6 +402,25 @@ pub fn like_real_ones(
     made: &BTreeSet<String>,
     catalogue: &Catalogue,
 ) -> Result<(Vec<Thing>, u32)> {
+    put_together_again(things, made, Gives::All, catalogue)
+}
+
+/// These things as they are since parts are in the slots of rails: whoever has something where there are only
+/// holes is given the section of rail for it, and nothing else. It can be done twice as well.
+pub fn on_rails(
+    things: &[Thing],
+    made: &BTreeSet<String>,
+    catalogue: &Catalogue,
+) -> Result<(Vec<Thing>, u32)> {
+    put_together_again(things, made, Gives::Rails, catalogue)
+}
+
+fn put_together_again(
+    things: &[Thing],
+    made: &BTreeSet<String>,
+    gives: Gives,
+    catalogue: &Catalogue,
+) -> Result<(Vec<Thing>, u32)> {
     let read = |part: &Part| {
         let kind = present_name(part.kind.clone());
         item(&kind, part.count, part.rounds.as_ref(), catalogue)
@@ -413,7 +432,7 @@ pub fn like_real_ones(
         let on = thing.on.iter();
         let on = on.map(|(name, on)| Ok((name.clone(), read(on)?)));
         let on = on.collect::<Result<Vec<_>>>()?;
-        off.extend(fitting::take_over(&mut all, id, on, Gives::All, catalogue)?);
+        off.extend(fitting::take_over(&mut all, id, on, gives, catalogue)?);
     }
     let owed = fitting::lay_down(&mut all, off, catalogue);
     Ok((of_stash(&all, catalogue, |_| true), owed))

@@ -324,4 +324,18 @@ mod tests {
             assert_eq!(read.err(), Some(Wrong::OtherVersion), "{format}");
         }
     }
+
+    /// Also a section of rail, whose slot is a hole.
+    #[test]
+    fn what_is_on_a_gun_is_read_in_its_slots() {
+        let of = |place: &str, on: &str| (place.to_owned(), on.to_owned());
+        let carried = Gun {
+            name: "weapons/rifle".into(),
+            fitted: vec![of("left", "items/torch"), of("left_mount", "items/rail")],
+            slots: vec![("left".into(), 6), ("left_mount".into(), 3)],
+        };
+        let mut bytes = Vec::new();
+        gun(&mut bytes, Some(&carried));
+        assert_eq!(read_gun(&mut Reader::new(&bytes)).unwrap(), Some(carried));
+    }
 }

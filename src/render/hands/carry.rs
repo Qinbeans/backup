@@ -160,6 +160,8 @@ pub struct Moment {
     pub setting: u8,
     /// It is on its way up to the eye.
     pub aiming: bool,
+    /// How far goggles are down before the eyes, from 0 to 1.
+    pub goggled: f32,
     /// How far from there it is by walking and breathing, in metres.
     pub moved: Vec3,
     /// How many degrees up and to the right injuries turn it.
@@ -469,7 +471,8 @@ fn wanted(plan: &Plan, now: &Moment, stance: Stance) -> Placed {
     let [swinging, rolling] = plan.on_the_way;
     let (aside, over) = (eased(now.aside), eased(now.canted));
     let detour = swinging * arc(aside) * (1.0 - over) + rolling * arc(over);
-    let at_eye = at_eye + detour;
+    let ahead = plan.for_goggles(aside, over) * now.goggled;
+    let at_eye = at_eye + detour - Vec3::new(0.0, 0.0, ahead);
     let by = plan.at_hip.lerp(at_eye, near);
     let ready = Placed {
         turn: Rotation::about(2, leaning),

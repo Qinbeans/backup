@@ -9,7 +9,11 @@ use super::rails::{Line, Rails, clamped};
 use crate::storage::stash::Locker;
 
 /// The sides whose rails are seen in one line as the gun is seen first.
-const IN_LINE: [&[Side]; 3] = [&[Side::Top], &[Side::Below], &[Side::Left, Side::Right]];
+const IN_LINE: [&[Side]; 3] = [
+    &[Side::Top],
+    &[Side::Below, Side::LowerHoles],
+    &[Side::Left, Side::Right, Side::LeftHoles, Side::RightHoles],
+];
 
 /// The middle of each of so many equal stretches of these slots.
 fn spread(slots: &[u8], many: usize) -> impl Iterator<Item = u8> + '_ {

@@ -33,8 +33,10 @@ const ZOOMED: f32 = 1.4;
 const NEAR: f32 = 9.0;
 /// So far the pointer goes with the button down until a part comes along.
 const PULL: f32 = 3.0;
-/// A part snaps to a good spot that is so near, and goes back from so far beside the rail.
+/// A part snaps to a good spot that is so near, but so many slots at most, or the mouse would never get it
+/// into those beside that. It goes back from so far beside the rail.
 const SNAPS: f32 = 5.0;
+const SNAPS_OVER: f32 = 0.8;
 const BESIDE: f32 = 75.0;
 /// How far from the rail a part is held, for its ghost to be seen.
 const LIFTED: f32 = 16.0;
@@ -63,8 +65,8 @@ pub struct Ghost {
     pub slot: u8,
     /// Why it cannot.
     pub why: Option<Why>,
-    /// Whether goggles go up when one aims through it there.
-    pub lifts_goggles: bool,
+    /// Whether goggles go up when one aims through it there. None if it is nothing to look through.
+    pub lifts_goggles: Option<bool>,
 }
 
 /// What is done at a rail.
@@ -165,20 +167,34 @@ impl Gunbench {
     /// The rail that one has zoomed in on.
     pub(super) fn offers(&self) -> Option<&Line> {
         let parts = self.parts.as_ref().filter(|_| self.placing.is_none())?;
+        let on = self.on_rails();
         // What is chosen says which one is meant, from however far it is seen.
         if let Some(side) = parts.chosen_place().and_then(|at| self.side_of(at)) {
-            return self.rails.on(side);
+            return self.rails.on(side).filter(|line| is_of_use(line, &on));
         }
         if parts.nearer() < ZOOMED {
-            return None;
+            // Nobody would know that a section can go elsewhere, so that is there from the start.
+            let section = on.iter().find(|part| part.side.is_holes())?;
+            return self.rails.on(section.side);
         }
         let near = self.near.and_then(|side| self.rails.on(side));
         let side = || {
             let room = parts.room();
             let middle = (room.x + room.wide / 2.0, room.y + room.high / 2.0);
-            self.rails.on(self.rails.near(parts, middle, f32::MAX)?)
+            let wanted = |line: &Line| is_of_use(line, &on);
+            self.rails
+                .on(self.rails.near(parts, middle, f32::MAX, wanted)?)
         };
-        near.filter(|line| line.is_seen(parts)).or_else(side)
+        let near = near.filter(|line| line.is_seen(parts) && is_of_use(line, &on));
+        near.or_else(side)
+    }
+
+    /// Whether the chosen place is one for a section of rail, with nothing there yet.
+    pub(super) fn waits_for_a_section(&self) -> bool {
+        let at = self.parts.as_ref().and_then(Parts::chosen_place);
+        let side = at.and_then(|at| self.side_of(at));
+        let is_empty = |at| self.on_rails().iter().all(|part| Some(part.at) != at);
+        side.is_some_and(Side::is_holes) && is_empty(at)
     }
 
     /// The side that a place is on, if it is for a rail.
@@ -214,7 +230,9 @@ impl Gunbench {
     pub(super) fn points_at(&self, pointer: (f32, f32)) -> Option<&Line> {
         let parts = self.parts.as_ref()?;
         let is_free = parts.room().holds(pointer) && parts.pointed(pointer).is_none();
-        let side = is_free.then(|| self.rails.near(parts, pointer, NEAR))??;
+        let on = is_free.then(|| self.on_rails())?;
+        let wanted = |line: &Line| is_of_use(line, &on);
+        let side = self.rails.near(parts, pointer, NEAR, wanted)?;
         self.rails.on(side)
     }
 
@@ -225,7 +243,10 @@ impl Gunbench {
         };
         if input.wheel != 0.0 && parts.room().holds(input.pointer) {
             let most = 3.0 * NEAR;
-            self.near = self.rails.near(parts, input.pointer, most).or(self.near);
+            let on = self.on_rails();
+            let wanted = |line: &Line| is_of_use(line, &on);
+            let near = self.rails.near(parts, input.pointer, most, wanted);
+            self.near = near.or(self.near);
         }
         let on_button = input.click && begins(parts).holds(input.pointer);
         let side = match self.offers() {
@@ -279,9 +300,9 @@ impl Gunbench {
         let yaw = if is_from_left { 90.0 } else { -90.0 };
         let from = match side {
             Side::Top => (yaw, -10.0),
-            Side::Below => (yaw, 10.0),
-            Side::Right => (-90.0, -4.0),
-            Side::Left => (90.0, -4.0),
+            Side::Below | Side::LowerHoles => (yaw, 10.0),
+            Side::Right | Side::RightHoles => (-90.0, -4.0),
+            Side::Left | Side::LeftHoles => (90.0, -4.0),
         };
         parts.face(from, ends);
     }
@@ -302,19 +323,20 @@ impl Gunbench {
             self.grabs = None;
         } else if (from.0 - input.pointer.0).hypot(from.1 - input.pointer.1) > PULL {
             self.grabs = None;
-            self.take(at);
+            self.take(at, None);
         }
     }
 
-    /// Take hold of a part on a rail, wherever it is pulled from.
-    pub(super) fn take(&mut self, at: u8) {
+    /// Take hold of a part on a rail. Pulled `from` a point it stays in its slot until the pointer goes on,
+    /// however the gun is turned for it. Without that it is where the pointer is.
+    pub(super) fn take(&mut self, at: u8, from: Option<(f32, f32)>) {
         let on = self.on_rails();
         let Some(part) = on.iter().find(|part| part.at == at) else {
             return;
         };
         self.place_on(part.side, Some(at));
         if let Some(placing) = &mut self.placing {
-            placing.held = Some(Held { at, from: None });
+            placing.held = Some(Held { at, from });
         }
     }
 
@@ -384,7 +406,8 @@ impl Gunbench {
             if let Some(placing) = &mut self.placing {
                 placing.held = Some(Held { at, from });
             }
-        } else if let Some(side) = self.rails.near(parts, input.pointer, NEAR)
+        } else if let Some(side) =
+            (self.rails).near(parts, input.pointer, NEAR, |line| is_of_use(line, &on))
             && side != placing.side
         {
             self.choose_at(side, None);
@@ -446,7 +469,7 @@ impl Gunbench {
                 placing.ghost = (!is_back).then_some(Ghost {
                     slot,
                     why,
-                    lifts_goggles: false,
+                    lifts_goggles: None,
                 });
                 return;
             }
@@ -548,6 +571,13 @@ impl Gunbench {
 
     /// The part that is moved with the gun that it is on, and where it and its ghost are seen.
     pub(super) fn moved(&self) -> Option<(carried::Wanted, Option<Moved>)> {
+        if self.placing.is_none() {
+            // What is chosen may be pulled next, and it is ready for that then.
+            let (parts, draft, gun) = self.seen()?;
+            let at = parts.chosen_place()?;
+            let part = self.on_rails().into_iter().find(|part| part.at == at)?;
+            return Some(((Shown::of(gun, &draft.after)?, part.place), None));
+        }
         let (part, (parts, draft, gun)) = self.moves().zip(self.seen())?;
         let wanted = (Shown::of(gun, &draft.after)?, part.place.clone());
         let placing = self.placing.as_ref()?;
@@ -559,7 +589,7 @@ impl Gunbench {
         let ghost = placing.ghost.as_ref();
         let slot = ghost.map_or(part.slot, |ghost| ghost.slot);
         let held = placing.by.map_or(Vec3::ZERO, |(right, down)| {
-            let up = if part.side == Side::Below {
+            let up = if part.side.rail() == Side::Below {
                 LIFTED
             } else {
                 -LIFTED
@@ -574,6 +604,11 @@ impl Gunbench {
         };
         Some((wanted, Some(moved)))
     }
+}
+
+/// Without a section in them there is nothing to do at holes.
+fn is_of_use(line: &Line, on: &[Clamped]) -> bool {
+    !line.side.is_holes() || on.iter().any(|part| part.side == line.side)
 }
 
 /// The slot that something held there snaps to. None if that is nowhere near the rail.
@@ -596,7 +631,9 @@ fn snapped(parts: &Parts, line: &Line, good: &[Good], (x, y): (f32, f32)) -> Opt
         slots.filter_map(off).min_by(|a, b| a.1.total_cmp(&b.1))
     };
     let good = least(&mut good.iter().map(|good| good.slot));
-    let good = good.filter(|(_, off)| *off <= SNAPS);
+    let (first, last) = (line.slots.first()?, line.slots.last()?);
+    let apart = long / f32::from((last - first).max(1));
+    let good = good.filter(|(_, off)| *off <= SNAPS.min(apart * SNAPS_OVER));
     good.or_else(|| least(&mut line.known()))
         .map(|(slot, _)| slot)
 }

@@ -1343,8 +1343,13 @@ flowchart LR
 - **A rail is a row of slots**, one every 10 mm. A part takes as many as it is long, and as many parts go on as there is room for. What
   each does to the gun only counts once of its kind, but everything weighs.
 - **Handguards with holes** (Em-lock, Keymood) have no rail until a section of it is bolted on.
-- **The gun stays at the shoulder**, so a sight further ahead is further from the eye. Goggles that are down go up by themselves while
-  one aims through a sight that has no room for them in front of the eye, and stay down for all others.
+- **The gun stays at the shoulder**, so a sight further ahead is further from the eye. Real scopes are made for an
+  eye 84 to 102 mm behind them, so the gunbench puts none closer than 82 mm, and says so of one that is. Without goggles the eye gets close to a
+  scope wherever it is. With goggles down the head stays back, at most 3 cm further than usual, and looks through the
+  scope from behind them: its glass is smaller, and shows what the goggles show. They need 13 cm. A short scope has those in its
+  usual slot on every gun, a long one a few slots further ahead. If a sight is too close, goggles go up by themselves while one
+  aims, and the game says why. Who has only one tube takes the other eye then. The details of a gun and the
+  ghost at the gunbench tell whether they fit, and how many slots are missing.
 - **The other hand holds the grip wherever it is**, and only as far ahead as an arm gets.
 - **Whoever had parts from before this** has all of them still. A part on a gun became the version for that gun, and got what
   it needs. What goes nowhere on that gun any more lies in the stash, and if that is full and so are the bag and the vest,

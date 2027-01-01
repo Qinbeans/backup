@@ -9,6 +9,7 @@ mod details;
 pub mod digits;
 pub(super) mod drag;
 mod flat;
+pub mod goggles;
 pub(super) mod inspect;
 mod layer;
 pub mod layout;

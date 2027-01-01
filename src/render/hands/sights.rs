@@ -19,6 +19,7 @@ fn set(setting: u8) -> Moment {
         aside: 0.0,
         setting,
         aiming: false,
+        goggled: 0.0,
         moved: Vec3::ZERO,
         off: [0.0; 2],
         raised: 1.0,

@@ -226,6 +226,7 @@ mod tests {
             aside: 0.0,
             setting: 0,
             aiming: false,
+            goggled: 0.0,
             moved: Vec3::ZERO,
             off: [0.0; 2],
             raised: 1.0,
@@ -299,7 +300,14 @@ mod tests {
                     .map(|slot| gun.clone().in_slot(place, *slot)),
             );
         }
-        assert!(all.len() >= 40, "{}", all.len());
+        // The same on sections of rail that are in the first and the last holes, where the hand goes along.
+        let moved = all.iter().filter_map(|gun| {
+            gun.fitted.get("under_mount")?;
+            Some([0, u8::MAX].map(|hole| gun.clone().in_slot("under_mount", hole)))
+        });
+        let moved: Vec<Gun> = moved.flatten().collect();
+        assert!(moved.len() >= 20, "{}", moved.len());
+        all.extend(moved);
         let refused = std::sync::Mutex::new(Vec::new());
         each_of(&all, |gun| {
             let place = ["under_2", "under"].into_iter();

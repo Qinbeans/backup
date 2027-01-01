@@ -1,17 +1,43 @@
 //! Rails: rows of slots along a gun, in which sights, lights and grips are clamped. There is room for as
 //! many as fit beside each other.
 
-/// Where on a gun a rail is, seen by whoever holds it.
+/// Where on a gun a rail is, seen by whoever holds it. Holes in a handguard are like a rail as well: a
+/// section of rail is bolted into some of them, and that is a rail itself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Side {
     Top,
     Right,
     Left,
     Below,
+    RightHoles,
+    LeftHoles,
+    LowerHoles,
 }
 
 impl Side {
-    pub const ALL: [Self; 4] = [Self::Top, Self::Right, Self::Left, Self::Below];
+    pub const ALL: [Self; 7] = [
+        Self::Top,
+        Self::Right,
+        Self::Left,
+        Self::Below,
+        Self::RightHoles,
+        Self::LeftHoles,
+        Self::LowerHoles,
+    ];
+
+    pub fn is_holes(self) -> bool {
+        self.rail() != self
+    }
+
+    /// The side of a rail that is on a section in these holes, and of a rail that one itself.
+    pub fn rail(self) -> Self {
+        match self {
+            Self::RightHoles => Self::Right,
+            Self::LeftHoles => Self::Left,
+            Self::LowerHoles => Self::Below,
+            other => other,
+        }
+    }
 }
 
 /// Some of the slots along one side of a gun, from the rear to the front. Those of all its rails there

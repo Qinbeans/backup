@@ -383,9 +383,12 @@ impl Shape {
                 .iter()
                 .position(|(place, _, own)| !waits(place, &own.rails));
             let (place, folder, own) = left.remove(next.unwrap_or(0));
-            let own = own.turned_for(&place);
+            let mut own = own.turned_for(&place);
             shape.place_beside(&place);
-            shape.bolt(&place, folder)?;
+            let moved = shape.bolt(&place, folder, gun.slots.get(&place).copied())?;
+            for row in &mut own.rails {
+                row.moved = moved;
+            }
             if place == SIGHT && pack::Item::load(folder)?.part_of.is_some() {
                 // The gun's own stays where it is, and a rail does not lift it.
                 shape.points.extend(on_the_gun.map(|at| (SIGHT.into(), at)));
@@ -468,10 +471,10 @@ impl Shape {
             let out = if from == "left" { -x } else { x };
             match side {
                 _ if from == "under" => [x, y, z],
-                Side::Right => [out, y, z],
-                Side::Left => [-out, y, z],
+                Side::Right | Side::RightHoles => [out, y, z],
+                Side::Left | Side::LeftHoles => [-out, y, z],
                 Side::Top => [-y, out, z],
-                Side::Below => [y, -out, z],
+                Side::Below | Side::LowerHoles => [y, -out, z],
             }
         };
         for piece in &mut self.pieces {
@@ -656,6 +659,8 @@ impl Shape {
         let foot = own.point(place).context("it has no such point")?;
         let low: [f32; 3] = std::array::from_fn(|i| spot[i] - foot[i]);
         let at = low.map(|n| n.round() as i32);
+        // A part that is cut out of a gun still knows of the holes in all of it.
+        let holes = own.holes();
         let moving = own.take_moving();
         let model = own.whole();
         let replaced = self.pieces.iter().position(|piece| piece.name == place);
@@ -664,7 +669,7 @@ impl Shape {
                 let piece = &mut self.pieces[number];
                 (piece.model, piece.at) = (model, at);
                 self.rails.retain(|row| row.piece != number);
-                self.forget_sides(number, !own.holes.is_empty());
+                self.forget_sides(number, !holes.is_empty());
                 // What it replaces may have had a place for a front sight that it has not.
                 self.points
                     .retain(|name, (on, _)| *on != number || !name.starts_with(FRONT_ON));
@@ -703,7 +708,7 @@ impl Shape {
             from: at[2] as f32 + row.from,
             ..row
         }));
-        self.holes.extend(own.holes);
+        self.holes.extend(holes);
         for (name, (on, point)) in own.points {
             if name == place {
                 continue;

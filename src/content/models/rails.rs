@@ -74,6 +74,16 @@ pub struct Row {
     /// Where its rearmost slot begins, in voxels of the whole from the front to the rear.
     pub from: f32,
     pub slots: u8,
+    /// How much further ahead it is than where it goes by itself, on a section that is in other holes.
+    /// Its slots keep the numbers that they have there.
+    pub moved: f32,
+}
+
+impl Row {
+    /// Where its rearmost slot would begin if nothing were moved, which is what slots are counted by.
+    pub fn counted_from(&self) -> f32 {
+        self.from + self.moved
+    }
 }
 
 fn read(folder: &str) -> Result<File> {
@@ -97,6 +107,7 @@ pub(super) fn rows(folder: &str, pieces: &[Piece]) -> Result<Vec<Row>> {
             side: teeth.side.into(),
             from: (at + long - teeth.from) as f32,
             slots: teeth.slots,
+            moved: 0.0,
         })
     });
     rows.collect()
@@ -152,7 +163,7 @@ impl Shape {
     pub fn slots(&self, side: Side, first: f32) -> Slots {
         let rows = self.rows(side).into_iter();
         rows.fold(Slots::NONE, |all, row| {
-            all.with(Slots::row(number(first, row.from), row.slots))
+            all.with(Slots::row(number(first, row.counted_from()), row.slots))
         })
     }
 
@@ -160,7 +171,7 @@ impl Shape {
     /// in step with those of the one behind it. One beyond the ends is counted on from the nearest row,
     /// for what stands out over them.
     pub fn slot(&self, side: Side, first: f32, slot: u8) -> Option<(usize, f32)> {
-        let along = |row: &Row| i32::from(slot) - i32::from(number(first, row.from));
+        let along = |row: &Row| i32::from(slot) - i32::from(number(first, row.counted_from()));
         let beyond = |row: &Row| {
             let along = along(row);
             (-along).max(along - i32::from(row.slots) + 1).max(0)

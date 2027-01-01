@@ -5,7 +5,7 @@ use backup_sim::stash::{Id, Mount, Reach, Side, Slots};
 use backup_sim::utils::vec3::Vec3;
 
 use super::Parts;
-use crate::content::models::{self, Piece, Shape};
+use crate::content::models::{self, Piece, Shape, bolted};
 use crate::content::placeholders::looks;
 use crate::menus::stash::inspect::voxel;
 use crate::menus::stash::pictures::Shown;
@@ -18,6 +18,8 @@ const BEYOND: u8 = 4;
 const TURNED: f32 = 0.3;
 /// How many voxels a tooth is long. It begins its slot.
 const TOOTH: f32 = 2.0;
+/// Holes count as so much further from the pointer than a rail, in pixels.
+const UNDER: f32 = 3.0;
 
 /// A part that is clamped to a rail.
 #[derive(Clone, Debug)]
@@ -62,7 +64,7 @@ pub fn clamped(locker: &Locker, gun: Id) -> Vec<Clamped> {
     on.collect()
 }
 
-/// All rails on one side of a gun.
+/// All rails on one side of a gun, or the holes there.
 #[derive(Clone, Debug)]
 pub struct Line {
     pub side: Side,
@@ -76,9 +78,9 @@ impl Line {
     pub fn out(&self) -> Vec3 {
         match self.side {
             Side::Top => Vec3::new(0.0, 1.0, 0.0),
-            Side::Below => Vec3::new(0.0, -1.0, 0.0),
-            Side::Right => Vec3::new(1.0, 0.0, 0.0),
-            Side::Left => Vec3::new(-1.0, 0.0, 0.0),
+            Side::Below | Side::LowerHoles => Vec3::new(0.0, -1.0, 0.0),
+            Side::Right | Side::RightHoles => Vec3::new(1.0, 0.0, 0.0),
+            Side::Left | Side::LeftHoles => Vec3::new(-1.0, 0.0, 0.0),
         }
     }
 
@@ -103,6 +105,9 @@ impl Line {
             Side::Right => 'R',
             Side::Left => 'L',
             Side::Below => 'B',
+            Side::RightHoles | Side::LeftHoles | Side::LowerHoles => {
+                return format!("Hole {}", slot + 1);
+            }
         };
         let number = i16::from(slot) - i16::from(self.slots.first().unwrap_or(0)) + 1;
         format!("{letter}{number}")
@@ -114,13 +119,16 @@ impl Line {
             Side::Right => "Right rail",
             Side::Left => "Left rail",
             Side::Below => "Lower rail",
+            Side::RightHoles => "Right holes",
+            Side::LeftHoles => "Left holes",
+            Side::LowerHoles => "Lower holes",
         }
     }
 
     /// Whether it is seen as the gun is turned now. Above and below it is always seen from the side.
     pub fn is_seen(&self, parts: &Parts) -> bool {
         let eye = parts.eye().normalized();
-        matches!(self.side, Side::Top | Side::Below) || eye.dot(self.out()) > TURNED
+        matches!(self.side.rail(), Side::Top | Side::Below) || eye.dot(self.out()) > TURNED
     }
 
     /// The slot that is seen nearest to a point, and how far that is from there in pixels.
@@ -132,9 +140,19 @@ impl Line {
         let all = self.known().filter_map(off);
         all.min_by(|a, b| a.1.total_cmp(&b.1))
     }
+
+    /// How far its nearest slot is seen from a point, in pixels.
+    fn off(&self, parts: &Parts, (x, y): (f32, f32)) -> Option<f32> {
+        let seen = self.slots.each().filter_map(|slot| self.at(slot));
+        let off = seen.map(|at| parts.seen_at(at));
+        let off = off.map(|(a, b)| (a - x).hypot(b - y));
+        // A rail is over the holes that its section is in, and is meant first.
+        let rather = if self.side.is_holes() { UNDER } else { 0.0 };
+        off.min_by(f32::total_cmp).map(|off| off + rather)
+    }
 }
 
-/// Every side of a gun that has a rail.
+/// Every side of a gun that has a rail, or holes for a section of rail.
 #[derive(Clone, Debug, Default)]
 pub struct Rails(pub Vec<Line>);
 
@@ -152,9 +170,22 @@ impl Rails {
             None => Shape::of_gun(&gun)?,
         };
         let (large, middle) = (voxel(shape.size), shape.size.map(|n| n as f32 / 2.0));
+        let seen = |at: [f32; 3]| {
+            let [x, y, z] = std::array::from_fn(|i| (at[i] - middle[i]) * large);
+            Vec3::new(x, y, z)
+        };
         let mut lines = Vec::new();
         for side in Side::ALL {
             let slots = rail(side);
+            if let Some(mount) = bolted::mount_in(side) {
+                let holes = shape.each_hole(mount).filter(|_| !slots.is_empty());
+                lines.extend(holes.map(|holes| Line {
+                    side,
+                    slots,
+                    points: holes.into_iter().map(seen).collect(),
+                }));
+                continue;
+            }
             let Some(first) = first(&shape, side, slots) else {
                 continue;
             };
@@ -169,9 +200,7 @@ impl Rails {
                 let (piece, from) = shape.slot(side, first, slot)?;
                 let (_, face) = faces.iter().find(|(on, _)| *on == piece)?;
                 let [x, y] = (*face)?;
-                let at = [x, y, from - TOOTH / 2.0];
-                let [x, y, z] = std::array::from_fn(|i| (at[i] - middle[i]) * large);
-                Some(Vec3::new(x, y, z))
+                Some(seen([x, y, from - TOOTH / 2.0]))
             };
             let points: Option<Vec<Vec3>> = (0..=last.saturating_add(BEYOND)).map(point).collect();
             lines.extend(points.map(|points| Line {
@@ -187,10 +216,17 @@ impl Rails {
         self.0.iter().find(|line| line.side == side)
     }
 
-    /// The rail that is seen nearest to a point, if it is no further away than that.
-    pub fn near(&self, parts: &Parts, point: (f32, f32), most: f32) -> Option<Side> {
-        let seen = self.0.iter().filter(|line| line.is_seen(parts));
-        let off = seen.filter_map(|line| Some((line.side, line.nearest(parts, point)?.1)));
+    /// The rail that is seen nearest to a point, if it is no further away than that, of those wanted.
+    pub fn near(
+        &self,
+        parts: &Parts,
+        point: (f32, f32),
+        most: f32,
+        is_wanted: impl Fn(&Line) -> bool,
+    ) -> Option<Side> {
+        let seen = self.0.iter();
+        let seen = seen.filter(|line| is_wanted(line) && line.is_seen(parts));
+        let off = seen.filter_map(|line| Some((line.side, line.off(parts, point)?)));
         let near = off.filter(|(_, off)| *off <= most);
         near.min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|(side, _)| side)
@@ -201,7 +237,7 @@ impl Rails {
 /// barrel all of it is further from the front. Rows are not always in step, so the one is taken with
 /// which they have the numbers that the rules know them by.
 fn first(shape: &Shape, side: Side, slots: Slots) -> Option<f32> {
-    let rear = shape.rows(side).first()?.from;
+    let rear = shape.rows(side).first()?.counted_from();
     let wanted = rear + f32::from(slots.first()?) * models::rails::EVERY;
     let mut near = [0.0, -0.5, 0.5, -1.0, 1.0, -1.5, 1.5, -2.0, 2.0].into_iter();
     let by = near.find(|by| shape.slots(side, wanted + by) == slots);
@@ -230,15 +266,15 @@ fn face(piece: &Piece, side: Side, (from, slots): (f32, u8)) -> Option<[f32; 2]>
 /// The outermost voxels of a slice, in halves of a voxel: their edge, and the middle of them.
 fn tooth(model: &Model, side: Side, z: i32) -> Option<[i32; 2]> {
     let [wide, high, _] = model.size();
-    let (deep, along) = match side {
+    let (deep, along) = match side.rail() {
         Side::Top | Side::Below => (high, wide),
-        Side::Left | Side::Right => (wide, high),
+        _ => (wide, high),
     };
     let cell = |out: i32, along: i32| match side {
         Side::Top => [along, high - 1 - out, z],
-        Side::Below => [along, out, z],
-        Side::Left => [out, along, z],
-        Side::Right => [wide - 1 - out, along, z],
+        Side::Below | Side::LowerHoles => [along, out, z],
+        Side::Left | Side::LeftHoles => [out, along, z],
+        Side::Right | Side::RightHoles => [wide - 1 - out, along, z],
     };
     (0..deep).find_map(|out| {
         let there = |i: &i32| model.at(cell(out, *i)).is_some();
@@ -247,9 +283,9 @@ fn tooth(model: &Model, side: Side, z: i32) -> Option<[i32; 2]> {
         let middle = low + last + 1;
         Some(match side {
             Side::Top => [middle, 2 * (high - out)],
-            Side::Below => [middle, 2 * out],
-            Side::Left => [2 * out, middle],
-            Side::Right => [2 * (wide - out), middle],
+            Side::Below | Side::LowerHoles => [middle, 2 * out],
+            Side::Left | Side::LeftHoles => [2 * out, middle],
+            Side::Right | Side::RightHoles => [2 * (wide - out), middle],
         })
     })
 }

@@ -135,16 +135,21 @@ impl Gun {
         // It takes all of its models to know that, and it is asked for again and again.
         static KNOWN: Mutex<BTreeMap<Gun, f32>> = Mutex::new(BTreeMap::new());
         let known = || KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(long) = known().get(self) {
+        // Where things sit on its rails does not matter, and there are far too many ways to keep them all.
+        let gun = Gun {
+            slots: BTreeMap::new(),
+            ..self.clone()
+        };
+        if let Some(long) = known().get(&gun) {
             return Ok(*long);
         }
-        let shape = Shape::of_gun(self)?;
+        let shape = Shape::of_gun(&gun)?;
         let need = |name: &str| {
             let point = shape.point(name);
             point.with_context(|| format!("{} has no point {name}", self.folder))
         };
         let long = (need("grip")?[2] - need("muzzle")?[2]) * VOXEL;
-        known().insert(self.clone(), long);
+        known().insert(gun, long);
         Ok(long)
     }
 

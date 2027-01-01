@@ -1863,7 +1863,10 @@ pub fn catalogue() -> Result<Catalogue> {
             mounts,
             rails: rails.unwrap_or_default().all,
             reach: match thing.model.filter(|folder| folder.starts_with("items/")) {
-                Some(folder) => super::models::rails::reach(folder)?,
+                Some(folder) => match super::models::bolted::reach(folder)? {
+                    Some(holes) => Some(holes),
+                    None => super::models::rails::reach(folder)?,
+                },
                 None => None,
             },
         };

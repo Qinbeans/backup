@@ -163,7 +163,8 @@ impl Sheets {
             let mut mount = Mount::new(name, takes.collect::<Result<_>>()?);
             mount.is_needed = needed.contains(name);
             mount.is_rear = name == pack::MAGNIFIER;
-            mount.side = side(name).filter(|_| shape.is_some());
+            let side = side(name).or_else(|| bolted::side(name));
+            mount.side = side.filter(|_| shape.is_some());
             if let Some(shape) = shape {
                 if let Some((kinds, at)) = self.below(name, places, shape)? {
                     mount.terms.needs.push(kinds);
@@ -239,6 +240,8 @@ impl Sheets {
         // What is there, where it begins, and the kinds it takes, each on the one before it.
         let bare = Along::of(shape, &names);
         let mut rows = Vec::new();
+        // The holes with a section in some of them, and where that goes by itself.
+        let mut bolted_in = Vec::new();
         let mut next = vec![(bare, Vec::new())];
         while let Some((along, needs)) = next.pop() {
             for (place, at) in &along.spots {
@@ -252,12 +255,21 @@ impl Sheets {
                         continue;
                     };
                     let mut at = *at;
-                    if bolted::carries(place).is_some() {
+                    let mut needs: Vec<(String, String)> = needs.clone();
+                    needs.push((place.clone(), fitted_kind(id)?.into()));
+                    if let Some(side) = bolted::side(place) {
                         let takes = bolted::takes(&pack::Item::folder(id)?)?;
                         let takes = takes.filter(|takes| takes.fit(&along.holes, place));
                         let Some(takes) = takes else { continue };
                         let spot = |name: &str| along.spots.get(name).copied();
-                        at = bolted::place(place, &takes, spot)?;
+                        let there = bolted::place(place, &takes, None, spot)?;
+                        at = there.at;
+                        bolted_in.push(Rail {
+                            side,
+                            slots: Slots::row(0, along.holes[place].1),
+                            terms: with(&needs),
+                            usual: BTreeMap::from([(place.clone(), there.hole)]),
+                        });
                     }
                     let by = at - foot;
                     let spots = part.spots.iter().filter(|(name, _)| *name != place);
@@ -271,8 +283,6 @@ impl Sheets {
                             .map(|&(s, at, n)| (s, at + by, n))
                             .collect(),
                     };
-                    let mut needs: Vec<(String, String)> = needs.clone();
-                    needs.push((place.clone(), fitted_kind(id)?.into()));
                     next.push((on_it, needs));
                 }
             }
@@ -283,8 +293,16 @@ impl Sheets {
             let rearmost = first.entry(side).or_insert(from);
             *rearmost = rearmost.max(from);
         }
-        let mut all = Vec::new();
+        let mut all = bolted_in;
         for (along, needs) in rows {
+            all.extend(along.holes.iter().filter_map(|(mount, (_, many))| {
+                Some(Rail {
+                    side: bolted::side(mount)?,
+                    slots: Slots::row(0, *many),
+                    terms: with(&needs),
+                    usual: BTreeMap::new(),
+                })
+            }));
             for &(on, from, many) in &along.rows {
                 let count = |at: f32| rails::number(first[&on], at);
                 let usual = along
@@ -294,11 +312,7 @@ impl Sheets {
                 all.push(Rail {
                     side: on,
                     slots: Slots::row(count(from), many),
-                    terms: Terms {
-                        needs: needs.iter().map(|(_, kind)| vec![kind.clone()]).collect(),
-                        at: needs.iter().map(|(at, _)| at.clone()).collect(),
-                        not_with: Vec::new(),
-                    },
+                    terms: with(&needs),
                     usual: {
                         let all = usual.map(|(name, at)| (name.clone(), count(*at)));
                         let mut all: BTreeMap<String, u8> = all.collect();
@@ -339,6 +353,15 @@ impl Sheets {
         }
         to.not_with.extend(meant(&from.not_with)?);
         Ok(())
+    }
+}
+
+/// What it takes for something to be there that is on all of these, by their places.
+fn with(needs: &[(String, String)]) -> Terms {
+    Terms {
+        needs: needs.iter().map(|(_, kind)| vec![kind.clone()]).collect(),
+        at: needs.iter().map(|(at, _)| at.clone()).collect(),
+        not_with: Vec::new(),
     }
 }
 

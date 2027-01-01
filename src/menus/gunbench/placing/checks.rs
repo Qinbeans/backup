@@ -8,8 +8,9 @@ use anyhow::Result;
 use backup_sim::stash::{Id, Side};
 
 use crate::content::kit::Gun;
-use crate::content::pack::{CANTED, MAGNIFIER};
-use crate::render::hands::{LooksAt, front, has_room_for_goggles};
+use crate::content::models::bolted;
+use crate::menus::stash::goggles;
+use crate::render::hands::front;
 use crate::storage::stash::Locker;
 
 /// Why something cannot be in a slot: at its ghost, and in a line.
@@ -65,9 +66,17 @@ fn known(all: &Known, of: (Gun, String), ask: fn(&Gun, &str) -> Result<bool>) ->
 /// Whether the hand gets to it while the gun is held.
 pub fn is_in_arms_reach(wanted: &Wanted) -> Result<(), Why> {
     static KNOWN: Known = Mutex::new(BTreeMap::new());
-    let below = Some(wanted).filter(|wanted| wanted.side == Side::Below);
-    let is_so = below.and_then(Wanted::there);
-    match is_so.is_none_or(|there| known(&KNOWN, there, front::is_reached)) {
+    let below = Some(wanted).filter(|wanted| wanted.side.rail() == Side::Below);
+    let is_so = below.and_then(Wanted::there).is_none_or(|(gun, place)| {
+        // With a section goes whatever is on it.
+        let moved = match bolted::carries(&place) {
+            Some(first) => vec![first.to_owned(), format!("{first}_2")],
+            None => vec![place],
+        };
+        let mut held = moved.into_iter();
+        held.all(|place| known(&KNOWN, (gun.clone(), place), front::is_reached))
+    });
+    match is_so {
         true => Ok(()),
         false => Err(Why::new(
             "Out of reach",
@@ -76,20 +85,22 @@ pub fn is_in_arms_reach(wanted: &Wanted) -> Result<(), Why> {
     }
 }
 
-/// Whether goggles that are down have to go up when one aims through a sight there.
-pub fn lifts_goggles(wanted: &Wanted) -> bool {
-    static KNOWN: Known = Mutex::new(BTreeMap::new());
+/// Whether the eye can be as far behind a scope there as it has to be.
+pub fn is_far_from_the_eye(wanted: &Wanted) -> Result<(), Why> {
     let on_top = Some(wanted).filter(|wanted| wanted.side == Side::Top);
-    let is_clear = |gun: &Gun, place: &str| {
-        has_room_for_goggles(
-            gun,
-            match place {
-                CANTED => LooksAt::Canted,
-                MAGNIFIER => LooksAt::Magnified,
-                _ => LooksAt::First,
-            },
-        )
-    };
-    let there = on_top.and_then(Wanted::there);
-    there.is_some_and(|there| !known(&KNOWN, there, is_clear))
+    match on_top.and_then(Wanted::there) {
+        Some((gun, place)) if goggles::lacks_for_eye(&gun, &place) > 0 => Err(Why::new(
+            "Too close to your eye",
+            "Nobody can look through it so close to the eye: further forward",
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// Whether goggles that are down have to go up when one aims through a sight there. None beside and below, where
+/// nobody looks through anything.
+pub fn lifts_goggles(wanted: &Wanted) -> Option<bool> {
+    let on_top = Some(wanted).filter(|wanted| wanted.side == Side::Top);
+    let (gun, place) = on_top.and_then(Wanted::there)?;
+    Some(goggles::lacks(&gun, &place) > 0)
 }

@@ -24,6 +24,12 @@ const INSET: f32 = 3.0;
 const HIGH: f32 = 9.0;
 const HOW: &str = "Drag it along the rail";
 const ARROWS: &str = "Arrows: one slot, or the next part";
+/// The same for a section of rail, and for what is on one.
+const HOLES: &str = "Drag it from hole to hole";
+const HOLE_ARROWS: &str = "Arrows: one hole, or the next part";
+const ITSELF: &str = "The rail itself can be dragged too";
+/// How large holes are marked, in pixels.
+const HOLE: f32 = 4.0;
 
 /// Words in boxes that never lie over each other.
 struct Tags<'a> {
@@ -98,7 +104,11 @@ fn button(
 pub fn offer(bench: &Gunbench, keys: &Bindings, pointer: (f32, f32), on: &mut Sketch) {
     let Some(parts) = &bench.parts else { return };
     let (area, room) = (begins(parts), parts.room());
-    let says = |on: &mut Sketch, words: &str| {
+    // The first of these that there is room for, as far as to here.
+    let says = |on: &mut Sketch, end: f32, all: &[&str]| {
+        let room_for = end - room.x - 3.0 * INSET;
+        let mut fitting = all.iter().filter(|words| small::width(words) <= room_for);
+        let words = fitting.next().or(all.last()).copied().unwrap_or_default();
         let mut tags = Tags {
             room,
             there: Vec::new(),
@@ -108,7 +118,14 @@ pub fn offer(bench: &Gunbench, keys: &Bindings, pointer: (f32, f32), on: &mut Sk
         tags.put((x, area.y + 1.0), words, PLAIN, None);
     };
     if let Some(line) = bench.offers() {
-        says(on, line.name());
+        match line.side.is_holes() {
+            true => says(
+                on,
+                area.x,
+                &["Drag the rail to other holes", "Move a rail", "Holes"],
+            ),
+            false => says(on, area.x, &[line.name()]),
+        }
         let is_on_it = area.holds(pointer);
         button(
             on,
@@ -116,9 +133,13 @@ pub fn offer(bench: &Gunbench, keys: &Bindings, pointer: (f32, f32), on: &mut Sk
             ("[Search]  Smart placement", keys),
             (false, is_on_it),
         );
+    } else if bench.waits_for_a_section() {
+        let end = room.x + room.wide;
+        let short = "Then drag it to any hole";
+        says(on, end, &["Choose a rail, then drag it to any hole", short]);
     } else if let Some(line) = bench.points_at(pointer) {
         let words = format!("{}: click to slide parts", line.name());
-        says(on, &words);
+        says(on, room.x + room.wide, &[&words]);
     }
 }
 
@@ -131,7 +152,10 @@ pub fn draw(bench: &Gunbench, keys: &Bindings, pointer: (f32, f32), on: &mut Ske
         let (stash, all) = (&draft.after.stash, &draft.after.catalogue);
         let taken = stash.taken(gun, line.side, part.as_ref().map(|part| part.id), all);
         // Away from the gun on the screen. What is at a side is seen from the front, and has all above.
-        let up = if line.side == Side::Below { 1.0 } else { -1.0 };
+        let up = match line.side.rail() {
+            Side::Below => 1.0,
+            _ => -1.0,
+        };
         let room = parts.room();
         // Where a slot is seen, so far beside the rail.
         let seen = |slot: u8, off: f32| {
@@ -158,7 +182,8 @@ pub fn draw(bench: &Gunbench, keys: &Bindings, pointer: (f32, f32), on: &mut Ske
             part.reach.covered(slot)
         });
         for slot in line.slots.each() {
-            let Some((x, y)) = seen(slot, SLOTS) else {
+            let is_hole = line.side.is_holes();
+            let Some((x, y)) = seen(slot, if is_hole { 0.0 } else { SLOTS }) else {
                 continue;
             };
             let is_under = covered.is_some_and(|all| all.hold(one(slot)));
@@ -168,6 +193,15 @@ pub fn draw(bench: &Gunbench, keys: &Bindings, pointer: (f32, f32), on: &mut Ske
                 false if taken.hold(one(slot)) => FAINT,
                 false => FREE,
             };
+            if is_hole {
+                // On the hole itself, with a dark edge, as it is seen on a handguard of any colour.
+                let at = (x - HOLE / 2.0).round();
+                let top = (y - HOLE / 2.0).round();
+                let wide = HOLE + 2.0;
+                fill(on, (at - 1.0, top - 1.0), wide, wide, BACK);
+                fill(on, (at, top), HOLE, HOLE, ink);
+                continue;
+            }
             fill(on, (x.round(), y.round() - 1.0), 1.0, 3.0, ink);
         }
         let mut tags = Tags {
@@ -211,7 +245,7 @@ pub fn draw(bench: &Gunbench, keys: &Bindings, pointer: (f32, f32), on: &mut Ske
                 }
             }
         }
-        if placing.is_dragging() {
+        if placing.is_dragging() && !line.side.is_holes() {
             let first = line.slots.first().unwrap_or(0);
             for slot in line
                 .slots
@@ -262,7 +296,11 @@ pub fn told(bench: &Gunbench) -> Vec<(String, Color)> {
         return vec![("There is no rail".into(), FAINT)];
     };
     let Some(part) = bench.moves() else {
-        let words = format!("Nothing is on the {} yet", line.name().to_lowercase());
+        let rail = line.name().to_lowercase();
+        let words = match line.side.is_holes() {
+            true => format!("No rail is in the {rail} yet"),
+            false => format!("Nothing is on the {rail} yet"),
+        };
         return vec![
             (words, NAME),
             ("Done, and then click a + on it".into(), FAINT),
@@ -283,15 +321,22 @@ pub fn told(bench: &Gunbench) -> Vec<(String, Color)> {
                 let good = placing.good.iter().find(|good| good.slot == ghost.slot);
                 let good = good.map_or(String::new(), |good| format!(", {}", good.name));
                 let words = format!("{}{good}", line.called(ghost.slot));
-                let then = match ghost.lifts_goggles {
-                    true => "Goggles go up when you aim",
-                    false => "Let go: it goes there",
+                let (then, tone) = match ghost.lifts_goggles {
+                    Some(true) => ("Too close for goggles", WORSE),
+                    Some(false) => ("Goggles fit behind it", BETTER),
+                    None => ("Let go: it goes there", FAINT),
                 };
-                vec![(words, BETTER), (then.into(), FAINT)]
+                vec![(words, BETTER), (then.into(), tone)]
             }
         },
         None if placing.is_dragging() => vec![
-            ("It is too far from the rail".into(), WORSE),
+            (
+                match line.side.is_holes() {
+                    true => "It is too far from the holes".into(),
+                    false => "It is too far from the rail".into(),
+                },
+                WORSE,
+            ),
             ("Let go: it goes back".into(), FAINT),
         ],
         None => {
@@ -301,7 +346,18 @@ pub fn told(bench: &Gunbench) -> Vec<(String, Color)> {
                 None => (format!("{name}: {}", line.called(part.slot)), NAME),
             };
             // Whoever uses the mouse has done it already.
-            let how = if placing.says.is_some() { HOW } else { ARROWS };
+            let has_section = || {
+                let on = bench.on_rails();
+                let mut sections = on.iter().filter(|one| one.side.is_holes());
+                sections.any(|one| one.side.rail() == part.side)
+            };
+            let how = match (part.side.is_holes(), placing.says.is_some()) {
+                (true, true) => HOLES,
+                (true, false) => HOLE_ARROWS,
+                (false, true) => HOW,
+                (false, false) if has_section() => ITSELF,
+                (false, false) => ARROWS,
+            };
             vec![first, (how.into(), FAINT)]
         }
     }

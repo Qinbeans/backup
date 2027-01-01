@@ -7,13 +7,16 @@ use super::checks::Wanted;
 use super::why::{Clamped, can_be, clamped, is_allowed};
 use crate::content::pack::{Item, Shine};
 use crate::content::placeholders::looks;
+use crate::menus::stash::goggles;
 use crate::storage::stash::Locker;
 
 /// How far along the slots that there are for it, from the rear, a sight has room behind it for the eye
 /// and is still over the receiver.
 const MIDDLE: f32 = 0.35;
 const FAR: f32 = 0.75;
-/// The same for a hand below the gun, where nothing says where it usually is.
+/// So many slots further ahead than it has to be for the eye, a scope goes to make room for goggles.
+const FOR_GOGGLES: u8 = 4;
+/// The same as of sights for a hand below the gun, where nothing says where it usually is.
 const HAND: f32 = 0.5;
 
 /// What a part is for, as far as it matters for where it goes.
@@ -28,10 +31,15 @@ pub enum Use {
     Laser,
     Torch,
     Grip,
+    /// Of rail, in the holes of a handguard.
+    Section,
 }
 
 impl Use {
     pub fn of(part: &Clamped) -> Self {
+        if part.side.is_holes() {
+            return Self::Section;
+        }
         let folder = looks(&part.kind).model;
         let item = folder.and_then(|folder| Item::load(folder).ok());
         let shines = item.as_ref().and_then(|item| item.shines.as_ref());
@@ -70,6 +78,20 @@ fn nearest(slots: &[u8], wanted: u8) -> Option<u8> {
     slots.first().copied()
 }
 
+/// Where a scope goes, among these slots from the rear: as close as is good for the eye, and the first with room for
+/// goggles. None of what is no scope.
+fn scope(locker: &Locker, gun: Id, part: &Clamped, slots: &[u8]) -> Option<(u8, Option<u8>)> {
+    let on = locker.gun(gun)?;
+    if part.place != "sight" || !on.fitted.contains_key("scope") {
+        return None;
+    }
+    let lacks = |slot: u8| goggles::lacks(&on.clone().in_slot(&part.place, slot), &part.place);
+    let close = slots.first().copied()?;
+    let least = close.saturating_add(lacks(close));
+    let mut further = slots.iter().copied().filter(|slot| *slot >= least);
+    Some((close, further.find(|slot| lacks(*slot) == 0)))
+}
+
 /// The good spots for a part that is on a gun, as everything else on it is now, from the rear.
 pub fn good(locker: &Locker, gun: Id, part: &Clamped) -> Vec<Good> {
     let all = &locker.catalogue;
@@ -104,7 +126,10 @@ pub fn good(locker: &Locker, gun: Id, part: &Clamped) -> Vec<Good> {
         Use::Magnifier => vec![of("behind it", beside(false).or(along(&free, 0.0)))],
         Use::Irons | Use::Sight => vec![
             of("close", along(&any, 0.0)),
-            of("middle", along(&any, MIDDLE)),
+            match scope(locker, gun, part, &free) {
+                Some((_, goggles)) => of("for goggles", goggles),
+                None => of("middle", along(&any, MIDDLE)),
+            },
             of("far", along(&any, FAR)),
         ],
         Use::Canted => vec![
@@ -112,6 +137,11 @@ pub fn good(locker: &Locker, gun: Id, part: &Clamped) -> Vec<Good> {
             beside(true).and_then(|slot| of("ahead of it", Some(slot))),
         ],
         Use::Laser | Use::Torch => vec![
+            of("middle", along(&any, HAND)),
+            of("front", along(&any, 1.0)),
+        ],
+        Use::Section => vec![
+            of("rear", along(&any, 0.0)),
             of("middle", along(&any, HAND)),
             of("front", along(&any, 1.0)),
         ],
@@ -147,7 +177,8 @@ fn hand(locker: &Locker, gun: Id, part: &Clamped, slots: &[u8]) -> Option<u8> {
 }
 
 /// Every part on the rails of a gun with the slot that is best for it, by the names of their places. On a
-/// short rail the sights begin at its rear, and what is so full that this is no use stays as it is.
+/// short rail the sights begin at its rear, and what is so full that this is no use stays as it is. So do
+/// sections of rail: where those are is for the player to say.
 pub fn best(locker: &Locker, gun: Id) -> Vec<(String, u8)> {
     let mut parts: Vec<(Use, Clamped)> = clamped(locker, gun)
         .into_iter()
@@ -157,10 +188,12 @@ pub fn best(locker: &Locker, gun: Id) -> Vec<(String, u8)> {
     let sides = Side::ALL.into_iter().flat_map(|side| {
         let here: Vec<_> = parts.iter().filter(|(_, part)| part.side == side).collect();
         let now = || here.iter().map(|(_, part)| (part.place.clone(), part.slot));
+        if side.is_holes() {
+            return now().collect();
+        }
         let of = |sights| best_on(locker, gun, side, &here, sights);
-        of(MIDDLE)
-            .or_else(|| of(0.0))
-            .unwrap_or_else(|| now().collect())
+        let best = of(MIDDLE).or_else(|| of(0.0));
+        best.unwrap_or_else(|| now().collect::<Vec<_>>())
     });
     sides.collect()
 }
@@ -226,10 +259,18 @@ fn best_on(
                 let roomy = free.iter().copied().filter(has_room_behind);
                 let roomy: Vec<u8> = roomy.collect();
                 let rather = if *of == Use::Irons { 0.0 } else { sights };
-                along(&any, rather).and_then(|wanted| nearest(&roomy, wanted))
+                match scope(locker, gun, part, &roomy) {
+                    Some((close, goggles)) => Some(
+                        goggles
+                            .filter(|slot| *slot <= close + FOR_GOGGLES)
+                            .unwrap_or(close),
+                    ),
+                    None => along(&any, rather).and_then(|wanted| nearest(&roomy, wanted)),
+                }
             }
             Use::Sight | Use::Irons | Use::Canted => ahead.or(free.last().copied()),
             Use::Laser | Use::Torch => free.last().copied(),
+            Use::Section => Some(part.slot),
             Use::Grip => hand(locker, gun, part, &any).and_then(|wanted| nearest(&free, wanted)),
         };
         let slot = slot?;

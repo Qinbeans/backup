@@ -38,7 +38,9 @@ use crate::content::looks::Looks;
 use crate::content::pack::{Dot, Shines};
 use crate::render::vision::Vision;
 pub use carry::swung;
-pub use plan::{CANTED_BY, LooksAt, VOXEL, has_room_for_goggles};
+#[cfg(test)]
+pub use plan::tests as plan_tests;
+pub use plan::{CANTED_BY, LooksAt, Room, VOXEL, room};
 
 use arms::Arms;
 use carry::Moment;
@@ -96,6 +98,8 @@ pub struct Holding {
     pub crowded: f32,
     /// It is on its way up to the eye.
     pub aiming: bool,
+    /// How far goggles are down before the eyes, from 0 to 1.
+    pub goggled: f32,
     /// Metres walked in all, and how much the steps swing the gun, from 0 to 1.
     pub walked: f32,
     pub swing: f32,
@@ -379,6 +383,7 @@ fn moment(holding: &Holding) -> Moment {
         aside: holding.aside,
         setting: holding.setting,
         aiming: holding.aiming,
+        goggled: holding.goggled,
         moved: swing + Vec3::new(0.0, HEAVES * heaved, 0.0),
         off: [up + HEAVES_UP * heaved, right],
         raised: holding.raised,

@@ -1,3 +1,5 @@
+mod sections;
+
 use std::collections::BTreeMap;
 
 use backup_sim::character::Stats;
@@ -115,7 +117,7 @@ fn slot(bench: &Gunbench, place: &str) -> u8 {
 fn drag(bench: &mut Gunbench, locker: &mut Locker, place: &str, to: u8) -> Option<Ghost> {
     let on = bench.on_rails();
     let part = on.iter().find(|part| part.place == place).unwrap().clone();
-    bench.take(part.at);
+    bench.take(part.at, None);
     let held = Input {
         holding: true,
         ..at((300.0, 100.0))
@@ -202,7 +204,7 @@ fn every_rail_is_found_on_every_gun() {
             }
         }
     }
-    assert_eq!(found.len(), 4, "{found:?}");
+    assert_eq!(found.len(), Side::ALL.len(), "{found:?}");
     assert!(found.values().all(|many| *many > 3), "{found:?}");
 }
 
@@ -240,10 +242,14 @@ fn good_spots_draw_a_part_to_them() {
         bench.rails.on(Side::Top).unwrap(),
     );
     let (x, y) = parts.seen_at(line.at(good[1].slot).unwrap());
-    for by in [-4.0, 0.0, 4.0] {
-        let slot = snapped(parts, line, &good, (x + by, y - 20.0));
+    let next = parts.seen_at(line.at(good[1].slot + 1).unwrap()).0 - x;
+    for by in [-0.7, 0.0, 0.7] {
+        let slot = snapped(parts, line, &good, (x + by * next, y - 20.0));
         assert_eq!(slot, Some(good[1].slot));
     }
+    // The slot beside it can be had as well.
+    let slot = snapped(parts, line, &good, (x + next, y));
+    assert_eq!(slot, Some(good[1].slot + 1));
     let slot = snapped(parts, line, &good, (x + 12.0, y)).unwrap();
     assert!(good.iter().all(|good| good.slot != slot));
     let nearest = line.nearest(parts, (x + 12.0, y)).unwrap();
@@ -268,6 +274,26 @@ fn a_red_ghost_says_what_is_in_the_way_and_changes_nothing() {
     assert!(bench.plan.as_ref().unwrap().slid.is_empty());
     let (said, is_good) = bench.placing.as_ref().unwrap().says.clone().unwrap();
     assert_eq!((said.as_str(), is_good), ("The rail ends here", false));
+}
+
+/// A scope stays as far from the eye as real ones are, and so much is told.
+#[test]
+fn a_scope_cannot_be_at_the_eye() {
+    let parts = [("sight", "spurr_mount"), ("scope", "nightfarce_attacker")];
+    let (mut locker, gun) = sorted("placeholder:mk7", &parts);
+    let mut bench = bench(&locker, gun);
+    let usual = slot(&bench, "sight");
+    assert_eq!(usual, 10);
+    let on = bench.on_rails();
+    let part = on.iter().find(|part| part.place == "sight").unwrap();
+    for near in [5, 7] {
+        let why = why::can_be(&locker, gun, part, near).unwrap_err();
+        assert_eq!(why.short, "Too close to your eye");
+    }
+    assert_eq!(why::can_be(&locker, gun, part, 8), Ok(()));
+    // It does not snap to one of those either.
+    drag(&mut bench, &mut locker, "sight", 3);
+    assert!(slot(&bench, "sight") >= 8);
 }
 
 /// A magnifier is never ahead of a sight, and that is told as well.
@@ -337,17 +363,29 @@ fn the_arrows_move_it_by_one_slot_and_past_another_part() {
 /// Nothing is there until one is near, and then it is for the rail that is pointed at.
 #[test]
 fn the_button_is_there_once_one_zooms_in_on_a_rail() {
-    let parts = [("right_mount", "em_lock_long_rail"), ("right", "lazer_box")];
+    let parts = [
+        ("right_mount", "em_lock_short_rail"),
+        ("right", "lazer_box"),
+    ];
     let (mut locker, gun) = with("placeholder:mk7", &parts);
     let mut bench = bench(&locker, gun);
-    assert_eq!(bench.rails.0.len(), 2, "on top and on the section");
-    for side in [Side::Top, Side::Right] {
+    let rails = bench.rails.0.iter().filter(|line| !line.side.is_holes());
+    assert_eq!(rails.count(), 2, "on top and on the section");
+    for side in [Side::Top, Side::Right, Side::RightHoles] {
         bench.parts = None;
         bench.look(&locker, WIDTH);
         frame(&mut bench, at((300.0, 100.0)), &mut locker);
-        assert!(bench.offers().is_none());
+        let offered = bench.offers().map(|line| line.side);
+        assert_eq!(offered, Some(Side::RightHoles), "the section can be moved");
         let line = bench.rails.on(side).unwrap().clone();
-        let middle = line.slots.each().nth(line.slots.count() as usize / 2);
+        let middle = match side.is_holes() {
+            // Some of them are under the section.
+            true => {
+                let own = slot(&bench, "right_mount");
+                line.slots.each().max_by_key(|hole| hole.abs_diff(own))
+            }
+            false => line.slots.each().nth(line.slots.count() as usize / 2),
+        };
         for _ in 0..3 {
             let parts = bench.parts.as_ref().unwrap();
             let pointer = parts.seen_at(line.at(middle.unwrap()).unwrap());

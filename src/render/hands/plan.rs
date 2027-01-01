@@ -94,9 +94,24 @@ pub enum LooksAt {
     Canted,
 }
 
-/// Whether goggles can stay down while one looks through this sight of a gun.
-pub fn has_room_for_goggles(gun: &kit::Gun, looks: LooksAt) -> Result<bool> {
-    Ok(Plan::new(gun)?.has_room(looks))
+/// What room there is between the eye and the sights of a gun that is at the shoulder.
+#[derive(Clone, Copy, Debug)]
+pub struct Room {
+    /// How much further ahead each sight would have to be for goggles that are down, in metres.
+    pub lacks: [f32; 3],
+    /// From the eye to the end of its scope, in metres.
+    pub to_scope: Option<f32>,
+}
+
+/// The room on this gun, without drawing it.
+pub fn room(gun: &kit::Gun) -> Result<Room> {
+    let plan = Plan::new(gun)?;
+    Ok(Room {
+        lacks: plan
+            .room
+            .map(|room| room.err().map_or(0.0, |lacks| lacks.max(VOXEL))),
+        to_scope: plan.to_scope,
+    })
 }
 
 /// The same of a scope.
@@ -155,8 +170,13 @@ pub struct Plan {
     pub at_eye: Vec3,
     /// How far it goes out of its way while its magnifier swings, and while it is rolled over.
     pub on_the_way: [Vec3; 2],
-    /// Whether goggles have room behind each sight: the first, that with the magnifier, and the second.
-    room: [bool; 3],
+    /// Where the grip would be behind the first sight if the head stayed at the shoulder, as far back as that is.
+    shoulder: f32,
+    /// From the eye to the end of its scope while the gun is at the shoulder, in metres.
+    to_scope: Option<f32>,
+    /// How much further ahead it is held with goggles down, in metres, behind each sight: the first, that with the
+    /// magnifier, and the second. If they have no room there, how much further ahead that sight would have to be.
+    room: [Result<f32, f32>; 3],
     /// Its own middle, from the grip.
     pub middle: Vec3,
     /// What the other hand takes to load it, each with its piece and in metres from the grip:
@@ -270,10 +290,14 @@ impl Plan {
         let breech = breech.map(|(piece, at)| (piece, metres(minus(at, grip))));
         let gate = breech.or(gate);
         let dot = first_dot(&items);
+        // The gun stays at the shoulder, so a sight further ahead is further from the eye.
+        let from_shoulder = handling.eye + ahead(gun, aim)?;
+        let shoulder = metres(minus(grip, aim)).z - from_shoulder;
+        let scope = dot.as_ref().filter(|dot| dot.is_scope());
+        let to_scope = scope.map(|dot| from_shoulder - behind(&shape, aim, dot));
         let handling_eye = match dot {
             Some(dot) if dot.is_scope() => close(opening(dot)) + behind(&shape, aim, dot),
-            // The gun stays at the shoulder, so a sight further ahead is further from the eye.
-            _ => (handling.eye + ahead(gun, aim)?).max(NEAREST),
+            _ => from_shoulder.max(NEAREST),
         };
         let at_eye = metres(minus(grip, aim)) - Vec3::new(0.0, 0.0, handling_eye);
         let second = items.get(CANTED).zip(shape.point("aim_canted"));
@@ -330,7 +354,9 @@ impl Plan {
             at_hip: Vec3::new(right, up, back),
             at_eye,
             on_the_way: [Vec3::ZERO; 2],
-            room: [true; 3],
+            shoulder,
+            to_scope,
+            room: [Ok(0.0); 3],
             middle: metres(minus(middle, grip)),
             magazine,
             others: ends.collect(),
@@ -420,17 +446,35 @@ impl Plan {
             rolling.extend(up.map(|up| (up, (second, CANTED_BY, 0.0))));
         }
         let ways = [on_the_way(&swinging), on_the_way(&rolling)];
-        let has_room = |at: At| {
-            let held = voxels(at);
-            let mut cells = held
+        let needed = |(at, over, aside): At| {
+            let held = voxels((at, over, aside));
+            let cells = held
                 .iter()
                 .flat_map(|(cells, held)| cells.iter().map(|cell| held.put(*cell)));
-            !cells.any(goggled::is_in_tube)
+            cells
+                .filter_map(goggled::further)
+                .max_by(|a, b| a.total_cmp(b))
+        };
+        let room = |(at, over, aside): At| {
+            let most = at.z - (self.shoulder - goggled::LEANS);
+            let mut by = 0.0;
+            // Something else can be there once the gun is further ahead, but that soon ends.
+            for _ in 0..4 {
+                let at = at - Vec3::new(0.0, 0.0, by);
+                let Some(more) = needed((at, over, aside)) else {
+                    return Ok(by);
+                };
+                by += more;
+                if by > most {
+                    break;
+                }
+            }
+            Err((by - most).max(0.0))
         };
         let room = [
-            has_room(aside),
-            up.is_none_or(has_room),
-            second.is_none_or(|second| has_room((second, CANTED_BY, 1.0))),
+            room(aside),
+            up.map_or(Ok(0.0), room),
+            second.map_or(Ok(0.0), |second| room((second, CANTED_BY, 1.0))),
         ];
         self.on_the_way = ways;
         self.room = room;
@@ -447,7 +491,22 @@ impl Plan {
 
     /// Whether goggles can stay down before the eyes while one looks through this sight.
     pub fn has_room(&self, looks: LooksAt) -> bool {
-        self.room[looks as usize]
+        self.room[looks as usize].is_ok()
+    }
+
+    /// How much further ahead it is held with goggles down, in metres, by how far its magnifier is aside and how far
+    /// it is rolled over, from 0 to 1.
+    pub fn for_goggles(&self, aside: f32, canted: f32) -> f32 {
+        let [first, magnified, second] = self.room.map(Result::unwrap_or_default);
+        let between = |from: f32, to: f32, part: f32| from + (to - from) * part;
+        let first = match self.magnifier {
+            Some(_) => between(magnified, first, aside),
+            None => first,
+        };
+        match self.canted {
+            Some(_) => between(first, second, canted),
+            None => first,
+        }
     }
 
     /// Where a hand takes this magazine, by its lower end, with the piece of the gun that it is.
@@ -604,7 +663,7 @@ pub mod tests {
     use std::collections::BTreeSet;
     use std::sync::Mutex;
 
-    use backup_sim::stash::{Grid, Mount, Side, Size, Stash};
+    use backup_sim::stash::{Grid, Item, Mount, Side, Size, Stash};
 
     use crate::content::models::bolted;
     use crate::content::pack::{self, Npc};
@@ -951,7 +1010,8 @@ pub mod tests {
 
     /// As it is once somebody has put it together, with each part in a slot of its own. None if its rails
     /// are too short for all of that, or if it cannot be.
-    fn put_together(gun: &kit::Gun, locker: &mut Locker) -> Option<kit::Gun> {
+    /// The parts are in its slots, if it tells any.
+    pub fn put_together(gun: &kit::Gun, locker: &mut Locker) -> Option<kit::Gun> {
         let is_model = |kind: &str, folder: &str| placeholders::looks(kind).model == Some(folder);
         let kind = placeholders::weapons()
             .find(|kind| is_model(kind, gun.folder))
@@ -959,19 +1019,19 @@ pub mod tests {
         let catalogue = &locker.catalogue;
         let mounts = &catalogue.kind(&catalogue.new_item(kind)).unwrap().mounts;
         let parts = gun.fitted.iter().map(|(place, folder)| {
-            let at = mounts
-                .iter()
-                .position(|mount| mount.name == *place)
-                .unwrap();
+            let at = mounts.iter().position(|mount| mount.name == *place)?;
             let kind = mounts[at].takes.iter().find(|kind| is_model(kind, folder));
-            (at as u8, catalogue.new_item(kind.unwrap()))
+            let slot = gun.slots.get(place).copied();
+            let item = catalogue.new_item(kind?);
+            Some((at as u8, Item { slot, ..item }))
         });
+        let parts = parts.collect::<Option<Vec<_>>>()?;
         let mut stash = Stash::new(Size::new(60, 60));
         let id = stash
             .add_anywhere(&catalogue.new_item(kind), Grid::Stash, catalogue)
             .unwrap();
         // Nobody can have some, such as a second sight beside a mount with no scope in it.
-        stash.fit_all(id, parts.collect(), catalogue).ok()?;
+        stash.fit_all(id, parts, catalogue).ok()?;
         locker.stash = stash;
         locker.gun(id)
     }

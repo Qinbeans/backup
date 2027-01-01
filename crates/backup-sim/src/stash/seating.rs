@@ -9,7 +9,8 @@ use super::{Catalogue, Id, Kind, Mount, Place, Reach, Refusal, Side, Slots, Stas
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rail {
     pub side: Side,
-    /// Counted from the rearmost that there can be on that side of this gun.
+    /// Counted from the rearmost that there can be on that side of this gun, as long as sections of rail
+    /// are where they go by themselves. One that is moved takes the numbers of its slots along.
     pub slots: Slots,
     /// What it takes for it to be there, such as the handguard that it is on.
     pub terms: Terms,
@@ -416,5 +417,86 @@ mod tests {
             stash.get(rear).unwrap().place,
             Place::Fitted { .. }
         ));
+    }
+
+    /// A handguard with 5 holes, a section that needs 2 of them, and a light on that.
+    #[test]
+    fn a_section_goes_from_hole_to_hole_with_what_is_on_it() {
+        let needs = |kinds: &[&str]| Terms {
+            needs: kinds.iter().map(|kind| vec![(*kind).into()]).collect(),
+            ..Terms::default()
+        };
+        let rail = |side, slots, terms, usual: &[(&str, u8)]| Rail {
+            side,
+            slots,
+            terms,
+            usual: usual.iter().map(|(at, n)| ((*at).into(), *n)).collect(),
+        };
+        let mount = |name: &str, side, kind: &str| Mount {
+            side,
+            terms: needs(if name == "left" { &["section"] } else { &[] }),
+            ..Mount::new(name, vec![kind.into()])
+        };
+        let gun = Kind {
+            rails: vec![
+                rail(Side::LeftHoles, Slots::row(0, 5), Terms::default(), &[]),
+                rail(
+                    Side::LeftHoles,
+                    Slots::row(0, 5),
+                    needs(&["section"]),
+                    &[("left_mount", 1)],
+                ),
+                rail(
+                    Side::Left,
+                    Slots::row(4, 7),
+                    needs(&["section"]),
+                    &[("left", 7)],
+                ),
+            ],
+            ..of(
+                Size::new(4, 2),
+                vec![
+                    mount("left_mount", Some(Side::LeftHoles), "section"),
+                    mount("left", Some(Side::Left), "light"),
+                ],
+            )
+        };
+        let long = |ahead| Kind {
+            reach: Some(Reach {
+                clamp: [0, ahead],
+                whole: [0, ahead],
+            }),
+            ..of(Size::new(1, 1), Vec::new())
+        };
+        let all = Catalogue::new([
+            ("gun".into(), gun),
+            ("section".into(), long(1)),
+            ("light".into(), long(2)),
+        ]);
+        let mut stash = Stash::new(Size::new(10, 10));
+        let gun = stash.add(all.new_item("gun"), at(0, 0), &all).unwrap();
+        let on = |place| Place::Fitted { to: gun, at: place };
+        assert_eq!(stash.rail(gun, Side::LeftHoles, &all).count(), 5);
+        let section = stash.add(all.new_item("section"), on(0), &all).unwrap();
+        let light = stash.add(all.new_item("light"), on(1), &all).unwrap();
+        let slots = |stash: &Stash| (slot(stash, section), slot(stash, light));
+        assert_eq!(
+            slots(&stash),
+            (Some(1), Some(7)),
+            "where they go by themselves"
+        );
+        for hole in 0..4 {
+            stash.slide(section, hole, &all).unwrap();
+            assert_eq!(slots(&stash), (Some(hole), Some(7)));
+        }
+        let beyond = stash.slide(section, 4, &all);
+        assert_eq!(beyond, Err(Refusal::NoSlot), "one of its bolts has no hole");
+        stash.slide(light, 8, &all).unwrap();
+        assert_eq!(slots(&stash), (Some(3), Some(8)));
+        let wanted = [("left_mount", 4), ("left", 5)];
+        assert_eq!(stash.seat_at(gun, wanted, &all), Ok(false));
+        let wanted = [("left_mount", 0), ("left", 5)];
+        assert_eq!(stash.seat_at(gun, wanted, &all), Ok(true));
+        assert_eq!(slots(&stash), (Some(0), Some(5)));
     }
 }

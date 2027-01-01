@@ -276,7 +276,7 @@ impl Gunbench {
             _ => None,
         };
         if let Some(Place::Fitted { at, .. }) = pulled {
-            self.take(at);
+            self.take(at, Some(input.pointer));
         } else if let Some((at, kind)) = wanted {
             parts.tried();
             self.try_out(at, kind.as_deref(), locker);

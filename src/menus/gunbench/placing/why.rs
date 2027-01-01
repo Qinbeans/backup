@@ -2,13 +2,14 @@
 
 use backup_sim::stash::{Id, Slots};
 
-use super::checks::{Wanted, Why, is_in_arms_reach};
+use super::checks::{Wanted, Why, is_far_from_the_eye, is_in_arms_reach};
 pub use crate::menus::stash::parts::rails::{Clamped, clamped};
 use crate::storage::stash::Locker;
 
 /// Whether something can be there as far as it is not about what is beside it.
 pub fn is_allowed(wanted: &Wanted) -> Result<(), Why> {
-    is_in_arms_reach(wanted)
+    is_in_arms_reach(wanted)?;
+    is_far_from_the_eye(wanted)
 }
 
 /// Whether a part can be in another slot of its rail as the gun is now.
@@ -23,8 +24,16 @@ pub fn can_be(locker: &Locker, gun: Id, part: &Clamped, slot: u8) -> Result<(), 
         let (Some(first), Some(last)) = (first, last) else {
             return Err(Why::new("No room", "This rail is too short for it"));
         };
+        let is_on_a_section = || {
+            let on = clamped(locker, gun).into_iter();
+            { on }.any(|on| on.side.is_holes() && on.side.rail() == part.side)
+        };
         return Err(match (first..=last).contains(&slot) {
+            _ if part.side.is_holes() => Why::new("No room", "The holes end here"),
             true => Why::new("No room", "There is a gap in the rail"),
+            false if is_on_a_section() => {
+                Why::new("No room", "It ends here, but the rail can be moved too")
+            }
             false => Why::new("No room", "The rail ends here"),
         });
     }
