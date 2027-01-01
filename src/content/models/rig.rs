@@ -105,6 +105,7 @@ fn shape(rig: Rig, path: &Path) -> Result<Shape> {
         let [jx, jy, jz] = part.joint;
         let parent = part.parent.as_deref();
         pieces.push(Piece {
+            place: None,
             name: part.name.clone(),
             parent: parent.and_then(|parent| numbers.get(parent).copied()),
             joint: Vec3::new(x as f32 + jx, z as f32 + jz, long as f32 - (y as f32 + jy)),
@@ -122,5 +123,7 @@ fn shape(rig: Rig, path: &Path) -> Result<Shape> {
         pieces,
         points,
         clips: rig.clips.clone(),
+        rails: Vec::new(),
+        holes: BTreeMap::new(),
     })
 }

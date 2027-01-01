@@ -4,7 +4,7 @@
   "description": "Clear to the edge, and heavy. People who own one bring it up.",
   "price": 2200,
   "tags": ["attachment", "main_sight"],
-  "model": "maelstrom_rasor.vox",
+  "model": "maelstrom_rasor.rig.json",
   "dot": {
     "glass": [16, 16], "light": [255, 40, 26],
     "sets": [{"moa": 0.5, "ring": 9, "mark": "lines"}], "zoom": [1, 2, 4, 6],

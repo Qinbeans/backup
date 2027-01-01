@@ -2,16 +2,85 @@
 //! comes from the core pack: from its files, and from the points of its models.
 
 use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use anyhow::{Context, Result};
-use backup_sim::stash::{Mount, Terms};
+use backup_sim::stash::{Mount, Rail, Side, Slots, Terms};
 
 use super::fitted_kind;
-use crate::content::models::{self, Shape};
+use crate::content::models::{self, Shape, bolted, rails};
 use crate::content::pack;
 
 /// The ids of what goes to each place, by the names of those.
 type Places = BTreeMap<String, Vec<String>>;
+
+/// The rail that a part is clamped to at a place of this name.
+pub fn side(place: &str) -> Option<Side> {
+    match place {
+        "sight" | "canted" | "magnifier" | "top_2" => Some(Side::Top),
+        "left" | "left_2" => Some(Side::Left),
+        "right" | "right_2" => Some(Side::Right),
+        "under" | "under_2" => Some(Side::Below),
+        _ => None,
+    }
+}
+
+/// The point of a model that a second place on a rail has, and whether the first one has to have a slot
+/// there. Any other place has a point of its own name.
+pub fn first_of(place: &str) -> Option<&'static str> {
+    match place {
+        "top_2" => Some("sight"),
+        "left_2" => Some("left"),
+        "right_2" => Some("right"),
+        "under_2" => Some("under"),
+        _ => None,
+    }
+}
+
+/// The point that a second sight or a magnifier is at where a gun has none for it: on the rail of the
+/// first one.
+pub fn shares(place: &str) -> Option<&'static str> {
+    matches!(place, pack::CANTED | pack::MAGNIFIER).then_some("sight")
+}
+
+/// What a part adds to a gun along its length, from its front to its rear.
+struct Along {
+    spots: BTreeMap<String, f32>,
+    /// On which side, where the rearmost slot begins, and how many there are.
+    rows: Vec<(Side, f32, u8)>,
+    /// For sections of rail.
+    holes: bolted::Holes,
+}
+
+impl Along {
+    /// What stays of a shape when nothing is at these places.
+    fn of(shape: &Shape, places: &[&str]) -> Self {
+        let spots = shape.spots(places).map(|(name, at)| (name.to_owned(), at));
+        let mut spots: BTreeMap<String, f32> = spots.collect();
+        // What has holes, or goes into some, has only what it says.
+        let is_plain = !bolted::MOUNTS.iter().any(|(at, _)| spots.contains_key(*at));
+        if let (Some(&left), None, true) = (spots.get("left"), spots.get("right"), is_plain) {
+            spots.insert("right".into(), left);
+        }
+        let rows = shape.all_rows().iter();
+        let rows = rows.filter(|row| !shape.is_part_of(row.piece, places));
+        let mut holes = shape.holes();
+        holes.retain(|at, _| spots.contains_key(at));
+        Self {
+            spots,
+            holes,
+            rows: rows.map(|row| (row.side, row.from, row.slots)).collect(),
+        }
+    }
+}
+
+/// The rows that a gun can have, with where the first slot of each side is.
+#[derive(Clone, Debug, Default)]
+pub struct Rails {
+    pub all: Vec<Rail>,
+    /// Where the rearmost slot of a side begins, in voxels from the front of the gun as its model is.
+    pub first: BTreeMap<Side, f32>,
+}
 
 /// What was read of a part.
 struct Sheet {
@@ -24,6 +93,36 @@ struct Sheet {
 /// The parts that were looked at, by their ids.
 #[derive(Default)]
 pub(super) struct Sheets(BTreeMap<String, Sheet>);
+
+/// What is known of parts already, by their folders. It takes a while to read all the models, and they do not
+/// change.
+static KNOWN: Mutex<BTreeMap<String, Arc<Along>>> = Mutex::new(BTreeMap::new());
+
+/// A thing as it is at a place.
+fn known(place: &str, id: &str) -> Result<Arc<Along>> {
+    let all = || KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
+    let folder = bolted::folder(place, &pack::Item::folder(id)?);
+    if let Some(found) = all().get(&folder) {
+        return Ok(found.clone());
+    }
+    let new = Arc::new(Along::of(&Shape::load(&folder)?, &[]));
+    all().insert(folder, new.clone());
+    Ok(new)
+}
+
+/// Where the rearmost slot of each side begins on a gun, by its folder, in voxels from its front as its
+/// model is.
+pub fn first_slots(gun: &str) -> Result<Arc<BTreeMap<Side, f32>>> {
+    static FOUND: Mutex<BTreeMap<String, Arc<BTreeMap<Side, f32>>>> = Mutex::new(BTreeMap::new());
+    let all = || FOUND.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(found) = all().get(gun) {
+        return Ok(found.clone());
+    }
+    let rails = Sheets::rails(&pack::Weapon::load(gun)?.places, &Shape::load(gun)?)?;
+    let new = Arc::new(rails.first);
+    all().insert(gun.to_owned(), new.clone());
+    Ok(new)
+}
 
 impl Sheets {
     fn read(&mut self, id: &str) -> Result<&Sheet> {
@@ -49,21 +148,34 @@ impl Sheets {
         &mut self,
         places: &Places,
         shape: Option<&Shape>,
+        rails: &[Rail],
         needed: &[String],
         parts: &BTreeMap<String, pack::Terms>,
     ) -> Result<Vec<Mount>> {
-        let all = places.iter().map(|(name, ids)| {
+        // Two things are only beside each other where there are slots to tell them apart.
+        let has_rail = |name: &str| {
+            let is_there = |side| rails.iter().any(|rail| rail.side == side);
+            first_of(name).is_none() || side(name).is_some_and(is_there)
+        };
+        let there = places.iter().filter(|(name, _)| has_rail(name));
+        let all = there.map(|(name, ids)| {
             let takes = ids.iter().map(|id| fitted_kind(id).map(Into::into));
             let mut mount = Mount::new(name, takes.collect::<Result<_>>()?);
             mount.is_needed = needed.contains(name);
+            mount.is_rear = name == pack::MAGNIFIER;
+            mount.side = side(name).filter(|_| shape.is_some());
             if let Some(shape) = shape {
-                mount.terms.needs.extend(self.below(name, places, shape)?);
+                if let Some((kinds, at)) = self.below(name, places, shape)? {
+                    mount.terms.needs.push(kinds);
+                    mount.terms.at = at;
+                }
                 for (id, kind) in ids.iter().zip(&mount.takes) {
                     let own = self.read(id)?.terms.clone();
                     let mut terms = Terms::default();
                     for all in [Some(&own), parts.get(id)].into_iter().flatten() {
                         self.add(all, places, &mut terms)?;
                     }
+                    terms.needs.extend(holed(name, id, places, shape)?);
                     if terms != Terms::default() {
                         mount.parts.insert(kind.clone(), terms);
                     }
@@ -75,26 +187,139 @@ impl Sheets {
     }
 
     /// The kinds one of which has to be on a gun for it to have this place, if it does not always:
-    /// all at the place that it is on, or those whose own model has a point of that name.
-    fn below(&mut self, name: &str, places: &Places, shape: &Shape) -> Result<Option<Vec<String>>> {
+    /// all at the place that it is on, or those whose own model has a point of that name. With them
+    /// come the places where they have to be, if that matters.
+    fn below(&mut self, name: &str, places: &Places, shape: &Shape) -> Result<Option<Below>> {
         let kinds = |ids: &[String]| {
             let kinds = ids.iter().map(|id| fitted_kind(id).map(Into::into));
-            kinds.collect::<Result<_>>().map(Some)
+            kinds
+                .collect::<Result<_>>()
+                .map(|kinds| Some((kinds, Vec::new())))
         };
-        if let Some(on) = shape.on(name) {
+        let name = first_of(name).unwrap_or(name);
+        let has_sections =
+            |(at, on): &&(&str, &str)| (*at == name || *on == name) && places.contains_key(*at);
+        if bolted::MOUNTS.iter().find(has_sections).is_some() {
+            return brought(name, places, shape);
+        }
+        // What has a side has both.
+        let other = if name == "right" { "left" } else { name };
+        let on = shape.on(name);
+        let on = on.or_else(|| shape.on("left").filter(|_| name == "right"));
+        if let Some(on) = on {
             return places.get(on).map_or(Ok(None), |ids| kinds(ids));
         }
         // Parts at more than one place can bring it, as a cover and a mount at the side both have a rail.
         let mut bring = Vec::new();
-        for (_, ids) in places.iter().filter(|(place, _)| *place != name) {
+        // What is clamped beside the barrel has such a point for itself, and brings none.
+        let holds = |place: &str| match side(place) {
+            Some(Side::Top) => place != "top_2" && place != name,
+            Some(_) => false,
+            None => place != name,
+        };
+        for (_, ids) in places.iter().filter(|(place, _)| holds(place)) {
             for id in ids {
-                if self.read(id)?.points.iter().any(|point| point == name) {
+                let points = &self.read(id)?.points;
+                if points.iter().any(|point| point == name || point == other) {
                     bring.push(id.clone());
                 }
             }
         }
-        anyhow::ensure!(!bring.is_empty(), "nothing has a place {name}");
+        match shares(name) {
+            Some(other) if bring.is_empty() => return self.below(other, places, shape),
+            _ => anyhow::ensure!(!bring.is_empty(), "nothing has a place {name}"),
+        }
         kinds(&bring)
+    }
+
+    /// Every rail that there can be on a gun: its own, and those of whatever can be on it, each with what
+    /// it takes for it to be there.
+    pub fn rails(places: &Places, shape: &Shape) -> Result<Rails> {
+        let names: Vec<&str> = places.keys().map(String::as_str).collect();
+        // What is there, where it begins, and the kinds it takes, each on the one before it.
+        let bare = Along::of(shape, &names);
+        let mut rows = Vec::new();
+        let mut next = vec![(bare, Vec::new())];
+        while let Some((along, needs)) = next.pop() {
+            for (place, at) in &along.spots {
+                // What is clamped to a rail brings none that others could go on.
+                let Some(ids) = places.get(place).filter(|_| side(place).is_none()) else {
+                    continue;
+                };
+                for id in ids {
+                    let part = known(place, id)?;
+                    let Some(foot) = part.spots.get(place) else {
+                        continue;
+                    };
+                    let mut at = *at;
+                    if bolted::carries(place).is_some() {
+                        let takes = bolted::takes(&pack::Item::folder(id)?)?;
+                        let takes = takes.filter(|takes| takes.fit(&along.holes, place));
+                        let Some(takes) = takes else { continue };
+                        let spot = |name: &str| along.spots.get(name).copied();
+                        at = bolted::place(place, &takes, spot)?;
+                    }
+                    let by = at - foot;
+                    let spots = part.spots.iter().filter(|(name, _)| *name != place);
+                    let spots = spots.map(|(name, at)| (name.clone(), at + by));
+                    let on_it = Along {
+                        spots: spots.collect(),
+                        holes: part.holes.clone(),
+                        rows: part
+                            .rows
+                            .iter()
+                            .map(|&(s, at, n)| (s, at + by, n))
+                            .collect(),
+                    };
+                    let mut needs: Vec<(String, String)> = needs.clone();
+                    needs.push((place.clone(), fitted_kind(id)?.into()));
+                    next.push((on_it, needs));
+                }
+            }
+            rows.push((along, needs));
+        }
+        let mut first: BTreeMap<Side, f32> = BTreeMap::new();
+        for &(side, from, _) in rows.iter().flat_map(|(along, _)| &along.rows) {
+            let rearmost = first.entry(side).or_insert(from);
+            *rearmost = rearmost.max(from);
+        }
+        let mut all = Vec::new();
+        for (along, needs) in rows {
+            for &(on, from, many) in &along.rows {
+                let count = |at: f32| rails::number(first[&on], at);
+                let usual = along
+                    .spots
+                    .iter()
+                    .filter(|(name, _)| side(name) == Some(on));
+                all.push(Rail {
+                    side: on,
+                    slots: Slots::row(count(from), many),
+                    terms: Terms {
+                        needs: needs.iter().map(|(_, kind)| vec![kind.clone()]).collect(),
+                        at: needs.iter().map(|(at, _)| at.clone()).collect(),
+                        not_with: Vec::new(),
+                    },
+                    usual: {
+                        let all = usual.map(|(name, at)| (name.clone(), count(*at)));
+                        let mut all: BTreeMap<String, u8> = all.collect();
+                        // What is on top beside a sight is as far ahead as it can be, and the others
+                        // are beside the first.
+                        for second in ["left_2", "right_2", "under_2"] {
+                            let first = first_of(second).and_then(|first| all.get(first).copied());
+                            all.extend(first.map(|slot| (second.to_owned(), slot)));
+                        }
+                        if on == Side::Top {
+                            let last = count(from).saturating_add(many.saturating_sub(1));
+                            all.insert("top_2".into(), last);
+                            // Without a point of its own it is ahead of the first sight.
+                            all.entry(pack::CANTED.into()).or_insert(last);
+                        }
+                        all
+                    },
+                });
+            }
+        }
+        Ok(Rails { all, first })
     }
 
     /// Add what a file says, with its tags as the kinds that they mean on this gun.
@@ -117,9 +342,54 @@ impl Sheets {
     }
 }
 
+/// Some kinds, and the places that one of them has to be at.
+type Below = (Vec<String>, Vec<String>);
+
+/// What brings a place on a gun on which sections of rail can be bolted: the handguards and sections that
+/// have it. None if it is on the gun itself.
+fn brought(name: &str, places: &Places, shape: &Shape) -> Result<Option<Below>> {
+    let names: Vec<&str> = places.keys().map(String::as_str).collect();
+    if Along::of(shape, &names).spots.contains_key(name) {
+        return Ok(None);
+    }
+    let (mut kinds, mut at) = (Vec::new(), Vec::new());
+    let others = places.iter().filter(|(place, _)| side(place).is_none());
+    for (place, ids) in others.filter(|(place, _)| *place != name) {
+        for id in ids {
+            if known(place, id)?.spots.contains_key(name) {
+                kinds.push(fitted_kind(id)?.into());
+                at.push(place.clone());
+            }
+        }
+    }
+    at.dedup();
+    anyhow::ensure!(!kinds.is_empty(), "nothing has a place {name}");
+    Ok(Some((kinds, at)))
+}
+
+/// The kinds that have the holes for a section at this place, if it is one. None if the gun has them.
+fn holed(name: &str, id: &str, places: &Places, shape: &Shape) -> Result<Option<Vec<String>>> {
+    let Some(takes) = bolted::takes(&pack::Item::folder(id)?)? else {
+        return Ok(None);
+    };
+    let names: Vec<&str> = places.keys().map(String::as_str).collect();
+    if takes.fit(&Along::of(shape, &names).holes, name) {
+        return Ok(None);
+    }
+    let mut kinds = Vec::new();
+    for id in places.get("handguard").into_iter().flatten() {
+        if takes.fit(&known("handguard", id)?.holes, name) {
+            kinds.push(fitted_kind(id)?.into());
+        }
+    }
+    Ok(Some(kinds))
+}
+
 #[cfg(test)]
 mod tests {
-    use backup_sim::stash::{Catalogue, Grid, Id, Item, Packed, Place, Refusal, Size, Stash};
+    use backup_sim::stash::{
+        Catalogue, Grid, Id, Item, Packed, Place, Refusal, Side, Size, Slots, Stash,
+    };
 
     use super::super::*;
     use super::pack::{Container, Npc};
@@ -172,17 +442,196 @@ mod tests {
         }
     }
 
+    #[test]
+    fn what_a_gun_comes_with_is_in_slots() {
+        let all = catalogue().unwrap();
+        let guns = things().filter(|thing| thing.worn == Some(Worn::Weapon));
+        for gun in guns {
+            let (stash, id) = bench(gun.id, &all);
+            let kind = all.kind(&stash.get(id).unwrap().item).unwrap();
+            let rails = Side::ALL.map(|side| (side, stash.rail(id, side, &all)));
+            let on = stash.fitted(id).filter_map(|(at, _, on)| {
+                let mount = &kind.mounts[usize::from(at)];
+                Some((mount.name.as_str(), mount.side?, on))
+            });
+            let on: Vec<_> = on
+                .map(|(n, side, on)| (n, side, on.item.slot, all.kind(&on.item).unwrap().reach))
+                .collect();
+            println!(
+                "{} {:?} on {:?}",
+                gun.id,
+                rails.map(|(_, s)| (s.each().next(), s.count())),
+                on
+            );
+            for (name, side, slot, reach) in on {
+                let (_, rail) = rails.iter().find(|(of, _)| *of == side).unwrap();
+                if let (false, Some(reach)) = (rail.is_empty(), reach) {
+                    assert!(
+                        reach.fits(slot.unwrap(), *rail, Slots::NONE),
+                        "{} {name}",
+                        gun.id
+                    );
+                }
+            }
+        }
+    }
+
+    /// Beside a handguard with holes nothing goes without a section of rail, and one on the left is none for
+    /// what is on the right. What is missing goes on first by itself, where it has to be.
+    #[test]
+    fn a_handguard_with_holes_needs_a_section_first() {
+        let all = catalogue().unwrap();
+        let sides = [
+            ("left", "shurfire_torch"),
+            ("right", "lazer_box"),
+            ("under", "slanted_foregrip"),
+        ];
+        for gun in [
+            "mk7", "canis", "huntx", "hyna", "jukebox", "xrc", "novacain", "giselle",
+        ] {
+            let gun = format!("placeholder:{gun}");
+            let mounts = mounts(&gun, &all);
+            let at = |name: &str| {
+                let at = mounts.iter().position(|mount| mount.name == name);
+                u8::try_from(at.unwrap_or_else(|| panic!("no {name} on {gun}"))).unwrap()
+            };
+            for (i, (side, part)) in sides.into_iter().enumerate() {
+                let part = format!("placeholder:{part}");
+                let (mut stash, id) = bench(&gun, &all);
+                let (other, thing) = sides[(i + 1) % 3];
+                for name in [None, Some(other)] {
+                    if let Some(name) = name {
+                        let thing = format!("placeholder:{thing}");
+                        let steps = stash.steps(id, at(name), &thing, &all).unwrap();
+                        let (mount, section) = &steps.first[0];
+                        let section = all.new_item(section);
+                        stash.fit_all(id, vec![(*mount, section)], &all).unwrap();
+                    }
+                    let steps = stash.steps(id, at(side), &part, &all);
+                    let steps = steps.unwrap_or_else(|| panic!("{part} on {gun}"));
+                    let first: Vec<_> = steps.first.iter().map(|(at, _)| *at).collect();
+                    assert_eq!(first, [at(&format!("{side}_mount"))], "{side} of {gun}");
+                    let alone = stash.fit_all(id, vec![(at(side), all.new_item(&part))], &all);
+                    assert_eq!(
+                        alone.unwrap_err().1,
+                        Refusal::NothingToBeOn,
+                        "{side} of {gun}"
+                    );
+                }
+                let steps = stash.steps(id, at(side), &part, &all).unwrap();
+                let new = steps
+                    .first
+                    .iter()
+                    .map(|(at, kind)| (*at, all.new_item(kind)));
+                let new = new.chain([(at(side), all.new_item(&part))]).collect();
+                stash.fit_all(id, new, &all).unwrap();
+            }
+        }
+    }
+
+    /// Lights and lasers go on every side that has a rail, several of them, each in slots of its own, and a
+    /// gun with all of that on it can be drawn.
+    #[test]
+    fn a_rail_holds_more_than_one_thing() {
+        let all = catalogue().unwrap();
+        let (mut stash, gun) = bench("placeholder:mk4", &all);
+        let places = ["right", "right_2", "left", "left_2", "top_2"];
+        for (place, part) in places.into_iter().zip([
+            "peck_15",
+            "shurfire_torch",
+            "lazer_box",
+            "lazer_box",
+            "shurfire_torch",
+        ]) {
+            let item = all.new_item(&format!("placeholder:{part}"));
+            let id = stash.add_anywhere(&item, Grid::Stash, &all).unwrap();
+            let mounts = mounts("placeholder:mk4", &all);
+            let at = mounts.iter().position(|mount| mount.name == place);
+            let at = u8::try_from(at.unwrap_or_else(|| panic!("no {place}"))).unwrap();
+            let fitted = stash.fit_at(id, Place::Fitted { to: gun, at }, &all);
+            // One of these is as long as most of the rail.
+            let has_room = place != "right_2";
+            assert_eq!(fitted.is_ok(), has_room, "{part} at {place}: {fitted:?}");
+            assert!(!has_room || stash.is_seated(id, &all), "{place}");
+        }
+        for gun in weapons() {
+            let folder = things()
+                .find(|thing| thing.id == gun)
+                .unwrap()
+                .model
+                .unwrap();
+            let own = new_gun(folder).unwrap();
+            for mount in mounts(gun, &all) {
+                if super::side(&mount.name).is_none() || mount.name == "sight" {
+                    continue;
+                }
+                for part in &mount.takes {
+                    let part = things().find(|thing| thing.id == part).unwrap();
+                    let with = own.clone().with(&mount.name, part.model.unwrap());
+                    let drawn = Shape::of_gun(&with);
+                    let needs_a_rail = drawn.as_ref().is_err_and(|error| {
+                        format!("{error:#}").contains("the gun has no such point")
+                    });
+                    assert!(
+                        drawn.is_ok() || needs_a_rail,
+                        "{gun} {} {}: {:?}",
+                        mount.name,
+                        part.id,
+                        drawn.err()
+                    );
+                }
+            }
+        }
+    }
+
+    /// What a gun comes with is drawn where it always was, or up to half a slot from there, and each slot
+    /// further is 10 mm ahead.
+    #[test]
+    fn a_part_is_drawn_where_its_slot_is() {
+        let all = catalogue().unwrap();
+        let guns = things().filter(|thing| thing.worn == Some(Worn::Weapon));
+        let mut wrong = Vec::new();
+        for gun in guns {
+            let (stash, id) = bench(gun.id, &all);
+            let kind = all.kind(&stash.get(id).unwrap().item).unwrap();
+            let plain = new_gun(gun.model.unwrap()).unwrap();
+            let at = |gun: &Gun, place: &str| {
+                let shape = Shape::of_gun(gun).unwrap();
+                shape.point(place).unwrap()[2] - shape.point("grip").unwrap()[2]
+            };
+            for (place, part, on) in stash.fitted(id) {
+                let name = kind.mounts[usize::from(place)].name.as_str();
+                let Some(slot) = on.item.slot.filter(|_| stash.is_seated(part, &all)) else {
+                    continue;
+                };
+                let [old, here, ahead] = [
+                    plain.clone(),
+                    plain.clone().in_slot(name, slot),
+                    plain.clone().in_slot(name, slot + 1),
+                ]
+                .map(|gun| at(&gun, name));
+                // That of the MN40GL stood out over the end of its rail.
+                let most = if gun.id.ends_with("mn40gl") { 8.0 } else { 2.0 };
+                if (here - old).abs() > most || here - ahead != super::rails::EVERY {
+                    wrong.push(format!("{} {name} {slot}: {old} {here} {ahead}", gun.id));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
     /// Every part of the pack can be put on every gun that says that it takes it, by doing what the
     /// game says has to be done before. So nothing needs itself, or what can never be there.
     #[test]
     fn every_part_goes_on_every_gun_that_takes_it() {
         let catalogue = catalogue().unwrap();
         let mut most = 0;
+        let mut full = Vec::new();
         for gun in weapons() {
             let (new, id) = bench(gun, &catalogue);
             is_like_a_real_one(&new, id, &catalogue);
             for (at, mount) in (0u8..).zip(&mounts(gun, &catalogue)) {
-                for part in mount.takes.iter().filter(|_| mount.name != MAGAZINE) {
+                'parts: for part in mount.takes.iter().filter(|_| mount.name != MAGAZINE) {
                     let mut stash = new.clone();
                     let steps = stash.steps(id, at, part, &catalogue);
                     let steps = steps.unwrap_or_else(|| panic!("{part} can never be on {gun}"));
@@ -200,6 +649,11 @@ mod tests {
                         let new = beside(&mut stash, &new, &catalogue);
                         let place = Place::Fitted { to: id, at: *at };
                         let went = stash.fit_at(new, place, &catalogue);
+                        // A short rail can be full of what the gun comes with.
+                        if went == Err(Refusal::NoSlot) {
+                            full.push(format!("{gun} {} {part}", mount.name));
+                            continue 'parts;
+                        }
                         assert_eq!(went, Ok(()), "{kind} for {part} on {gun}: {steps:?}");
                     }
                     let mut on = stash.fitted(id);
@@ -209,6 +663,13 @@ mod tests {
             }
         }
         assert!(most >= 2, "some need two others first");
+        println!("no room as they come: {full:#?}");
+        let may = |one: &String| {
+            [" top_2 ", " canted ", " magnifier "]
+                .iter()
+                .any(|at| one.contains(at))
+        };
+        assert!(full.iter().all(may), "{full:#?}");
     }
 
     /// What others carry, and what lies around.
@@ -455,7 +916,8 @@ mod tests {
             let id = (stash.add_anywhere(&item("mk4"), Grid::Stash, &catalogue)).unwrap();
             for kind in on {
                 let part = beside(&mut stash, &item(kind), &catalogue);
-                stash.fit(part, id, &catalogue).unwrap();
+                let fitted = stash.fit(part, id, &catalogue);
+                assert_eq!(fitted, Ok(()), "{kind} of {on:?}");
             }
             (stash, id)
         };
@@ -523,7 +985,13 @@ mod tests {
             assert_eq!(stash.things().count(), things, "nothing is lost");
         }
         // A scope does as well as a sight, and its mount takes both along.
-        let (mut stash, gun) = build(&["spurr_mount", "maelstrom_rasor", "side_eye"]);
+        let (mut stash, gun) = build(&[
+            "mk4_barrel",
+            "mk4_handguard",
+            "spurr_mount",
+            "maelstrom_rasor",
+            "side_eye",
+        ]);
         let mount = stash
             .fitted(gun)
             .find(|(_, _, on)| on.item.kind.ends_with("spurr_mount"));

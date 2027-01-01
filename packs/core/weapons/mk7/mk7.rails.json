@@ -1,0 +1,6 @@
+{
+  "rails": [
+    {"piece": "body", "side": "top", "from": 17, "slots": 22},
+    {"piece": "handguard", "side": "top", "from": 3, "slots": 26}
+  ]
+}

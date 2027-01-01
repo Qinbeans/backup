@@ -20,8 +20,10 @@
   "handling": {"held": [0.116, -0.170, -0.360], "eye": 0.31, "raise_ms": 390, "draw_ms": 800, "stow_ms": 550},
   "places": {
     "rail": ["core:hind_leg_rail", "core:side_saddle_mount"],
-    "sight": ["core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq", "core:maelstrom_venim", "core:maelstrom_hughie", "core:scalawag_leap", "core:bodger_mount", "core:nosebleed_mount"],
-    "scope": ["core:maelstrom_hit_eagle", "core:maelstrom_rasor"],
+    "canted": ["core:side_eye", "core:plan_b_irons"],
+    "magnifier": ["core:eyeotek_g30", "core:apollo_micro_d3x"],
+    "sight": ["core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq", "core:maelstrom_venim", "core:maelstrom_hughie", "core:scalawag_leap", "core:bodger_mount", "core:nosebleed_mount", "core:spurr_mount", "core:tripecon_reaper", "core:dna_irons", "core:giselle_irons", "core:novacain_irons", "core:mk4_irons", "core:mk16_handle"],
+    "scope": ["core:maelstrom_hit_eagle", "core:maelstrom_rasor", "core:nightfarce_attacker"],
     "barrel": ["core:saba_barrel", "core:saba_pipe"],
     "muzzle": ["core:saba_brake"],
     "handguard": ["core:saba_handguard", "core:saba_rail_guard"],

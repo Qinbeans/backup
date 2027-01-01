@@ -35,6 +35,8 @@ pub struct Gun {
     pub folder: &'static str,
     /// The folder of what is fitted at each named place.
     pub fitted: BTreeMap<String, &'static str>,
+    /// In which slot of its rail something is, by its place. Without that it is where the place is.
+    pub slots: BTreeMap<String, u8>,
     /// Its stock is set the other way than it comes: folded, or open if it comes folded.
     pub flipped: bool,
 }
@@ -50,6 +52,7 @@ impl Gun {
         Self {
             folder,
             fitted: BTreeMap::new(),
+            slots: BTreeMap::new(),
             flipped: false,
         }
     }
@@ -62,6 +65,12 @@ impl Gun {
 
     pub fn with(mut self, place: &str, item: &'static str) -> Self {
         self.fitted.insert(place.into(), item);
+        self
+    }
+
+    /// With what is at this place in this slot of its rail.
+    pub fn in_slot(mut self, place: &str, slot: u8) -> Self {
+        self.slots.insert(place.into(), slot);
         self
     }
 

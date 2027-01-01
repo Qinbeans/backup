@@ -1,5 +1,6 @@
 """The Jukebox: hardly more than a barrel, a magazine and two rods. Bare metal, and black where one touches it."""
 from common import *
+from slots import slots
 
 REAR, END = -6, 196
 STOCK, HANDLE, SELECTOR = (0, -12, BORE), (0, -6, 88), (0, 18, 67)
@@ -19,9 +20,9 @@ def body():
     s.put((abs(X) + abs(Z - 81) < 13) & box(7, (86, END), (72, 92)), main)
     rail(s, (REAR, END), main, GROOVE)
     s.put(tube(5.4, (85, END + 1)), 0).put(box(3, (85, END + 1), (80, 90)), 0).paint(tube(6.4, (88, END - 1)), GROOVE)
-    slots = (Y > 104) & ((Y - 104) % 17 < 12.5) & (Y < END - 6)
-    s.put(slots & (abs(X) > 4) & (abs(Z - 80) < 1.7), 0).put(slots & (abs(X) < 1.7) & (Z < 75), 0)
-    s.put(slots & (abs(abs(X) - (81 - Z)) < 1.6) & (abs(X) > 3) & (Z < 77), 0).paint(slots & tube(6.4, (86, END - 1)), GROOVE)
+    row = lambda off: slots("em_lock", 104, 5, off)
+    s.put(row(Z - 80) & (abs(X) > 4), 0).put(row(X) & (Z < 75), 0)
+    s.put(row(abs(X) - (81 - Z)) & (abs(X) > 3) & (Z < 77), 0).paint(tube(6.4, (104, END - 1)), GROOVE)
     s.paint(box(9, (86, 88), (60, 94)), dark).paint(box(9, (END - 1, END), (60, 94)), edge)
     for y in (91, 98):                                                              # the two screws that hold it
         s.paint(cross(1.4, (-9, 9), y, 76), STEEL_EDGE)

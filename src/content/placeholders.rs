@@ -15,7 +15,7 @@ mod magazines;
 mod night;
 mod nine_by_39;
 mod papers;
-mod places;
+pub(super) mod places;
 mod quiet;
 mod rifles;
 mod rounds;
@@ -783,6 +783,42 @@ const THINGS: &[Thing] = &[
         grams: 60,
         color: [70, 70, 74],
         model: Some("items/big_mouth_funnel"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:em_lock_short_rail",
+        name: "Em-lock short rail",
+        short: "EmS",
+        grams: 35,
+        color: [44, 44, 48],
+        model: Some("items/em_lock_short_rail"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:em_lock_long_rail",
+        name: "Em-lock long rail",
+        short: "EmL",
+        grams: 64,
+        color: [44, 44, 48],
+        model: Some("items/em_lock_long_rail"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:keymood_short_rail",
+        name: "Keymood short rail",
+        short: "KyS",
+        grams: 26,
+        color: [44, 44, 48],
+        model: Some("items/keymood_short_rail"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:keymood_long_rail",
+        name: "Keymood long rail",
+        short: "KyL",
+        grams: 48,
+        color: [44, 44, 48],
+        model: Some("items/keymood_long_rail"),
         ..PLAIN
     },
     Thing {
@@ -1795,7 +1831,13 @@ pub fn catalogue() -> Result<Catalogue> {
                 (places, Vec::new(), BTreeMap::new())
             }
         };
-        let mounts = sheets.mounts(&places, shape.as_ref(), &needs, &parts);
+        let rails = shape
+            .as_ref()
+            .map(|shape| places::Sheets::rails(&places, shape));
+        let rails = rails.transpose();
+        let rails = rails.with_context(|| format!("the rails of {} are broken", thing.id))?;
+        let on_rails = rails.as_ref().map_or(&[][..], |rails| &rails.all);
+        let mounts = sheets.mounts(&places, shape.as_ref(), on_rails, &needs, &parts);
         let mounts = mounts.with_context(|| format!("{} is broken", thing.id))?;
         // First, so that it is there on the narrowest screen too.
         let magazine = usual_magazine(thing.id).map(|_| {
@@ -1819,6 +1861,11 @@ pub fn catalogue() -> Result<Catalogue> {
             calibre,
             suits: suits(thing)?,
             mounts,
+            rails: rails.unwrap_or_default().all,
+            reach: match thing.model.filter(|folder| folder.starts_with("items/")) {
+                Some(folder) => super::models::rails::reach(folder)?,
+                None => None,
+            },
         };
         Ok((thing.id.into(), kind))
     });
@@ -2098,6 +2145,7 @@ mod tests {
     use super::*;
     use crate::config::paths;
     use crate::content::models::Shape;
+    use crate::content::models::bolted;
     use crate::content::pack::{Ammo, Item, Magazine};
 
     #[test]
@@ -2259,13 +2307,10 @@ mod tests {
         // Its own sight is on the barrel, and only others need a rail.
         assert_eq!(brought("bernard", "sight"), "");
         assert_eq!(brought("mk4", "silencer"), "shurfire_prong jaymack_brake");
-        let mounts = "scalawag_leap bodger_mount nosebleed_mount";
-        for gun in ["add", "smg9", "saba"] {
-            assert_eq!(brought(gun, "scope"), mounts, "{gun}");
-        }
-        let mounts = format!("{mounts} spurr_mount");
+        let mounts = "scalawag_leap bodger_mount nosebleed_mount spurr_mount";
         for gun in [
-            "mk4", "novacain", "hyna", "canis", "mk7", "huntx", "jukebox", "xrc",
+            "add", "smg9", "saba", "bernard", "k47", "k74", "k74u", "k9", "mkgl", "mk4",
+            "novacain", "hyna", "canis", "mk7", "huntx", "jukebox", "xrc",
         ] {
             assert_eq!(brought(gun, "scope"), mounts, "{gun}");
         }
@@ -2288,29 +2333,48 @@ mod tests {
             assert!(fitted.eq(expected.values().copied()), "{kind}");
             let mounts = &catalogue.kind(&stash.get(id).unwrap().item).unwrap().mounts;
             let places = match kind {
-                "placeholder:smg9" | "placeholder:novacain" | "placeholder:giselle" => 16,
-                "placeholder:mk4" | "placeholder:mk16" => 16,
+                "placeholder:smg9" => 16,
+                "placeholder:mk4" | "placeholder:mk16" => 17,
+                "placeholder:novacain" | "placeholder:giselle" => 17,
                 "placeholder:hyna" | "placeholder:canis" => 16,
                 "placeholder:mk7" => 16,
                 "placeholder:huntx" => 15,
                 "placeholder:k47" => 16,
                 "placeholder:k74" => 15,
-                "placeholder:k74u" => 13,
+                "placeholder:k74u" => 14,
                 "placeholder:k9" => 14,
                 "placeholder:shaft" | "placeholder:threadcutter" => 11,
                 "placeholder:thunderstorm" => 3,
                 "placeholder:jukebox" => 13,
                 "placeholder:xrc" => 14,
-                "placeholder:saba" => 10,
-                "placeholder:bernard" => 13,
-                "placeholder:add" => 16,
+                "placeholder:saba" => 12,
+                "placeholder:bernard" => 16,
+                "placeholder:add" => 18,
                 "placeholder:g9" => 5,
-                "placeholder:mkgl" => 7,
+                "placeholder:mkgl" => 10,
                 "placeholder:c11" => 2,
                 "placeholder:mn40gl" => 1,
                 _ => 0,
             };
-            assert_eq!(mounts.len(), places, "{kind}");
+            let (more, own): (Vec<_>, Vec<_>) = mounts
+                .iter()
+                .map(|mount| mount.name.as_str())
+                .partition(|name| places::first_of(name).is_some());
+            let (holes, own): (Vec<_>, Vec<_>) = own
+                .into_iter()
+                .partition(|name| bolted::carries(name).is_some());
+            assert_eq!(own.len(), places, "{kind}");
+            let drilled = "mk4 mk16 novacain giselle mk7 hyna canis huntx jukebox xrc k47 k74 k74u";
+            let name = kind.strip_prefix("placeholder:").unwrap();
+            let sides = 3 * usize::from(drilled.split(' ').any(|gun| gun == name));
+            assert_eq!(holes.len(), sides, "{kind}");
+            // Where there is a rail, there is room for a second thing.
+            let more_places: &[&str] = match kind {
+                "placeholder:mk4" => &["left_2", "right_2", "top_2", "under_2"],
+                "placeholder:g9" | "placeholder:c11" | "placeholder:saba" => &[],
+                _ => continue,
+            };
+            assert_eq!(more, more_places, "{kind}");
         }
         assert_eq!(comes_with("placeholder:smg9").unwrap().len(), 7);
         assert_eq!(comes_with("placeholder:add").unwrap().len(), 6);

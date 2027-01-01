@@ -40,13 +40,18 @@ impl Stash {
         beside: Option<Id>,
         catalogue: &Catalogue,
     ) -> Option<Size> {
-        let mut size = catalogue.size(&self.get(id)?.item)?;
-        size.wide = size.wide.saturating_add(self.longer(id, beside, catalogue));
+        let item = &self.get(id)?.item;
+        let mut size = catalogue.size(item)?;
+        // To look through all things takes long, and only some can have any on them.
+        if !catalogue.kind(item)?.mounts.is_empty() {
+            size.wide = size.wide.saturating_add(self.longer(id, beside, catalogue));
+        }
         Some(size)
     }
 
     /// Have room for a thing that may be longer now by what is on it: right there, or behind it.
     pub(super) fn settle(&mut self, id: Id, catalogue: &Catalogue) -> Result<(), Refusal> {
+        self.seat(id, catalogue)?;
         let packed = self.get(id).ok_or(Refusal::Unknown)?;
         let (item, now) = (packed.item.clone(), packed.place);
         let most = self.longer(id, None, catalogue);

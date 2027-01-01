@@ -160,7 +160,7 @@ def grip(main, light, dark):
 
 
 # The underside of a lower handguard: how far ahead of the receiver, and how high. It hangs below that where they meet, and rises to its front.
-WOODEN, METAL = ((0, 66), (3, 64.6), (13, 65), (27, 68.6), (60, 71)), ((0, 65.4), (18, 66), (30, 69), (60, 70.4))
+WOODEN, METAL = ((0, 66), (3, 64.6), (13, 65), (27, 68.6), (60, 71)), ((0, 66), (2, 68), (60, 68))
 
 
 def under(of, y):

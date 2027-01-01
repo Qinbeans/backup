@@ -109,15 +109,37 @@ vec3 bent(vec2 size) {
     return vec3(all.xy / wide * 0.5, all.z);
 }
 
-// How bright it is there, and whether that is warm, as vision.glsl marks it.
+// How much of a laser is in a colour. It is drawn in green, and nothing else is more green than red and blue.
+float lasers(vec3 there) {
+    return clamp(there.g - max(there.r, there.b), 0.0, 1.0);
+}
+
+// How bright it is there, and whether that is warm, as vision.glsl marks it. A laser has no edges.
 vec2 marks(ivec2 at, ivec2 size) {
     vec3 there = texelFetch(fine, clamp(at, ivec2(0), size - 1), 0).rgb;
-    return vec2(there.g, smoothstep(0.2, 0.5, there.b - there.r));
+    float laser = lasers(there);
+    return vec2((there.g - laser) / max(1.0 - laser, 0.1), smoothstep(0.2, 0.5, there.b - there.r));
 }
 
 const vec3 GROUND = vec3(0.10, 0.17, 0.19); // what is between the edges, which are of copper, and white hot
 const vec3 COPPER = vec3(0.86, 0.45, 0.26);
 const vec3 HOT = vec3(1.0, 0.93, 0.76);
+const vec3 SHINE = vec3(1.0, 0.66, 0.30); // around a laser, which is white itself
+const vec3 LASER = vec3(1.0, 0.97, 0.88);
+
+// A laser and what shines around it, over what else is seen there.
+vec3 shining(vec3 seen, ivec2 at, ivec2 size) {
+    float line = float(size.y) / 240.0;
+    float halo = 0.0;
+    for (int i = 0; i < 28; i++) {
+        float turn = float(i) * 2.39996;
+        float far = (0.8 + 0.22 * float(i)) * line;
+        ivec2 to = clamp(at + ivec2(round(vec2(cos(turn), sin(turn)) * far)), ivec2(0), size - 1);
+        halo += lasers(texelFetch(fine, to, 0).rgb) * (1.0 - float(i) / 32.0);
+    }
+    seen = mix(seen, SHINE, 1.0 - exp(-halo * 0.4));
+    return mix(seen, LASER, smoothstep(0.1, 0.6, lasers(texelFetch(fine, at, 0).rgb)));
+}
 
 // Only the edges of everything.
 vec3 outlined(ivec2 at, ivec2 size) {
@@ -142,7 +164,7 @@ vec3 outlined(ivec2 at, ivec2 size) {
     float lines = smoothstep(0.25, 1.1, edge.x) * mix(0.55, 1.0, own.y);
     vec3 seen = GROUND * (0.35 + 1.1 * own.x) * mix(1.0, 0.7, own.y);
     seen += COPPER * (lines + glow * 0.5);
-    return mix(seen, HOT, clamp(edge.y * 0.4, 0.0, 1.0));
+    return shining(mix(seen, HOT, clamp(edge.y * 0.4, 0.0, 1.0)), at, size);
 }
 
 // The world in night vision or in a thermal scope: coarse, out of focus, or with halos around lights.

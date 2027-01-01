@@ -16,7 +16,7 @@
   ],
   "equipped": {
     "item": "core:k74",
-    "fitted": {"cover": "core:hind_leg_cover", "sight": "core:maelstrom_venim", "muzzle": "core:jaymack_brake_k74", "handguard": "core:midwife_guard", "stock": "core:marshall_stock", "grip": "core:skinny_grip_saba", "trigger": "core:algae_trigger", "under": "core:leaning_tower"},
+    "fitted": {"cover": "core:hind_leg_cover", "sight": "core:maelstrom_venim", "muzzle": "core:jaymack_brake_k74", "handguard": "core:midwife_guard", "stock": "core:marshall_stock", "grip": "core:skinny_grip_saba", "trigger": "core:algae_trigger", "under_mount": "core:em_lock_long_rail", "under": "core:leaning_tower"},
     "loot": 100
   },
   "inventory": [

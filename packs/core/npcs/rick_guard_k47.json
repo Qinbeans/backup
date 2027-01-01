@@ -16,7 +16,7 @@
   ],
   "equipped": {
     "item": "core:k47",
-    "fitted": {"cover": "core:hind_leg_cover", "sight": "core:eyeotek_holo", "muzzle": "core:jaymack_brake_k47", "handguard": "core:midwife_guard", "stock": "core:marshall_stock", "grip": "core:hoagie_grip_saba", "trigger": "core:dtt_k47", "under": "core:slanted_foregrip"},
+    "fitted": {"cover": "core:hind_leg_cover", "sight": "core:eyeotek_holo", "muzzle": "core:jaymack_brake_k47", "handguard": "core:midwife_guard", "stock": "core:marshall_stock", "grip": "core:hoagie_grip_saba", "trigger": "core:dtt_k47", "under_mount": "core:em_lock_long_rail", "under": "core:slanted_foregrip"},
     "loot": 100
   },
   "inventory": [

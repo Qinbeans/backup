@@ -48,6 +48,8 @@ pub enum Refusal {
     DoesNotFold,
     /// The gun would be longer with it than there is room for.
     TooLong,
+    /// The rail has no room left for it there.
+    NoSlot,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -229,10 +231,12 @@ impl Stash {
             self.suits_without(id, to, catalogue)?;
         }
         self.fits(&packed.item, Some(id), place, catalogue)?;
-        let makes_longer = catalogue.kind(&packed.item).is_some_and(|k| k.longer > 0);
+        let asks_for_room = catalogue
+            .kind(&packed.item)
+            .is_some_and(|k| k.longer > 0 || k.reach.is_some());
         if let Place::Fitted { to, .. } = place
             && place != packed.place
-            && makes_longer
+            && asks_for_room
         {
             let mut after = self.clone();
             after.things.get_mut(&id).ok_or(Refusal::Unknown)?.place = place;
@@ -278,6 +282,11 @@ impl Stash {
             return Err(why);
         }
         self.keep_in(id, before);
+        if before != place
+            && let Some(packed) = self.things.get_mut(&id)
+        {
+            packed.item.slot = None;
+        }
         if let Place::Fitted { to, .. } = place {
             // There is room for it, as was asked before.
             self.settle(to, catalogue)?;
@@ -393,12 +402,23 @@ impl Stash {
             let taken = match (place, other.place) {
                 (Place::Worn(here), Place::Worn(there)) => here == there,
                 (Place::Fitted { .. }, there) => place == there,
-                (Place::Tiles { grid: here, .. }, Place::Tiles { grid: there, .. }) => {
+                (
+                    Place::Tiles { grid: here, .. },
+                    Place::Tiles {
+                        grid: there, x, y, ..
+                    },
+                ) => {
+                    // What begins right of it or below it is not in the way, however large it is.
+                    let is_near = area.is_some_and(|area| {
+                        u16::from(x) < area.right && u16::from(y) < area.bottom
+                    });
                     let theirs = || {
                         let size = self.size_beside(id, itself, catalogue)?;
                         Area::of(size, other.place)
                     };
-                    here == there && area.zip(theirs()).is_some_and(|(a, b)| a.overlaps(b))
+                    here == there
+                        && is_near
+                        && area.zip(theirs()).is_some_and(|(a, b)| a.overlaps(b))
                 }
                 _ => false,
             };
@@ -467,6 +487,8 @@ pub(super) mod tests {
             calibre: None,
             suits: Vec::new(),
             mounts: Vec::new(),
+            rails: Vec::new(),
+            reach: None,
         };
         let taking = |sights: &[&str]| Kind {
             mounts: vec![Mount::new(
@@ -580,6 +602,8 @@ pub(super) mod tests {
             calibre: None,
             suits: Vec::new(),
             mounts,
+            rails: Vec::new(),
+            reach: None,
         }
     }
 

@@ -3,6 +3,7 @@
 Drawn on the K47, those for the short one on the K74U. What goes on a muzzle is drawn on a barrel that ends at END."""
 from muzzles import END, ring, turned
 from shared import *
+from slots import slots
 
 PEAR, PEAR_LIGHT, PEAR_DARK = ink("#5a6150"), ink("#767d69"), ink("#444a3c")
 BRASSY = ink("#9a7c3e")
@@ -75,12 +76,11 @@ def jaymack_brake_k74():
     return two_mouths(False)
 
 
-def railed(low_to, high_to, shape=halves, behind=12):
+def railed(low_to, high_to, first, count, shape=halves, behind=12):
     """Metal in two halves with slots, for a hand and for what hangs on it."""
     s, middle = shape(Solid(), low_to, high_to, POLY, 7.6, behind, METAL), (FRONT + low_to) // 2
-    for at in range(FRONT + 5, low_to - 7, 11):
-        s.paint((abs(X) > 3) & (Y > at) & (Y < at + 7) & (Z > 74) & (Z < 78), GROOVE)
-        s.paint((abs(X) < 2) & (Y > at) & (Y < at + 7) & (Z < under(METAL, Y) + 2), GROOVE)
+    for hole, left in ((slots("em_lock", first, count, Z - 77) & (abs(X) > 3), 5), (slots("em_lock", first, count, X) & (Z < 75), 0)):
+        s.paint(hole, GROOVE).put(hole & ((abs(X) > 5) if left else (Z < 71)), 0)
     for at in range(FRONT + 16, high_to - 6, 11):
         s.paint((abs(X) > 3) & (Y > at) & (Y < at + 7) & (Z > 89) & (Z < 91), GROOVE)
     s.paint((Y > low_to - 2) & (Z < 86) | (Y > high_to - 2), POLY_LIGHT).wear([POLY], POLY_LIGHT, 0.08, 74)
@@ -90,11 +90,12 @@ def railed(low_to, high_to, shape=halves, behind=12):
 
 
 def midwife_guard():
-    return railed(164, 165)
+    return railed(164, 165, 113, 3)
 
 
 def jaymack_guard():
-    return railed(159, 159, closed, 8)
+    """Two slots in a row, as on the real one."""
+    return railed(159, 159, 118, 2, closed, 8)
 
 
 def marshall_stock():

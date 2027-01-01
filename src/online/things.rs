@@ -10,7 +10,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::content::placeholders::{self, Loads};
 use crate::content::recipes;
-use crate::storage::fitting;
+use crate::storage::fitting::{self, Gives};
 use crate::storage::stash::{Locker, fill_gun, present_name};
 
 /// The most things that anybody has at once. There are not even as many tiles, with all those in bags.
@@ -79,6 +79,9 @@ pub struct Part {
     /// If it is a magazine with several kinds of rounds: those from the bottom up.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rounds: Option<Layers>,
+    /// The slot of the rail that it is clamped into, if it is on one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slot: Option<u8>,
 }
 
 /// Where it is.
@@ -192,6 +195,7 @@ fn some_of(stash: &Stash, catalogue: &Catalogue, there: &dyn Fn(Place) -> bool) 
                 kind: on.item.kind.clone(),
                 count: on.item.count,
                 rounds: Some(on.item.layers.clone()).filter(|layers| !layers.is_empty()),
+                slot: on.item.slot,
             };
             Some((mounts.get(usize::from(at))?.name.clone(), part))
         });
@@ -409,7 +413,7 @@ pub fn like_real_ones(
         let on = thing.on.iter();
         let on = on.map(|(name, on)| Ok((name.clone(), read(on)?)));
         let on = on.collect::<Result<Vec<_>>>()?;
-        off.extend(fitting::take_over(&mut all, id, on, true, catalogue)?);
+        off.extend(fitting::take_over(&mut all, id, on, Gives::All, catalogue)?);
     }
     let owed = fitting::lay_down(&mut all, off, catalogue);
     Ok((of_stash(&all, catalogue, |_| true), owed))
@@ -448,12 +452,19 @@ fn fit(
     on: &BTreeMap<String, Part>,
     catalogue: &Catalogue,
 ) -> Result<()> {
+    let slots = on.iter();
+    let slots: Vec<_> = slots
+        .filter_map(|(name, part)| Some((name.as_str(), part.slot?)))
+        .collect();
     let on = on.iter().map(|(name, part)| {
         let item = item(&part.kind, part.count, part.rounds.as_ref(), catalogue)?;
         Ok((name.as_str(), item))
     });
     let on = on.collect::<Result<Vec<_>>>()?;
-    placeholders::fit_all(stash, to, on, catalogue)
+    placeholders::fit_all(stash, to, on, catalogue)?;
+    let all = stash.seat_at(to, slots, catalogue);
+    ensure!(all == Ok(true), "two parts cannot be in the same slots");
+    Ok(())
 }
 
 /// Whoever was written down before there was a stat has as much of it as everybody at the start. New
@@ -641,6 +652,7 @@ mod tests {
                     kind: plate.into(),
                     count: 7,
                     rounds: None,
+                    slot: None,
                 },
             )]),
             holds: Vec::new(),
@@ -745,5 +757,34 @@ mod tests {
             let wrong = new.replace("[3,3,4,3,3,0]", wrong);
             assert!(serde_json::from_str::<Person>(&wrong).is_err());
         }
+    }
+
+    #[test]
+    fn parts_stay_in_their_slots_and_never_share_one() {
+        let all = placeholders::catalogue().unwrap();
+        let mut stash = Stash::new(placeholders::STASH_SIZE);
+        let gun = stash
+            .add_anywhere(&all.new_item("placeholder:mk7"), Grid::Stash, &all)
+            .unwrap();
+        for kind in ["eyeotek_holo", "side_eye"] {
+            let item = all.new_item(&format!("placeholder:{kind}"));
+            let part = stash.add_anywhere(&item, Grid::Stash, &all).unwrap();
+            stash.fit(part, gun, &all).unwrap();
+        }
+        let dot = stash
+            .fitted(gun)
+            .find(|(.., on)| on.item.kind.ends_with("holo"));
+        let (_, holo, _) = dot.unwrap();
+        stash.slide(holo, 15, &all).unwrap();
+        let things = of_stash(&stash, &all, |_| true);
+        let text = serde_json::to_string(&things).unwrap();
+        let read: Vec<Thing> = serde_json::from_str(&text).unwrap();
+        let again = super::stash(&read, &BTreeSet::new(), &all).unwrap();
+        assert_eq!(of_stash(&again, &all, |_| true), things);
+        let mut wrong = read;
+        for part in wrong.iter_mut().flat_map(|thing| thing.on.values_mut()) {
+            part.slot = part.slot.map(|_| 15);
+        }
+        assert!(super::stash(&wrong, &BTreeSet::new(), &all).is_err());
     }
 }

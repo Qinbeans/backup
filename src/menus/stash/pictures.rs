@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use anyhow::Result;
 use backup_sim::stash::{Id, Packed, Place, Size, Slot};
@@ -89,6 +89,7 @@ impl Shown {
             let gun = Gun {
                 folder,
                 fitted: fitted.collect(),
+                slots: BTreeMap::new(),
                 flipped: false,
             };
             let magazine = placeholders::usual_magazine(kind);

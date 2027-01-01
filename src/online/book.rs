@@ -49,6 +49,11 @@ pub fn named(gun: &Gun) -> backup_recording::Gun {
     backup_recording::Gun {
         name: gun.folder.into(),
         fitted: fitted.map(|(at, on)| (at.clone(), (*on).into())).collect(),
+        slots: gun
+            .slots
+            .iter()
+            .map(|(at, slot)| (at.clone(), *slot))
+            .collect(),
     }
 }
 
@@ -161,6 +166,9 @@ impl Core {
         for (place, on) in &gun.fitted {
             known = known.with(place, folder(on)?);
         }
+        for (place, slot) in &gun.slots {
+            known = known.in_slot(place, *slot);
+        }
         Some(known)
     }
 
@@ -265,6 +273,10 @@ mod tests {
             let gun = placeholders::new_gun(placeholders::looks(kind).model.unwrap()).unwrap();
             assert_eq!(core.weapon(&named(&gun)), Some(gun.rules().unwrap()));
         }
+        // Where on a rail something is comes back too.
+        let gun = placeholders::new_gun("weapons/mk4").unwrap();
+        let gun = gun.with("left", "items/shurfire_torch").in_slot("left", 9);
+        assert_eq!(core.gun(&named(&gun)), Some(gun));
         // What is only swung is carried like them.
         let hammer = placeholders::new_gun("weapons/breakers_hammer").unwrap();
         let hammer = core.weapon(&named(&hammer)).unwrap();
@@ -273,6 +285,7 @@ mod tests {
             let gun = backup_recording::Gun {
                 name: name.into(),
                 fitted: Vec::new(),
+                slots: Vec::new(),
             };
             assert_eq!(core.weapon(&gun), None, "{name}");
         }

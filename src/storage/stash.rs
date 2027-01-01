@@ -17,6 +17,7 @@ use backup_sim::stash::{
 };
 use serde::{Deserialize, Deserializer, Serialize};
 
+use super::fitting::Gives;
 use super::presets::{self, Preset};
 use super::{file, fitting, scopes};
 use crate::config::paths;
@@ -56,7 +57,9 @@ const FIRST_MONEY: u32 = 500;
 /// [`scopes::IN_TWO_PARTS`], a scope needs a mount, and since [`fitting::LIKE_REAL_ONES`] parts only
 /// go where the real ones do. Since [`SECURED`], things can be in a secured container: an older game
 /// has to refuse such a file, or it would take it for a broken one.
-const VERSION: u32 = SECURED;
+const VERSION: u32 = RAILED;
+/// The first one in which lights and grips on a handguard with holes need a section of rail there.
+const RAILED: u32 = SECURED + 1;
 const SECURED: u32 = fitting::LIKE_REAL_ONES + 1;
 
 pub const FILE: &str = "stash2.json";
@@ -140,6 +143,10 @@ struct Thing {
     /// new is not in here.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     left: BTreeMap<String, u16>,
+    /// The slots of the rails that the parts are in, by the names of the places. Files from before there
+    /// were any do not have them, and then each goes where it goes by itself.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    slots: BTreeMap<String, u8>,
     /// What is in it, if it is a bag or a vest that is not worn. Files from before that was kept do
     /// not have it, and then nothing is.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -428,6 +435,20 @@ impl Locker {
         fitted.collect()
     }
 
+    /// Which slots the parts on a gun's rails are in, by the names of their places.
+    fn slots(&self, gun: Id) -> BTreeMap<String, u8> {
+        let host = self.stash.get(gun);
+        let host = host.and_then(|host| self.catalogue.kind(&host.item));
+        let mounts = host.map_or(&[][..], |kind| &kind.mounts);
+        let on = self.stash.fitted(gun).filter_map(|(at, id, part)| {
+            let mount = mounts.get(usize::from(at))?;
+            let slot = part.item.slot?;
+            let is_seated = self.stash.is_seated(id, &self.catalogue);
+            is_seated.then(|| (mount.name.clone(), slot))
+        });
+        on.collect()
+    }
+
     /// A gun as the core pack knows it, if that is what it is, or something else that has
     /// been modelled.
     pub fn gun(&self, id: Id) -> Option<Gun> {
@@ -442,6 +463,7 @@ impl Locker {
         Some(Gun {
             folder,
             fitted: fitted.collect(),
+            slots: self.slots(id),
             flipped: self.stash.get(id)?.item.is_flipped(),
         })
     }
@@ -869,6 +891,10 @@ impl Locker {
             let mount = kind.mounts.get(usize::from(at)).filter(|_| is_used)?;
             Some((mount.name.clone(), on.item.count))
         });
+        let slots = self.stash.fitted(id).filter_map(|(at, _, on)| {
+            let mount = kind.mounts.get(usize::from(at))?;
+            Some((mount.name.clone(), on.item.slot?))
+        });
         let fitted = self.fitted(id).into_iter();
         let fitted = fitted.map(|(place, kind)| (place.into(), kind.into()));
         Some(Thing {
@@ -879,6 +905,7 @@ impl Locker {
             rounds,
             chamber: packed.item.chamber.clone(),
             left: left.collect(),
+            slots: slots.collect(),
             holds: self.held_apart(id),
             dials: packed.item.dials,
         })
@@ -1032,6 +1059,7 @@ fn understand(saved: Saved, catalogue: &Catalogue) -> Result<Read> {
             rounds,
             chamber,
             left,
+            slots,
             holds,
             dials,
         } = thing;
@@ -1090,15 +1118,28 @@ fn understand(saved: Saved, catalogue: &Catalogue) -> Result<Read> {
             }
             parts.push((name, item));
         }
-        bare.push((id, parts));
+        bare.push((id, parts, slots));
     }
     // Once everything lies there, so that nothing gets longer where something else was.
-    let is_old = version < fitting::LIKE_REAL_ONES;
+    let gives = match version {
+        ..fitting::LIKE_REAL_ONES => Gives::All,
+        ..RAILED => Gives::Rails,
+        _ => Gives::Nothing,
+    };
     let mut off = Vec::new();
-    for (id, parts) in bare {
-        off.extend(fitting::take_over(
-            &mut stash, id, parts, is_old, catalogue,
-        )?);
+    for (id, parts, slots) in bare {
+        off.extend(fitting::take_over(&mut stash, id, parts, gives, catalogue)?);
+        // A slot that is not there any more is no reason to lose anything.
+        let is_on = |name: &str| {
+            let kind = stash.get(id).and_then(|gun| catalogue.kind(&gun.item));
+            let at = kind.and_then(|kind| kind.mounts.iter().position(|mount| mount.name == name));
+            stash
+                .fitted(id)
+                .any(|(there, ..)| Some(usize::from(there)) == at)
+        };
+        let slots = slots.iter().map(|(name, slot)| (name.as_str(), *slot));
+        let slots: Vec<_> = slots.filter(|(name, _)| is_on(name)).collect();
+        let _ = stash.seat_at(id, slots, catalogue);
     }
     // Now that it is known how many go into each tube.
     for (id, rounds, chamber) in inside {

@@ -1,0 +1,8 @@
+{
+  "id": "em_lock_short_rail",
+  "name": "Em-lock short rail",
+  "description": "Seven slots of rail for a handguard with long holes. Two bars turn behind the metal and hold it.",
+  "price": 110,
+  "tags": ["attachment"],
+  "model": "em_lock_short_rail.vox"
+}

@@ -1,7 +1,9 @@
 //! Models from the core pack: one piece with its named points, or a rig of several, with the
 //! clips that they move in.
 
+pub mod bolted;
 mod clip;
+pub mod rails;
 mod rig;
 mod whose;
 
@@ -10,14 +12,17 @@ use std::path::PathBuf;
 
 use anyhow::{Context, Result, ensure};
 use backup_sim::level::Cell;
+use backup_sim::stash::Side;
 use backup_sim::utils::vec3::Vec3;
 use serde::Deserialize;
 
 use super::kit::Gun;
 use super::pack::{self, file};
+use super::placeholders::places;
 use crate::config::paths;
 use crate::render::voxel::Model;
 pub use clip::{Clip, Placed};
+use rails::Row;
 pub use whose::{Whose, whose};
 
 /// The clip in which a stock goes from how it comes to the other way.
@@ -51,6 +56,8 @@ pub struct Piece {
     pub at: Cell,
     /// The one it is on, which comes before it.
     pub parent: Option<usize>,
+    /// The place of the gun that it was put at, if it is no piece of the gun itself.
+    pub place: Option<String>,
     /// What it turns around, in the whole.
     joint: Vec3,
 }
@@ -63,6 +70,9 @@ pub struct Shape {
     /// Each with the piece that it is on.
     points: BTreeMap<String, (usize, [f32; 3])>,
     clips: BTreeMap<String, Clip>,
+    rails: Vec<Row>,
+    /// For sections of rail. Those whose points are gone are not there.
+    holes: bolted::Holes,
 }
 
 impl Shape {
@@ -83,7 +93,10 @@ impl Shape {
         }
         let rig = path(folder, "rig.json")?;
         if rig.is_file() {
-            return rig::read(&rig);
+            let mut shape = rig::read(&rig)?;
+            shape.rails = rails::rows(folder, &shape.pieces)?;
+            shape.drill(folder)?;
+            return Ok(shape);
         }
         let path = path(folder, "vox")?;
         if folder.starts_with("items/")
@@ -118,18 +131,25 @@ impl Shape {
         );
         let turned = |[x, y, z]: [f32; 3]| [x, z, long as f32 - y];
         let points = points.into_iter().map(|(name, at)| (name, (0, turned(at))));
-        Ok(Self {
-            size: model.size(),
+        let size = model.size();
+        let pieces = vec![Piece {
+            name: "whole".into(),
+            model,
+            at: [0; 3],
+            parent: None,
+            place: None,
+            joint: Vec3::ZERO,
+        }];
+        let mut shape = Self {
+            size,
             points: points.collect(),
             clips: BTreeMap::new(),
-            pieces: vec![Piece {
-                name: "whole".into(),
-                model,
-                at: [0; 3],
-                parent: None,
-                joint: Vec3::ZERO,
-            }],
-        })
+            rails: rails::rows(folder, &pieces)?,
+            holes: BTreeMap::new(),
+            pieces,
+        };
+        shape.drill(folder)?;
+        Ok(shape)
     }
 
     /// The model of a magazine that has one of its own, and where on it the gun's point is.
@@ -213,6 +233,11 @@ impl Shape {
         let points = std::mem::take(&mut self.points).into_iter();
         let kept = points.filter_map(|(name, (on, at))| Some((name, (*numbers.get(&on)?, at))));
         self.points = kept.collect();
+        self.rails.retain_mut(|row| {
+            let on = numbers.get(&row.piece).copied();
+            row.piece = on.unwrap_or_default();
+            on.is_some()
+        });
         self.clips.clear();
         self.enclose();
         Ok(self)
@@ -225,6 +250,21 @@ impl Shape {
             piece.parent = piece.parent.filter(|on| Some(*on) != it);
         }
         self.only(name)
+    }
+
+    /// All points that are not on a piece which goes with what is at one of these places, with how far
+    /// each is from the front.
+    pub fn spots<'a>(&'a self, places: &'a [&str]) -> impl Iterator<Item = (&'a str, f32)> {
+        let stays = move |on: usize| !self.is_part_of(on, places);
+        let points = self.points.iter().filter(move |(_, (on, _))| stays(*on));
+        points.map(|(name, (_, at))| (name.as_str(), at[2]))
+    }
+
+    /// Whether a piece is at one of these places, or on something that is.
+    pub fn is_part_of(&self, piece: usize, places: &[&str]) -> bool {
+        let piece = &self.pieces[piece];
+        let on = piece.parent.is_some_and(|on| self.is_part_of(on, places));
+        on || places.contains(&piece.name.as_str())
     }
 
     pub fn point(&self, name: &str) -> Option<[f32; 3]> {
@@ -293,7 +333,7 @@ impl Shape {
         let mut fronts = Vec::new();
         let mut hinged = Vec::new();
         let load = |(place, folder): (&String, &&'static str)| {
-            let mut own = Self::load(folder)?;
+            let mut own = Self::load(&bolted::folder(place, folder))?;
             if own.pieces.iter().any(|piece| piece.name == FRONT) {
                 let front = own.clone().only(FRONT)?;
                 fronts.push((place.clone(), format!("{folder}/{FRONT}"), front));
@@ -308,24 +348,48 @@ impl Shape {
         };
         let mut left = gun.fitted.iter().map(load).collect::<Result<Vec<_>>>()?;
         let on_the_gun = shape.points.get(SIGHT).copied();
+        let mut rear = None;
         // What others go on comes before them.
         while !left.is_empty() {
-            let waits = |place: &str| {
+            let waits = |place: &str, rails: &[Row]| {
+                let point = places::first_of(place).unwrap_or(place);
+                // A slot can be on any part that brings a rail.
+                let shared = places::shares(point).filter(|_| shape.point(point).is_none());
+                let needs_rails = rails.is_empty() && gun.slots.contains_key(place);
                 let mut others = left.iter().filter(|(own, ..)| own != place);
                 let is_crowded = place == pack::CANTED && gun.fitted.contains_key(pack::MAGNIFIER);
-                others.any(|(.., other)| {
+                // What is clamped beside the barrel is held by such a point, and nothing goes there.
+                let brings = |there: &str, other: &Self, point: &str| {
+                    let is_beside = places::side(there).is_some_and(|side| side != Side::Top);
+                    let is_side = bolted::MOUNTS.iter().any(|(_, side)| *side == point);
+                    !(is_beside && is_side) && other.point(point).is_some()
+                };
+                others.any(|(there, _, other)| {
                     let leads = is_crowded && other.point(CANTED_FRONT).is_some();
-                    leads || other.point(place).is_some()
+                    let carries = needs_rails && !other.rails.is_empty();
+                    let shares =
+                        shared.is_some_and(|at| *there != SIGHT && brings(there, other, at));
+                    leads || carries || shares || brings(there, other, point)
                 })
             };
-            let next = left.iter().position(|(place, ..)| !waits(place));
+            let next = left
+                .iter()
+                .position(|(place, _, own)| !waits(place, &own.rails));
             let (place, folder, own) = left.remove(next.unwrap_or(0));
+            let own = own.turned_for(&place);
+            shape.place_beside(&place);
+            shape.bolt(&place, folder)?;
             if place == SIGHT && pack::Item::load(folder)?.part_of.is_some() {
                 // The gun's own stays where it is, and a rail does not lift it.
                 shape.points.extend(on_the_gun.map(|at| (SIGHT.into(), at)));
             }
-            if place == pack::CANTED && gun.fitted.contains_key(pack::MAGNIFIER) {
+            if let Some(slot) = gun.slots.get(&place) {
+                shape.slide_to(&place, gun.folder, *slot)?;
+            } else if place == pack::CANTED && gun.fitted.contains_key(pack::MAGNIFIER) {
                 shape.make_way();
+            }
+            if place == SIGHT {
+                rear = shape.point_there(SIGHT);
             }
             shape
                 .fit(&place, folder, own)
@@ -336,8 +400,10 @@ impl Shape {
         }
         for (place, name, front) in fronts {
             let spot = match place == pack::CANTED {
-                true => shape.point_there(CANTED_FRONT),
-                false => shape.foremost(),
+                true => shape
+                    .point_there(CANTED_FRONT)
+                    .or_else(|| shape.end_of_rail(rear?)),
+                false => shape.foremost().or_else(|| shape.end_of_rail(rear?)),
             };
             if let Some(spot) = spot {
                 shape.points.insert(FRONT.into(), spot);
@@ -352,6 +418,81 @@ impl Shape {
         }
         shape.enclose();
         Ok(shape)
+    }
+
+    /// A second place on a rail is where the first one is, until it has a slot. What has a place at its left
+    /// has one at its right too.
+    fn place_beside(&mut self, place: &str) {
+        let first = places::first_of(place).unwrap_or(place);
+        // What is right of holes needs a section there, whatever is left of them.
+        let is_drilled = first == "right" && self.points.contains_key("right_mount");
+        if self.points.contains_key(place) || (is_drilled && !self.points.contains_key(first)) {
+            return;
+        }
+        let other = || {
+            let (on, [x, y, z]) = self.points.get("left").copied()?;
+            let middle = self.point("under").or_else(|| self.point("grip"))?[0];
+            (first == "right").then_some((on, [2.0 * middle - x, y, z]))
+        };
+        let shared = || self.points.get(places::shares(place)?).copied();
+        let own = self.points.get(first).copied();
+        if let Some(spot) = own.or_else(other).or_else(shared) {
+            self.points.insert(place.into(), spot);
+        }
+    }
+
+    /// Turned around the barrel for another side of a gun than it is made for, if this place is on one.
+    /// The point that it is held by has the name of the place then.
+    pub fn turned_for(mut self, place: &str) -> Self {
+        let made_for = ["right", "left", "under"];
+        let made_for = made_for
+            .into_iter()
+            .find(|on| self.points.contains_key(*on));
+        let (Some(from), Some(side)) = (made_for, places::side(place)) else {
+            return self;
+        };
+        if self.points.contains_key(place) {
+            return self;
+        }
+        // Away from the barrel, for what is made for the right of it, which the left is the mirror image of.
+        let put = |[x, y, z]: [f32; 3]| {
+            let out = if from == "left" { -x } else { x };
+            match side {
+                _ if from == "under" => [x, y, z],
+                Side::Right => [out, y, z],
+                Side::Left => [-out, y, z],
+                Side::Top => [-y, out, z],
+                Side::Below => [y, -out, z],
+            }
+        };
+        for piece in &mut self.pieces {
+            (piece.model, piece.at) = piece.model.moved(piece.at, put);
+            let [x, y, z] = put([piece.joint.x, piece.joint.y, piece.joint.z]);
+            piece.joint = Vec3::new(x, y, z);
+        }
+        for (_, at) in self.points.values_mut() {
+            *at = put(*at);
+        }
+        if let Some(point) = self.points.remove(from) {
+            self.points.insert(place.into(), point);
+        }
+        self.enclose();
+        self
+    }
+
+    /// Have a place where a slot of its rail begins, on the piece that this slot is on.
+    fn slide_to(&mut self, place: &str, gun: &str, slot: u8) -> Result<()> {
+        let Some(side) = places::side(place) else {
+            return Ok(());
+        };
+        let first = places::first_slots(gun)?;
+        let first = first.get(&side);
+        let there = first.and_then(|first| self.slot(side, *first, slot));
+        if let (Some((piece, at)), Some(spot)) = (there, self.points.get_mut(place)) {
+            spot.0 = piece;
+            spot.1[2] = at;
+        }
+        Ok(())
     }
 
     /// Behind the first sight there is a magnifier. If the second sight would be there too, it goes
@@ -414,6 +555,7 @@ impl Shape {
         for (on, at) in self.points.values_mut() {
             *at = put(*on, *at);
         }
+        // No rail is on a stock, which is all that folds.
         self.clips.clear();
         Ok(self)
     }
@@ -433,6 +575,18 @@ impl Shape {
         points.min_by(|(_, a), (_, b)| a[2].total_cmp(&b[2]))
     }
 
+    /// Where a front sight goes on a gun that has no spot for one: in the last slot of the rails on top that
+    /// are as high as the one below the rear sight.
+    fn end_of_rail(&self, (on, rear): (usize, [f32; 3])) -> Option<(usize, [f32; 3])> {
+        let top = |piece: &Piece| (piece.at[1] + piece.model.size()[1]) as f32;
+        let level =
+            |row: &Row| row.piece == on || (top(&self.pieces[row.piece]) - rear[1]).abs() < 1.5;
+        let rows = self.rows(Side::Top).into_iter().filter(level);
+        let middle = |row: &Row| row.from - (f32::from(row.slots) - 0.5) * rails::EVERY;
+        let ends = rows.map(|row| (row.piece, [rear[0], rear[1], middle(&row)]));
+        ends.min_by(|(_, a), (_, b)| a[2].total_cmp(&b[2]))
+    }
+
     /// Put something where the point of that name is, which it has too. If there is a piece
     /// of that name, it takes its place, and moves as that one did. All its other points
     /// count from then on, and where it ends is the new muzzle, if it has an `exit`.
@@ -450,6 +604,8 @@ impl Shape {
             Some(number) => {
                 let piece = &mut self.pieces[number];
                 (piece.model, piece.at) = (model, at);
+                self.rails.retain(|row| row.piece != number);
+                self.forget_sides(number, !own.holes.is_empty());
                 // What it replaces may have had a place for a front sight that it has not.
                 self.points
                     .retain(|name, (on, _)| *on != number || !name.starts_with(FRONT_ON));
@@ -461,11 +617,18 @@ impl Shape {
                     model,
                     at,
                     parent: Some(on),
+                    place: Some(place.to_owned()),
                     joint: Vec3::new(spot[0], spot[1], spot[2]),
                 });
                 self.pieces.len() - 1
             }
         };
+        self.rails.extend(own.rails.into_iter().map(|row| Row {
+            piece: number,
+            from: at[2] as f32 + row.from,
+            ..row
+        }));
+        self.holes.extend(own.holes);
         for (name, (_, point)) in own.points {
             if name == place {
                 continue;
@@ -499,6 +662,9 @@ impl Shape {
         }
         for (_, point) in self.points.values_mut() {
             *point = std::array::from_fn(|i| point[i] - by[i]);
+        }
+        for row in &mut self.rails {
+            row.from -= by[2];
         }
     }
 
@@ -653,6 +819,7 @@ pub fn still(folder: &str, rounds: [Option<&str>; 2]) -> Result<Model> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use backup_sim::stash::Side;
 
     #[test]
     fn a_muzzle_is_at_the_front() {
@@ -660,6 +827,61 @@ mod tests {
         assert_eq!(smg9.point("muzzle").unwrap()[2], 0.0);
         assert!(smg9.is_animated());
         assert!(smg9.point("handle").is_none());
+    }
+
+    /// A tooth of two voxels begins every slot, and after it there is a gap of two.
+    #[test]
+    fn rails_are_where_the_teeth_of_the_models_are() {
+        let mut seen = 0;
+        for folder in [
+            "weapons/mk7",
+            "weapons/mk4",
+            "weapons/smg9",
+            "items/mkgl_rails",
+        ] {
+            let shape = Shape::load(folder).unwrap();
+            for side in Side::ALL {
+                for row in shape.rows(side) {
+                    let piece = &shape.pieces[row.piece];
+                    let long = piece.model.size()[2] as f32;
+                    let (front, rear) = (piece.at[2] as f32, piece.at[2] as f32 + long);
+                    let end = row.from - f32::from(row.slots) * rails::EVERY;
+                    assert!(
+                        row.from <= rear,
+                        "{folder} {side:?} begins behind its piece"
+                    );
+                    // The last gap can be beyond the end.
+                    assert!(
+                        end >= front - 2.0,
+                        "{folder} {side:?} ends ahead of its piece"
+                    );
+                    seen += 1;
+                }
+            }
+        }
+        assert_eq!(seen, 14, "a rail is missing");
+    }
+
+    #[test]
+    fn a_handguard_brings_its_own_rails() {
+        let gun = |fitted: &[(&str, &'static str)]| {
+            let fitted = fitted.iter().map(|(at, folder)| ((*at).into(), *folder));
+            let gun = Gun {
+                folder: "weapons/mk7",
+                fitted: fitted.collect(),
+                slots: BTreeMap::new(),
+                flipped: false,
+            };
+            Shape::of_gun(&gun).unwrap()
+        };
+        let slots = |shape: &Shape| {
+            let rows = shape.rows(Side::Top);
+            shape.slots(Side::Top, rows[0].from).count()
+        };
+        let none = gun(&[]);
+        let long = gun(&[("handguard", "items/mk7_long_handguard")]);
+        assert_eq!(slots(&none), 22, "only those on the body");
+        assert_eq!(slots(&long), 22 + 29);
     }
 
     #[test]
@@ -871,7 +1093,7 @@ mod tests {
         assert!(stands_on(mk4.with("sight", "items/red_dot")).is_none());
         let mut bare = Gun::bare("weapons/mk4");
         bare.fitted.insert("sight".into(), "items/mk4_irons");
-        assert!(stands_on(bare).is_none(), "there is nothing to stand on");
+        assert_eq!(stands_on(bare).unwrap(), "body", "where its rail ends");
     }
 
     #[test]

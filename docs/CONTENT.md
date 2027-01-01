@@ -746,6 +746,19 @@ An attachment with a `dot` is a sight that one looks through:
 - A second sight that would be in its way goes to the point `canted_front`.
 - The test `a_magnifier_has_room_behind_the_sight_and_aside` finds what goes through it.
 
+**Rails, slots and what moves on a part:**
+
+- **`ID.rails.json` and `ID.slots.json`** are written by `art/models/rails.py PACK` off the voxels. Run it after any change to a model. The first has rows of
+  teeth, the second rows of slots that a short rail is screwed to, Em-lock or Keymood (`art/models/ar15/slots.py`). The game does not read the second yet.
+- **Short rails** (`art/models/rail_sections/make.py`) have a model for each side: `ID.vox` for below, `left/left.vox` and `right/right.vox`. The point `under`, `left`
+  or `right` goes to the rear end of the first slot that they take, on the surface. `takes` in their `slots.json` is how many they cover.
+- **A scope that zooms** has the pieces `body` and `zoom_ring`. The clip `zoom` turns the ring from the least to the most, and the point `zoom` is where a hand
+  takes its lever.
+- **Irons that fold** have the pieces `rear_leaf` on `rear` and `front_leaf` on `front`, and the clip `flip` lays them flat. Those of the SMG9 are in one, so both are on `body`.
+- **What is clamped to a rail** reaches around its teeth: 3 voxels deep, 4 to 5 from the middle, and under them from 3. Its bars lie in the gaps, 2 to 4 voxels
+  after the point and every 4 from there. So its point is on a tooth, a multiple of 4 from its rear end.
+- **A grip below the barrel** has the point `fore`, where the left hand is. Beside the middle it is a grip that leans over, and in the middle the palm lies below it.
+
 ### What a part needs, and what it cannot be with
 
 Any attachment can say what has to be on the gun before it, and what cannot be there with it:

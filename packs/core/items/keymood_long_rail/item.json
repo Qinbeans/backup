@@ -1,0 +1,8 @@
+{
+  "id": "keymood_long_rail",
+  "name": "Keymood long rail",
+  "description": "Eleven slots of rail for a handguard with keyholes. Fewer and fewer people make these.",
+  "price": 130,
+  "tags": ["attachment"],
+  "model": "keymood_long_rail.vox"
+}

@@ -80,6 +80,9 @@ pub struct There {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     chamber: Option<String>,
     dials: [u8; 3],
+    /// The slot of a rail that it is in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    slot: Option<u8>,
     #[serde(with = "place")]
     place: Place,
 }
@@ -94,6 +97,7 @@ impl There {
             layers: item.layers.clone(),
             chamber: item.chamber.clone(),
             dials: item.dials,
+            slot: item.slot,
             place: *place,
         }
     }
@@ -105,6 +109,7 @@ impl There {
             layers: self.layers.clone(),
             chamber: self.chamber.clone(),
             dials: self.dials,
+            slot: self.slot,
         };
         let place = self.place;
         (self.id, Packed { item, place })

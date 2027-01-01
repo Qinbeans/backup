@@ -21,6 +21,8 @@ pub struct Gun {
     pub name: String,
     /// What is at each named place.
     pub fitted: Vec<(String, String)>,
+    /// The slot of its rail that something is in, by its place.
+    pub slots: Vec<(String, u8)>,
 }
 
 /// Everything that a raid depends on before its first step.
@@ -168,6 +170,12 @@ pub fn gun(to: &mut Vec<u8>, gun: Option<&Gun>) {
             name(to, place);
             name(to, on);
         }
+        let slots = &gun.slots[..gun.slots.len().min(MOST_FITTED)];
+        number(to, slots.len() as u64);
+        for (place, slot) in slots {
+            name(to, place);
+            to.push(*slot);
+        }
     }
 }
 
@@ -178,7 +186,13 @@ pub fn read_gun(from: &mut Reader) -> Result<Option<Gun>, Wrong> {
     let name = from.name()?;
     let fitted = (0..from.count(MOST_FITTED)?).map(|_| Ok((from.name()?, from.name()?)));
     let fitted = fitted.collect::<Result<_, _>>()?;
-    Ok(Some(Gun { name, fitted }))
+    let slots = (0..from.count(MOST_FITTED)?).map(|_| Ok((from.name()?, from.byte()?)));
+    let slots = slots.collect::<Result<_, _>>()?;
+    Ok(Some(Gun {
+        name,
+        fitted,
+        slots,
+    }))
 }
 
 fn magazine(to: &mut Vec<u8>, magazine: Magazine) {

@@ -1,9 +1,4 @@
-# Builds the packages of the version in the root Cargo.toml, for Linux and Windows, and leaves them
-# as a draft release that only we see until it is published. Started by hand only: Actions, Release,
-# Run workflow. See docs/RELEASES.md.
-#
-# Anybody can read this file and what a run prints. So the addresses are secrets, which GitHub blots out
-# there, and each is only given to the step that builds with it.
+# Only on this branch: a test version for Windows, to be tried alone. It makes no release and no draft.
 name: Release
 
 on:
@@ -12,94 +7,20 @@ on:
 permissions:
   contents: read
 
-# One at a time, and never stopped halfway.
 concurrency:
-  group: release
-  cancel-in-progress: false
+  group: test-build
+  cancel-in-progress: true
 
 jobs:
-  # All that has to be known before anything is built. The four builds then run side by side.
-  look:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      version: ${{ steps.version.outputs.version }}
-      launcher: ${{ steps.launcher.outputs.ready }}
-    steps:
-      - uses: actions/checkout@v7
-      - name: Look whether this version can be released
-        id: version
-        run: |
-          version=$(tools/release/version.sh)
-          echo "version=$version" >>"$GITHUB_OUTPUT"
-          found=0
-          git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null || found=$?
-          case $found in
-            0) echo "::error::v$version exists already: raise the version in Cargo.toml"; exit 1 ;;
-            2) ;;
-            *) exit "$found" ;;
-          esac
-          notes=docs/releases/$version.md
-          test -f "$notes" || { echo "::error::$notes is missing"; exit 1; }
-          if grep -q 'TO BE CHECKED' "$notes"; then
-            echo "::warning::$notes still has something in it that is to be checked"
-          fi
-      - name: Look whether the launcher can be built
-        id: launcher
-        env:
-          BACKUP_SERVER: ${{ secrets.BACKUP_SERVER }}
-          BACKUP_ISSUER: ${{ secrets.BACKUP_ISSUER }}
-          BACKUP_CLIENT_ID: ${{ secrets.BACKUP_CLIENT_ID }}
-          BACKUP_RELEASE_KEY: ${{ vars.BACKUP_RELEASE_KEY }}
-        run: |
-          ready=yes
-          for name in BACKUP_SERVER BACKUP_ISSUER BACKUP_CLIENT_ID BACKUP_RELEASE_KEY; do
-            [ -n "${!name}" ] || { ready=no; echo "::warning::$name is not set, so there is no launcher"; }
-          done
-          for name in BACKUP_SERVER BACKUP_ISSUER; do
-            case ${!name} in
-              "" | https://*) ;;
-              *) echo "::error::$name has to begin with https://"; exit 1 ;;
-            esac
-          done
-          [ -n "$BACKUP_SERVER" ] || echo "::warning::so this game can only be played alone"
-          echo "ready=$ready" >>"$GITHUB_OUTPUT"
-
-  # Without this one there is no draft. No job here runs any tests: they have passed before, see
-  # docs/RELEASES.md.
-  linux:
-    needs: look
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7
-      - name: Build and pack
-        env:
-          BACKUP_SERVER: ${{ secrets.BACKUP_SERVER }}
-        run: tools/release/build.sh
-      - name: Add the notes
-        env:
-          VERSION: ${{ needs.look.outputs.version }}
-        run: cp "docs/releases/$VERSION.md" target/packages/notes.md
-      - uses: actions/upload-artifact@v7
-        with:
-          name: packages-linux
-          path: target/packages/
-          if-no-files-found: error
-          retention-days: 1
-
   windows:
-    needs: look
     runs-on: windows-latest
     timeout-minutes: 45
     env:
-      # Or the backtraces in crash reports miss most of the game's own functions.
       CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
     steps:
-      # The same files as on Linux.
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v7
-      - name: Take the same Rust as for Linux
+      - name: Take the same Rust as for a release
         run: |
           $found = Select-String '--default-toolchain (\S+)' tools/release/Containerfile
           $rust = $found.Matches[0].Groups[1].Value
@@ -107,178 +28,14 @@ jobs:
           rustup default $rust
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo build --release --locked --bin backup
-        env:
-          BACKUP_SERVER: ${{ secrets.BACKUP_SERVER }}
       - run: ./tools/package-windows.ps1
-      # These machines have no graphics card, so it cannot open a window.
       - name: Start it from the archive
         run: ./tools/try-windows.ps1
+      - name: Add the save for the test
+        run: Copy-Item tools/test/* target/backup-0.8.2-windows-x86_64 -Recurse
       - uses: actions/upload-artifact@v7
         with:
-          name: packages-windows
-          path: target/packages/*.zip
+          name: backup-0.8.2-test-windows
+          path: target/backup-0.8.2-windows-x86_64/
           if-no-files-found: error
-          retention-days: 1
-
-  # The launcher comes with the game, so that it is always on the page of the newest release. If it
-  # fails, the draft is made without it, and says so.
-  launcher-linux:
-    needs: look
-    if: ${{ needs.look.outputs.launcher == 'yes' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-      - name: Build and pack
-        env:
-          BACKUP_SERVER: ${{ secrets.BACKUP_SERVER }}
-          BACKUP_ISSUER: ${{ secrets.BACKUP_ISSUER }}
-          BACKUP_CLIENT_ID: ${{ secrets.BACKUP_CLIENT_ID }}
-          BACKUP_RELEASE_KEY: ${{ vars.BACKUP_RELEASE_KEY }}
-        run: tools/release/build.sh launcher
-      - uses: actions/upload-artifact@v7
-        with:
-          name: packages-launcher-linux
-          path: target/packages-launcher/
-          if-no-files-found: error
-          retention-days: 1
-
-  launcher-windows:
-    needs: look
-    if: ${{ needs.look.outputs.launcher == 'yes' }}
-    runs-on: windows-latest
-    timeout-minutes: 45
-    steps:
-      - run: git config --global core.autocrlf false
-      - uses: actions/checkout@v7
-      - name: Take the same Rust as for Linux
-        run: |
-          $found = Select-String '--default-toolchain (\S+)' tools/release/launcher/Containerfile
-          $rust = $found.Matches[0].Groups[1].Value
-          rustup toolchain install $rust --profile minimal --no-self-update
-          rustup default $rust
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: launcher
-      - name: Build
-        working-directory: launcher
-        env:
-          BACKUP_SERVER: ${{ secrets.BACKUP_SERVER }}
-          BACKUP_ISSUER: ${{ secrets.BACKUP_ISSUER }}
-          BACKUP_CLIENT_ID: ${{ secrets.BACKUP_CLIENT_ID }}
-          BACKUP_RELEASE_KEY: ${{ vars.BACKUP_RELEASE_KEY }}
-        run: cargo build --release --locked
-      - run: ./tools/release/launcher/package.ps1
-      - name: Start it from the archive
-        run: ./tools/release/launcher/try.ps1
-      - uses: actions/upload-artifact@v7
-        with:
-          name: packages-launcher-windows
-          path: target/packages-launcher/*.zip
-          if-no-files-found: error
-          retention-days: 1
-
-  # What the launcher goes by, signed. By itself, as it is the only one that sees the key, and it runs
-  # nothing that was built. Without a key there is none, and the launcher says that this release
-  # cannot be installed from there.
-  manifest:
-    needs: [linux, windows, launcher-linux, launcher-windows]
-    if: ${{ !cancelled() && needs.linux.result == 'success' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: packages-*
-          merge-multiple: true
-          path: packages
-      - name: Write the manifest and sign it
-        env:
-          # The whole file that `minisign -G -E` makes, and its password if it has one.
-          KEY: ${{ secrets.BACKUP_RELEASE_SECRET_KEY }}
-          PASSWORD: ${{ secrets.BACKUP_RELEASE_PASSWORD }}
-          # What launchers are built with. If the two do not belong together, it stops here.
-          PUBLIC: ${{ vars.BACKUP_RELEASE_KEY }}
-        run: |
-          if [ -z "$KEY" ]; then
-            echo "::warning::there is no key, so the launcher cannot install this release"
-            exit 0
-          fi
-          sudo apt-get install -y minisign >/dev/null
-          python3 tools/release/manifest.py packages
-          key=$RUNNER_TEMP/key
-          trap 'rm -f "$key"' EXIT
-          (umask 077; printf '%s\n' "$KEY" >"$key")
-          cd packages
-          minisign -S -s "$key" -m manifest.json -x manifest.json.minisig \
-            -t "backup $(cat title)" <<<"$PASSWORD"
-          minisign -V -m manifest.json -x manifest.json.minisig -P "$PUBLIC"
-          mkdir ../signed
-          mv manifest.json manifest.json.minisig ../signed/
-      - uses: actions/upload-artifact@v7
-        with:
-          name: packages-manifest
-          path: signed/
-          if-no-files-found: ignore
-          retention-days: 1
-
-  # By itself, as it is the only one that may write, and it runs nothing that was built. If any
-  # but the game for Linux has failed, the draft has the others, and says so.
-  draft:
-    needs: [look, linux, windows, launcher-linux, launcher-windows, manifest]
-    if: ${{ !cancelled() && needs.linux.result == 'success' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: packages-*
-          merge-multiple: true
-          path: packages
-      - name: Make the draft. The tag comes when it is published
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          VERSION: ${{ needs.look.outputs.version }}
-          WINDOWS: ${{ needs.windows.result }}
-          LAUNCHER_LINUX: ${{ needs.launcher-linux.result }}
-          LAUNCHER_WINDOWS: ${{ needs.launcher-windows.result }}
-        run: |
-          cd packages
-          sha256sum -c SHA256SUMS
-          # Drafts have no tag yet, so the first job cannot see them.
-          drafts=$(gh release list --limit 100 --json tagName --jq '.[].tagName')
-          if grep -qxF "v$VERSION" <<<"$drafts"; then
-            echo "::error::there is a release or a draft for v$VERSION already"
-            exit 1
-          fi
-          missing=()
-          files=("backup-$VERSION-linux-x86_64.tar.zst" "backup-$VERSION-1.x86_64.rpm")
-          if [ "$WINDOWS" = success ]; then
-            files+=("backup-$VERSION-windows-x86_64.zip")
-          else
-            missing+=("archive for Windows")
-          fi
-          # They are skipped if what they are built with is not set.
-          [[ $LAUNCHER_LINUX =~ ^(success|skipped)$ ]] || missing+=("launcher for Linux")
-          [[ $LAUNCHER_WINDOWS =~ ^(success|skipped)$ ]] || missing+=("launcher for Windows")
-          for what in "${missing[@]}"; do
-            printf '> **The %s is missing:** building it has failed.\n\n' "$what" |
-              cat - notes.md >with-warning.md
-            mv with-warning.md notes.md
-            echo "::warning::the draft has no $what"
-          done
-          for file in backup-launcher[-_]*; do
-            [ ! -f "$file" ] || files+=("$file")
-          done
-          if [ -f manifest.json.minisig ]; then
-            files+=(manifest.json manifest.json.minisig)
-          else
-            echo "::warning::the draft has no manifest, so the launcher cannot install it"
-          fi
-          sha256sum -- "${files[@]}" >SHA256SUMS
-          gh release create "v$VERSION" "${files[@]}" SHA256SUMS --draft \
-            --target "$GITHUB_SHA" --title "$(cat title)" --notes-file notes.md
+          retention-days: 7

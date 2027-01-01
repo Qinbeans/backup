@@ -15,8 +15,8 @@
       "trigger": "core:giselle_trigger",
       "bolt": "core:feather_bolt",
       "charging_handle": "core:giselle_handle",
-      "left": "core:shurfire_torch",
-      "under": "core:finger_stop"
+      "left_mount": "core:em_lock_long_rail", "left": "core:shurfire_torch",
+      "under_mount": "core:em_lock_short_rail", "under": "core:finger_stop"
     },
     "loot": 100
   },

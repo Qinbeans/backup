@@ -1,5 +1,7 @@
 //! What others see of somebody in a raid: their looks, what they have on, and their two guns. It can be written down and sent, and whatever comes from elsewhere and is not known here is left out.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use super::kit::Gun;
@@ -51,6 +53,8 @@ struct WrittenGun {
     #[serde(default)]
     fitted: Vec<(String, String)>,
     #[serde(default)]
+    slots: BTreeMap<String, u8>,
+    #[serde(default)]
     flipped: bool,
 }
 
@@ -72,6 +76,7 @@ impl From<Appearance> for Written {
                 .into_iter()
                 .map(|(at, on)| (at, on.into()))
                 .collect(),
+            slots: gun.slots,
             flipped: gun.flipped,
         };
         Self {
@@ -107,7 +112,13 @@ impl From<Written> for Appearance {
         };
         let gun = |gun: WrittenGun| {
             let fitted = gun.fitted.iter().map(|(at, on)| (at.as_str(), on.as_str()));
-            placeholders::gun_with(&gun.folder, fitted, gun.flipped)
+            let with = placeholders::gun_with(&gun.folder, fitted, gun.flipped)?;
+            let slots = gun.slots.into_iter();
+            let slots = slots.filter(|(place, _)| with.fitted.contains_key(place));
+            Some(Gun {
+                slots: slots.collect(),
+                ..with
+            })
         };
         Self::new(worn, one.guns.map(|one| one.and_then(gun)))
     }

@@ -6,6 +6,7 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).parent.parent / "ar15"))
 from voxels import *
+from slots import slots
 
 # The top of the rail is higher than on the others, for the piston under it. One looks as high over it as there.
 TOP, SEEN = 96, 110
@@ -25,7 +26,8 @@ def rail(s, y, color, dark):
     return s.put(slots & (Z > TOP - 1), 0).paint(slots, dark)
 
 
-def upper(s, end, main, edge, dark):
+def upper(s, end, sides, below, main, edge, dark):
+    """Where the slots of its handguard begin at the sides and below, and how many there are in a row."""
     flat = box(7, (REAR, end), (74, 92)) & (abs(X) + (Z - 80) < 17.6)
     s.put(flat, main).put(box(7, (79, end), (72, 74)) & (abs(X) < 6), main)
     rail(s, (REAR, end), main, GROOVE)
@@ -37,12 +39,11 @@ def upper(s, end, main, edge, dark):
     s.put(block((6, 8.6), (42, 67), (74, 77)), BLACK).paint(block((7, 8.6), (52, 57), (74, 76)), BLACK_EDGE)
     s.put(block((6, 10), (33, 41), (76, 86)) & (X < 6 + (Y - 32) * 0.5), main).paint(block((7, 10), (39, 41), (76, 86)), edge)
     # The handguard: hollow, with slots at its sides and below, and cuts over the piston.
-    s.put(tube(5.6, (79, end + 1)), 0).put(box(3.6, (79, end + 1), (80, 91)), 0).paint(tube(6.6, (81, end - 1)), GROOVE)
-    slots = (Y > 104) & ((Y - 104) % 17 < 12.5) & (Y < end - 4)
-    s.put(slots & (abs(X) > 5) & (abs(Z - 78) < 1.7), 0).put(slots & (abs(X) < 1.7) & (Z < 75), 0)
+    s.put(tube(5.6, (79, end + 1)), 0).put(box(3.6, (79, end + 1), (80, 91)), 0).paint(tube(6.4, (81, end - 1)), GROOVE)
+    s.put(slots("em_lock", *sides, Z - 79) & (abs(X) > 5), 0).put(slots("em_lock", *below, X) & (Z < 75), 0)
     lean = (Y - 106 - (Z - 87)) % 12 < 6
     s.put((abs(X) > 4) & (Y > 107) & (Y < end - 5) & (Z > 84.9) & (Z < 90) & lean, 0)
-    s.paint(slots & tube(6.6, (81, end - 1)), GROOVE)
+    s.paint(tube(6.4, (104, end - 1)), GROOVE)
     s.paint(box(9, (end - 1, end), (60, 94)), edge)
     for y in (84, 92):
         s.paint(cross(1.4, (-9, 9), y, 78) & (abs(X) > 6), STEEL_EDGE)               # what holds the barrel

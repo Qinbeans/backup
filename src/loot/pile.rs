@@ -621,7 +621,10 @@ mod tests {
             let gun = has(&there, gun).unwrap();
             let mut model = Locker::unsaved().unwrap();
             model.stash = there.things;
-            assert_eq!(model.gun(gun), npc.gun().unwrap());
+            // Once it lies there each part is in a slot, which is where it was before.
+            let mut there = model.gun(gun).unwrap();
+            there.slots.clear();
+            assert_eq!(there, npc.gun().unwrap().unwrap());
         }
     }
 

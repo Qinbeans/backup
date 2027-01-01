@@ -1,6 +1,7 @@
 """The HUNTX: one long square tube with a rail on it, a bolt with a big knob, and all else below and behind. There is no
 handguard of its own: the tube goes on around the barrel."""
 from shared import *
+from slots import slots
 
 REAR, END = -24, 196
 STOCK, MAGAZINE, ROUND = (0, -24, 72), (0, 66, 54), (0, 48, 73)
@@ -17,11 +18,11 @@ def body():
     rail(s, (REAR, END), main, GROOVE)
     s.put(tube(5, (REAR - 1, 84)), 0).put(tube(7.2, (84, END + 1)), 0).paint(tube(8, (84, END - 1)), GROOVE)
     # Around the barrel it is full of holes: long ones at the sides and below, round ones between.
-    long = (Y > 112) & ((Y - 112) % 26 < 20) & (Y < END - 6)
-    s.put(long & (abs(X) > 5) & (abs(Z - 80) < 2.4), 0).put(long & (abs(X) < 2.4) & (Z < 75), 0)
+    row = lambda off: slots("em_lock", 112, 5, off)
+    s.put(row(Z - 80) & (abs(X) > 5), 0).put(row(X) & (Z < 75), 0)
     for y in range(109, END - 4, 13):
         s.put((abs(X) > 3) & ((Y - y) ** 2 + (Z - 88.5) ** 2 < 5.5), 0).put((abs(X) > 3) & ((Y - y) ** 2 + (Z - 72.5) ** 2 < 5), 0)
-    s.paint(long & tube(8.2, (84, END - 1)), GROOVE)
+    s.paint(tube(8.2, (109, END - 1)), GROOVE)
     s.paint(box(10, (END - 1, END), (60, 94)), edge).paint((abs(X) > 7) & box(10, (100, 101), (68, 93)), dark)
     for y in (90, 96):                                                              # the two screws that let the barrel go
         s.paint(cross(1.9, (6, 10), y, 76), STEEL_EDGE).paint(cross(0.9, (6, 10), y, 76), GROOVE)

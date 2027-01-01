@@ -106,7 +106,7 @@ impl Pointer {
         self.dot
             .set_position(vector(met - way * (size * 0.5 + 0.03)));
         self.dot.set_scale(vector(Vec3::new(size, size, size)));
-        let [r, g, b] = picture.vision.light(shines.light);
+        let [r, g, b] = picture.vision.laser(shines.light);
         self.dot.set_tint(Color::rgb(r, g, b));
     }
 }

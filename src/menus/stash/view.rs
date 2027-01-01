@@ -629,6 +629,7 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
             Refusal::NotTogether => "Something on it cannot be with that".into(),
             Refusal::HoldsOther => "Something on it is for another calibre".into(),
             Refusal::OtherCalibre => "It is for another calibre".into(),
+            Refusal::NoSlot => "There is no room left on that rail".into(),
             Refusal::DoesNotFold => "Its stock does not fold".into(),
             Refusal::TooLong => "No room for a gun that long there".into(),
             Refusal::LoadedWithOther => "Other calibre: take the magazine out first".into(),
