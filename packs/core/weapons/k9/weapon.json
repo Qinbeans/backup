@@ -29,7 +29,7 @@
     "scope": ["core:maelstrom_hit_eagle", "core:maelstrom_rasor", "core:nightfarce_attacker"],
     "muzzle": ["core:k9_hider"],
     "silencer": ["core:k9_can"],
-    "handguard": ["core:k9_handguard", "core:senitco_guard"],
+    "handguard": ["core:k9_handguard", "core:senitco_guard", "core:senitco_long_guard_k9"],
     "stock": ["core:k9_stock", "core:senitco_stock", "core:bee_four_stock"],
     "grip": ["core:k9_grip", "core:senitco_grip", "core:jaymack_grip", "core:hoagie_grip_saba", "core:skinny_grip_saba", "core:k47_grip", "core:k74_grip"],
     "trigger": ["core:k9_trigger"],

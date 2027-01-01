@@ -119,6 +119,9 @@ impl View {
             Some((wanted, None)) => self.ghosts.expect(&wanted),
             None => {}
         }
+        for wanted in bench.soon() {
+            self.ghosts.expect(&wanted);
+        }
         match bench.placing.is_some() {
             true => placing::draw(bench, keys, pointer, &mut sketch),
             false => placing::offer(bench, keys, pointer, &mut sketch),

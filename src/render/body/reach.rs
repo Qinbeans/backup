@@ -14,7 +14,7 @@ use crate::utils::rotation::Rotation;
 /// How far an arm is stretched at most, as a part of its length.
 const STRETCHED: f32 = 0.98;
 /// How far a shoulder comes forward with it, in voxels of the body, for a hand that has further to go.
-const LEANS_IN: f32 = 2.0;
+const LEANS_IN: f32 = 4.7;
 /// In how many steps a place nearer to the grip is tried, if it does not reach that far.
 const TRIES: u8 = 20;
 

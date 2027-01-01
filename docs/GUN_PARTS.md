@@ -452,6 +452,7 @@ The K47 takes 20, 30, 40 and a drum of 75, the K74 and K74U 20, 30 and 45, and t
 | | K74U cover, K9 cover | their guns | The first turns up on a hinge and has the rear sight on it | 130 g, 100 g | AKS-74U, AK-9 |
 | | Fib cover | K47, K74, K9 | A rail for sights and mounts, held as a plain cover is. The gun's own sights work above it. Aimed spread +4%, time to aim +1% | 195 g | FAB Defense PDC |
 | | Hind Leg cover | K47, K74, K9 | A rail on a hinge in the place of the rear sight, with a small notch of its own. Time to aim +2% | 255 g | Texas Weapon Systems Dog Leg |
+| | Senitco cover | K47, K74, with the Senitco long guard | Its rail and that of the guard are one, of 48 slots. Time to aim +2% | 260 g (guess) | Zenitco B-33 |
 | | Hind Leg U cover | K74U | The same on its own hinge, for dots and holos. Time to aim +3% | 225 g | The same for Krinkovs |
 | Rail | Midwife mount | K47, K74, K9 | A rail for sights and mounts. The gun's own sights work above it. Time to aim +3% | 170 g | Midwest Industries |
 | | Kobold dot | K47, K74, K9 | A dot on an arm of its own. Time to aim +4% | 410 g | Kobra |
@@ -469,6 +470,9 @@ The K47 takes 20, 30, 40 and a drum of 75, the K74 and K74U 20, 30 and 45, and t
 | Handguard | Midwife guard | K47, K74 | Places on both sides and below, hip spread -3% | 213 g | Midwest Industries Gen 2 |
 | | Jaymack guard | K74U | the same | 190 g | JMAC |
 | | Senitco guard | K47, K74, K9 | Rails on both sides and below, hip spread -4%, time to aim +2% | 225 g (estimate) | Zenitco B-10M |
+| | Senitco long guard | K47, K74 | Rails on all four sides up to the front sight, hip spread -5%, time to aim +5%. What is above needs the Senitco cover or another rail behind it | 480 g (guess) | Zenitco B-30 with the B-31 |
+| | Senitco long guard K9 | K9 | Rails at both sides and below. Goes 9 cm past the barrel, so that the rear of the can is inside. Hip spread -5%, time to aim +5% | 450 g (guess) | Lower half after the Zenitco B-30. That one fits a gun as short as the AK-9 was not found: made for the game |
+| | Midwife long guard | K47, K74 | Em-lock slots on both sides and below, six in a row, hip spread -4%, time to aim +3% | 323 g | Midwest Industries Alpha, 10 in |
 | | Senitco guard U | K74U | the same, and shorter | 200 g (estimate) | Zenitco B-11U with its rails for the sides |
 | Stock | K74U stock, K9 stock | their guns | Fold to the left | 330 g, 400 g | AKS-74, AK-9 |
 | | Marshall stock | K47, K74 | kick -4%, time to aim -6%. Folds to the right | 425 g | Magpul Zhukov-S |

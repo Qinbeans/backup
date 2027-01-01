@@ -1,6 +1,7 @@
 //! Smart placement: the gun is seen closely, and the parts on its rails are moved along them with the
 //! mouse or the arrows. A ghost snaps from slot to slot and says what is in the way.
 
+mod along;
 mod carried;
 mod checks;
 mod ghost;
@@ -12,6 +13,7 @@ use backup_sim::stash::{Id, Side};
 use backup_sim::utils::vec3::Vec3;
 
 pub use crate::menus::stash::parts::rails::{Line, Rails};
+use along::{Along, Carrier, To};
 use checks::Wanted;
 pub use checks::Why;
 pub use ghost::{Ghosts, Moved};
@@ -33,11 +35,6 @@ const ZOOMED: f32 = 1.4;
 const NEAR: f32 = 9.0;
 /// So far the pointer goes with the button down until a part comes along.
 const PULL: f32 = 3.0;
-/// A part snaps to a good spot that is so near, but so many slots at most, or the mouse would never get it
-/// into those beside that. It goes back from so far beside the rail.
-const SNAPS: f32 = 5.0;
-const SNAPS_OVER: f32 = 0.8;
-const BESIDE: f32 = 75.0;
 /// How far from the rail a part is held, for its ghost to be seen.
 const LIFTED: f32 = 16.0;
 /// How much nearer to the eye it is then, as a part of the way there.
@@ -50,6 +47,8 @@ const BUTTON: Area = Area {
     high: 12.0,
 };
 const DONE: f32 = 28.0;
+/// Said of the section of rail that a part is on.
+const COMES: &str = "The rail comes along";
 
 /// A part that the mouse has hold of.
 #[derive(Clone, Copy, Debug)]
@@ -62,7 +61,7 @@ struct Held {
 /// Where a part would go.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Ghost {
-    pub slot: u8,
+    pub to: To,
     /// Why it cannot.
     pub why: Option<Why>,
     /// Whether goggles go up when one aims through it there. None if it is nothing to look through.
@@ -438,8 +437,8 @@ impl Gunbench {
         }
     }
 
-    /// Left and right: one slot along the rail. Where it cannot be, only its ghost goes on, so that it
-    /// gets past what is in the way.
+    /// Left and right: one slot along the rail, and at the end of a section one hole with that. Where it
+    /// cannot be, only its ghost goes on, so that it gets past what is in the way.
     fn step(&mut self, input: &Input, locker: &Locker) {
         let right = i32::from(input.right) - i32::from(input.left);
         let is_dragged = self.placing.as_ref().is_none_or(|now| now.held.is_some());
@@ -456,26 +455,41 @@ impl Gunbench {
         let is_to_the_right = across(part.slot + 1) > across(part.slot);
         let by = if is_to_the_right { right } else { -right };
         let ghost = self.placing.as_ref().and_then(|now| now.ghost.as_ref());
-        let now = ghost.map_or(part.slot, |ghost| ghost.slot);
-        let known = line.known();
-        let slot = (i32::from(now) + by).clamp((*known.start()).into(), (*known.end()).into());
-        let slot = slot as u8;
-        let why = why::can_be(&draft.after, gun, &part, slot).err();
+        let own = To {
+            slot: part.slot,
+            hole: None,
+        };
+        let along = Along::of(&draft.after, gun, &part);
+        let next = along.next(ghost.map_or(own, |ghost| ghost.to), by > 0);
+        let why = next.and_then(|to| along.why(&draft.after, gun, to));
+        let Some(to) = next else {
+            let is_holes = part.side.is_holes() || along.carrier.is_some();
+            if let Some(placing) = self.placing.as_mut().filter(|now| now.ghost.is_none()) {
+                let says = match is_holes {
+                    true => "The holes end here",
+                    false => "The rail ends here",
+                };
+                placing.says = Some((says.into(), false));
+            }
+            return;
+        };
         if let Some(placing) = &mut self.placing {
             placing.says = None;
-            let is_back = slot == part.slot;
             placing.ghost = None;
-            if why.is_some() || is_back {
-                placing.ghost = (!is_back).then_some(Ghost {
-                    slot,
+            if why.is_some() || to == own {
+                placing.ghost = (to != own).then_some(Ghost {
+                    to,
                     why,
                     lifts_goggles: None,
                 });
                 return;
             }
         }
-        self.slide_to(part.at, slot);
+        self.slide_to(&part, to);
         self.look(locker, input.width);
+        if let Some(placing) = self.placing.as_mut().filter(|_| to.hole.is_some()) {
+            placing.says = Some((COMES.into(), true));
+        }
     }
 
     /// Where the part goes that the mouse has, and letting go of it there.
@@ -495,16 +509,16 @@ impl Gunbench {
         let Some(placing) = &self.placing else { return };
         if !input.holding {
             let ghost = placing.ghost.clone().filter(|_| placing.by.is_some());
-            let (at, was) = (part.at, part.slot);
             if let Some(placing) = &mut self.placing {
                 placing.let_go();
                 placing.says = ghost
                     .as_ref()
                     .and_then(|ghost| Some((ghost.why.as_ref()?.says.clone(), false)));
             }
-            let fine = ghost.filter(|ghost| ghost.why.is_none() && ghost.slot != was);
+            let is_elsewhere = |to: To| to.hole.is_some() || to.slot != part.slot;
+            let fine = ghost.filter(|ghost| ghost.why.is_none() && is_elsewhere(ghost.to));
             if let Some(ghost) = fine {
-                self.slide_to(at, ghost.slot);
+                self.slide_to(&part, ghost.to);
                 self.look(locker, input.width);
             }
             return;
@@ -518,18 +532,19 @@ impl Gunbench {
             return;
         }
         let to = (own.0 + by.0, own.1 + by.1);
-        let slot = snapped(parts, line, &placing.good, to);
-        let ghost = slot.map(|slot| {
+        let along = Along::of(&draft.after, gun, &part);
+        let to = along.nearest((parts, &self.rails), &placing.good, to);
+        let ghost = to.map(|to| {
             let wanted = Wanted {
                 locker: &draft.after,
                 gun,
                 part: part.id,
                 side: part.side,
-                slot,
+                slot: to.slot,
             };
             Ghost {
-                slot,
-                why: why::can_be(&draft.after, gun, &part, slot).err(),
+                to,
+                why: along.why(&draft.after, gun, to),
                 lifts_goggles: checks::lifts_goggles(&wanted),
             }
         });
@@ -538,13 +553,24 @@ impl Gunbench {
         }
     }
 
-    /// Have the part at a place in another slot.
-    fn slide_to(&mut self, at: u8, slot: u8) {
+    /// Have a part in another slot, and the section that it is on in the hole that it comes along to.
+    fn slide_to(&mut self, part: &Clamped, to: To) {
+        let section = self.carrier(part).zip(to.hole);
         if let Some(design) = &mut self.design {
-            design.slots.insert(at, slot);
+            design.slots.insert(part.at, to.slot);
+            design
+                .slots
+                .extend(section.map(|(section, hole)| (section.at, hole)));
             self.preset = None;
             self.lost.clear();
         }
+    }
+
+    /// The section of rail that a part is on, if it is on one.
+    fn carrier(&self, part: &Clamped) -> Option<Clamped> {
+        let (_, draft, gun) = self.seen()?;
+        let along = Along::of(&draft.after, gun, part);
+        along.carrier.map(|carrier| carrier.section)
     }
 
     /// Everything on the gun goes to the slot that is best for it.
@@ -587,7 +613,7 @@ impl Gunbench {
         let line = self.rails.on(part.side)?;
         let own = line.at(part.slot)?;
         let ghost = placing.ghost.as_ref();
-        let slot = ghost.map_or(part.slot, |ghost| ghost.slot);
+        let slot = ghost.map_or(part.slot, |ghost| ghost.to.slot);
         let held = placing.by.map_or(Vec3::ZERO, |(right, down)| {
             let up = if part.side.rail() == Side::Below {
                 LIFTED
@@ -597,45 +623,72 @@ impl Gunbench {
             let by = parts.moved((right, down + up));
             by + (parts.eye() - own - by) * IN_FRONT
         });
+        let is_fine = ghost.is_none_or(|ghost| ghost.why.is_none());
+        if let Some(by) = self.comes_along(&part) {
+            // The section is moved as one, with the part on it where it will be.
+            let section = self.carrier(&part)?;
+            let moved = Moved {
+                part: held + own - line.at(slot)?,
+                ghost: by,
+                is_fine,
+            };
+            return Some((with_section(wanted, slot, &section), Some(moved)));
+        }
         let moved = Moved {
             part: held,
             ghost: line.at(slot)? - own,
-            is_fine: ghost.is_none_or(|ghost| ghost.why.is_none()),
+            is_fine,
         };
         Some((wanted, Some(moved)))
     }
+
+    /// What a slot is called, or the hole that the section comes along to.
+    fn called(&self, line: &Line, to: To) -> String {
+        let holes = Side::ALL
+            .into_iter()
+            .find(|side| side.is_holes() && side.rail() == line.side);
+        let holes = holes.and_then(|side| self.rails.on(side)).zip(to.hole);
+        holes.map_or_else(|| line.called(to.slot), |(holes, hole)| holes.called(hole))
+    }
+
+    /// How far the section below the part that is moved comes along with it.
+    fn comes_along(&self, part: &Clamped) -> Option<Vec3> {
+        let to = self.placing.as_ref()?.ghost.as_ref()?.to;
+        let section = self.carrier(part).filter(|_| to.hole.is_some())?;
+        let holes = self.rails.on(section.side)?;
+        Some(holes.at(to.hole?)? - holes.at(section.slot)?)
+    }
+
+    /// What may be seen next, and takes longer to be made than a frame: a part that is pulled on past
+    /// either end of its section, with that.
+    pub(super) fn soon(&self) -> Vec<carried::Wanted> {
+        let Some((part, (_, draft, gun))) = self.moves().zip(self.seen()) else {
+            return Vec::new();
+        };
+        let along = Along::of(&draft.after, gun, &part);
+        let shown = Shown::of(gun, &draft.after);
+        let (Some(Carrier { section, .. }), Some(shown)) = (&along.carrier, shown) else {
+            return Vec::new();
+        };
+        let wanted = (shown, part.place.clone());
+        let ends = along.ends().into_iter().flatten();
+        ends.map(|slot| with_section(wanted.clone(), slot, section))
+            .collect()
+    }
+}
+
+/// The same with the part in this slot, and for the section that it is on.
+fn with_section((shown, place): carried::Wanted, slot: u8, section: &Clamped) -> carried::Wanted {
+    let shown = match shown {
+        Shown::Model(gun, magazine) => Shown::Model(gun.in_slot(&place, slot), magazine),
+        other => other,
+    };
+    (shown, section.place.clone())
 }
 
 /// Without a section in them there is nothing to do at holes.
 fn is_of_use(line: &Line, on: &[Clamped]) -> bool {
     !line.side.is_holes() || on.iter().any(|part| part.side == line.side)
-}
-
-/// The slot that something held there snaps to. None if that is nowhere near the rail.
-fn snapped(parts: &Parts, line: &Line, good: &[Good], (x, y): (f32, f32)) -> Option<u8> {
-    let [rear, front] = line.ends()?.map(|end| parts.seen_at(end));
-    let way = (front.0 - rear.0, front.1 - rear.1);
-    let long = way.0.hypot(way.1).max(0.01);
-    let way = (way.0 / long, way.1 / long);
-    // Along the rail, and beside it.
-    let along = |(a, b): (f32, f32)| (a - rear.0) * way.0 + (b - rear.1) * way.1;
-    let beside = (x - rear.0) * way.1 - (y - rear.1) * way.0;
-    if beside.abs() > BESIDE {
-        return None;
-    }
-    let off = |slot: u8| {
-        let seen = parts.seen_at(line.at(slot)?);
-        Some((slot, (along(seen) - along((x, y))).abs()))
-    };
-    let least = |slots: &mut dyn Iterator<Item = u8>| {
-        slots.filter_map(off).min_by(|a, b| a.1.total_cmp(&b.1))
-    };
-    let good = least(&mut good.iter().map(|good| good.slot));
-    let (first, last) = (line.slots.first()?, line.slots.last()?);
-    let apart = long / f32::from((last - first).max(1));
-    let good = good.filter(|(_, off)| *off <= SNAPS.min(apart * SNAPS_OVER));
-    good.or_else(|| least(&mut line.known()))
-        .map(|(slot, _)| slot)
 }
 
 /// The best slots for everything on the rails of a gun, by the numbers of their places. None if they are

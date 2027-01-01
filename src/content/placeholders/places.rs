@@ -856,8 +856,20 @@ mod tests {
                     } else {
                         Ok(())
                     };
-                    let one = try_on(&catalogue, gun, &[&cover], &side).0;
-                    let other = try_on(&catalogue, gun, &[&side], &cover).0;
+                    // This one hangs on its guard, which has to be there first.
+                    let guard: &[&str] = match cover.as_str() {
+                        "senitco_cover" => &["senitco_long_guard"],
+                        _ => &[],
+                    };
+                    let with = |part: &str| -> Vec<String> {
+                        let parts = guard.iter().copied().chain([part]);
+                        parts.map(str::to_owned).collect()
+                    };
+                    let (covered, mounted) = (with(&cover), with(&side));
+                    let covered: Vec<&str> = covered.iter().map(String::as_str).collect();
+                    let mounted: Vec<&str> = mounted.iter().map(String::as_str).collect();
+                    let one = try_on(&catalogue, gun, &covered, &side).0;
+                    let other = try_on(&catalogue, gun, &mounted, &cover).0;
                     assert_eq!(one, expected, "{side} beside {cover}, {gun}");
                     assert_eq!(other, expected, "{cover} over {side}, {gun}");
                     pairs += usize::from(refused);
@@ -865,8 +877,8 @@ mod tests {
             }
         }
         assert_eq!(
-            pairs, 24,
-            "two covers, with four things at the side of each of three guns"
+            pairs, 32,
+            "two covers on three guns and one on two, each with four things at the side"
         );
     }
 
@@ -1070,6 +1082,10 @@ mod tests {
             ("senitco_mount", "k47 k74 k9"),
             ("senitco_guard", "k47 k74 k9"),
             ("senitco_guard_u", "k74u"),
+            ("senitco_long_guard", "k47 k74"),
+            ("senitco_long_guard_k9", "k9"),
+            ("senitco_cover", "k47 k74"),
+            ("midwife_long_guard", "k47 k74"),
             ("crabs_hider", "k74 k74u"),
             ("midwife_guard", "k47 k74"),
             ("k47_grip", "k47 k9"),

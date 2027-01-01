@@ -115,6 +115,16 @@ fn slot(bench: &Gunbench, place: &str) -> u8 {
 
 /// Drag what is chosen from where it is to a slot, and say what its ghost was there.
 fn drag(bench: &mut Gunbench, locker: &mut Locker, place: &str, to: u8) -> Option<Ghost> {
+    drag_past(bench, locker, place, (to, 0.0))
+}
+
+/// The same, and so many pixels on towards the front.
+fn drag_past(
+    bench: &mut Gunbench,
+    locker: &mut Locker,
+    place: &str,
+    (to, past): (u8, f32),
+) -> Option<Ghost> {
     let on = bench.on_rails();
     let part = on.iter().find(|part| part.place == place).unwrap().clone();
     bench.take(part.at, None);
@@ -125,7 +135,9 @@ fn drag(bench: &mut Gunbench, locker: &mut Locker, place: &str, to: u8) -> Optio
     frame(bench, held, locker);
     let parts = bench.parts.as_ref().unwrap();
     let line = bench.rails.on(part.side).unwrap();
-    let pointer = parts.seen_at(line.at(to).unwrap());
+    let (x, y) = parts.seen_at(line.at(to).unwrap());
+    let [rear, front] = line.ends().unwrap().map(|end| parts.seen_at(end).0);
+    let pointer = (x + past * (front - rear).signum(), y);
     frame(bench, Input { pointer, ..held }, locker);
     let ghost = bench.placing.as_ref().unwrap().ghost.clone();
     frame(bench, at(pointer), locker);
@@ -215,15 +227,16 @@ fn a_part_snaps_to_slots_and_stays_where_it_is_let_go_of() {
     let to = free(&bench, "sight", 9);
     let ghost = drag(&mut bench, &mut locker, "sight", to).unwrap();
     assert_eq!(ghost.why, None);
-    assert!(ghost.slot.abs_diff(to) <= 2, "{} {to}", ghost.slot);
-    assert_eq!(slot(&bench, "sight"), ghost.slot);
+    let now = ghost.to.slot;
+    assert!(now.abs_diff(to) <= 2, "{now} {to}");
+    assert_eq!(slot(&bench, "sight"), now);
     // Nothing is done to the player's gun before it is built, which costs nothing.
     let plan = bench.plan.clone().unwrap();
     assert!(!plan.is_done() && plan.total == 0 && plan.slid.len() == 1);
     assert!(plan.build(&mut locker).is_some());
     let own = clamped(&locker, gun);
     let sight = own.iter().find(|part| part.place == "sight").unwrap();
-    assert_eq!(sight.slot, ghost.slot);
+    assert_eq!(sight.slot, now);
     bench.look(&locker, WIDTH);
     assert!(bench.plan.as_ref().unwrap().is_done());
 }
@@ -241,20 +254,27 @@ fn good_spots_draw_a_part_to_them() {
         bench.parts.as_ref().unwrap(),
         bench.rails.on(Side::Top).unwrap(),
     );
+    let sight = bench.moves().unwrap();
+    let along = Along::of(&locker, gun, &sight);
+    let snapped = |to| {
+        let to = along.nearest((parts, &bench.rails), &good, to);
+        to.map(|to| to.slot)
+    };
     let (x, y) = parts.seen_at(line.at(good[1].slot).unwrap());
     let next = parts.seen_at(line.at(good[1].slot + 1).unwrap()).0 - x;
     for by in [-0.7, 0.0, 0.7] {
-        let slot = snapped(parts, line, &good, (x + by * next, y - 20.0));
+        let slot = snapped((x + by * next, y - 20.0));
         assert_eq!(slot, Some(good[1].slot));
     }
     // The slot beside it can be had as well.
-    let slot = snapped(parts, line, &good, (x + next, y));
+    let slot = snapped((x + next, y));
     assert_eq!(slot, Some(good[1].slot + 1));
-    let slot = snapped(parts, line, &good, (x + 12.0, y)).unwrap();
+    let slot = snapped((x + 12.0, y)).unwrap();
     assert!(good.iter().all(|good| good.slot != slot));
     let nearest = line.nearest(parts, (x + 12.0, y)).unwrap();
-    assert_eq!(nearest.0, slot);
-    assert_eq!(snapped(parts, line, &good, (x, y - 200.0)), None);
+    // There is a gap at the end of the receiver, and it goes beside that.
+    assert!(nearest.0.abs_diff(slot) <= 1);
+    assert_eq!(snapped((x, y - 200.0)), None);
 }
 
 #[test]
@@ -267,13 +287,65 @@ fn a_red_ghost_says_what_is_in_the_way_and_changes_nothing() {
     let name = placeholders::looks("placeholder:side_eye").name;
     assert_eq!(why.unwrap().says, format!("{name} is in the way"));
     assert_eq!(slot(&bench, "sight"), sight);
-    let line = bench.rails.on(Side::Top).unwrap();
-    let beyond = *line.known().end();
-    let why = drag(&mut bench, &mut locker, "sight", beyond).unwrap().why;
-    assert_eq!(why.unwrap().says, "The rail ends here");
     assert!(bench.plan.as_ref().unwrap().slid.is_empty());
     let (said, is_good) = bench.placing.as_ref().unwrap().says.clone().unwrap();
-    assert_eq!((said.as_str(), is_good), ("The rail ends here", false));
+    assert_eq!((said, is_good), (format!("{name} is in the way"), false));
+}
+
+/// Pulled past either end of any rail, a part is in the last slot there, and its ghost is none that says no.
+/// The same goes for gaps.
+#[test]
+fn a_part_stays_on_its_rail_however_far_it_is_pulled() {
+    let mut seen = Vec::new();
+    for gun in ["placeholder:mk4", "placeholder:mk7"] {
+        for one in &PARTS {
+            // What is beside or below needs a section there.
+            let mount = PARTS
+                .iter()
+                .find(|(place, _)| *place == format!("{}_mount", one.0));
+            let parts: Vec<_> = mount.into_iter().chain([one]).copied().collect();
+            let (mut locker, id) = with(gun, &parts);
+            let mut bench = bench(&locker, id);
+            let on = bench.on_rails();
+            let Some(part) = on.iter().find(|part| part.place == one.0).cloned() else {
+                continue;
+            };
+            for other in on
+                .iter()
+                .filter(|on| on.side == part.side && on.at != part.at)
+            {
+                bench.try_out(other.at, None, &locker);
+            }
+            bench.look(&locker, WIDTH);
+            // Some are only there with what was taken off.
+            if bench.on_rails().iter().all(|on| on.at != part.at) {
+                continue;
+            }
+            let rail = bench.seen().map(|(_, draft, id)| {
+                let all = &draft.after.catalogue;
+                draft.after.stash.rail(id, part.side, all)
+            });
+            let rail = rail.unwrap();
+            let line = bench.rails.on(part.side).unwrap().clone();
+            let fits = |slot: &u8| part.reach.fits(*slot, rail, Slots::NONE);
+            let ends = [line.slots.first().unwrap(), line.slots.last().unwrap()];
+            for (end, past) in ends.into_iter().zip([-60.0, 60.0]) {
+                let ghost = drag_past(&mut bench, &mut locker, one.0, (end, past)).unwrap();
+                assert!(fits(&ghost.to.slot), "{gun} {one:?} {ghost:?}");
+                let why = ghost.why.map(|why| why.short);
+                assert!(why != Some("No room"), "{gun} {one:?} {why:?}");
+                seen.push(part.side);
+            }
+            for slot in line.slots.each().step_by(3) {
+                let ghost = drag(&mut bench, &mut locker, one.0, slot).unwrap();
+                assert!(fits(&ghost.to.slot), "{gun} {one:?} {ghost:?}");
+                assert!(ghost.why.is_none_or(|why| why.short != "No room"));
+            }
+        }
+    }
+    for side in Side::ALL {
+        assert!(seen.contains(&side), "{side:?}");
+    }
 }
 
 /// A scope stays as far from the eye as real ones are, and so much is told.
@@ -520,7 +592,17 @@ fn what_is_told_fits() {
         for words in goes {
             assert!(small::lines(&words, wide).len() <= 2, "{words}");
         }
+        // What can be done has the line that is left below the longest name.
+        for slot in ["B88", "Hole 88"] {
+            let words = format!("{name}: {slot}");
+            assert!(small::lines(&words, wide).len() <= 2, "{words}");
+        }
     }
+    for words in view::HOW_TO {
+        assert_eq!(small::lines(words, wide).len(), 1, "{words}");
+    }
+    let rows = (buttons(&parts)[0].y - parts.foot().y - 4.0) / small::LINE;
+    assert!(rows >= 3.0, "{rows}");
 }
 
 /// A part is cut out of its gun without a voxel being lost, and is ready as its own ghost.

@@ -5,8 +5,8 @@ It is not a part of make.py, as a colour more would change the files of everythi
 import sys
 from pathlib import Path
 
-from attachments import clamp, made, ring, turned
-from covers import second
+from attachments import clamp, made, ring, slots, turned
+from covers import open_port, second
 from muzzles import END
 from shared import *
 
@@ -49,6 +49,82 @@ def senitco_guard():
 
 def senitco_guard_u():
     return three_rails(158, 158, 10, 8)
+
+
+def around_the_gas(s, end):
+    """Room for the barrel, the block that takes its gas and the rod below, along which the long ones go."""
+    s.put(tube(4.6, (FRONT - 1, end + 1), BARREL), 0).put(tube(3.7, (FRONT - 1, end + 1), GAS), 0)
+    s.put(box(4.8, (178, end + 1), (72, 95)), 0)
+    return s.put(box(5.2, (FRONT - 1, FRONT + 12), (80, 95.5)), 0)                   # where the rear sight's block is
+
+
+def senitco_long_guard():
+    """Nearly up to the front sight, with a half above that has a rail as high as those of the covers, and in line with them."""
+    s, low_to, high_to = Solid(), 212, 200
+    s.put(box(7.4, (FRONT, low_to), (66, 86)) & (abs(X) + abs(Z - 78) < 15), SATIN)
+    s.put(box(6.4, (118, high_to), (85, 97)) & (abs(X) + (Z - 85) * 0.5 < 9.4), SATIN)
+    s.paint((abs(X) > 3) & (Y > 118) & (Y < high_to) & (Z > 85) & (Z < 86), GROOVE)
+    for at in range(124, high_to - 8, 12):
+        s.paint((abs(X) > 3) & (Y > at) & (Y < at + 8) & (Z > 89) & (Z < 92), GROOVE)
+    for at in range(FRONT + 5, low_to - 7, 9):
+        s.paint((abs(X) > 3) & (Y > at) & (Y < at + 5) & (Z > 69) & (Z < 72), GROOVE)
+    s.paint(box(9, (low_to - 2, low_to), (60, 86)) | box(9, (high_to - 2, high_to), (86, 98)), SATIN_EDGE)
+    s.wear([SATIN], SATIN_EDGE, 0.10, 86)
+    around_the_gas(s, low_to)
+    teeth(s, 24, 112, (-4, 4), (63, 66), (abs(X) < 5) & (Z < 64))
+    for way in (-1, 1):
+        teeth(s, 24, 112, beside(way, 7, 10), (74, 82), block(beside(way, 9, 11), (FRONT, low_to), (73, 83)))
+    teeth(s, 20, 118, (-4, 4), (97, 100), (abs(X) < 5) & (Z > 99) & (Z < 100))
+    return s, dict(handguard=GUARD, support=(0, 150, 63), under=(0, 158, 63), left=(-10, 164, 78), right=(10, 164, 78))
+
+
+def senitco_long_guard_k9():
+    """The long lower half on a gun whose barrel ends within it: what is on the muzzle begins inside, behind a sleeve all around."""
+    s, end, block_ends = Solid(), 212, 168
+    s.put(box(8.9, (FRONT, end), (66, 86)) & (abs(X) + abs(Z - 78) < 17), SATIN)
+    s.put(box(8.9, (block_ends, end), (85, 90)) & (abs(X) + abs(Z - 78) < 17), SATIN)
+    s.put((X ** 2 / 36 + (Z - 89) ** 2 / 42 < 1) & (Y > FRONT + 12) & (Y < 158) & (Z > 86), SATIN_DARK)
+    for at in range(FRONT + 18, 150, 10):
+        s.paint((abs(X) > 2) & (Y > at) & (Y < at + 6) & (Z > 90) & (Z < 92), GROOVE)
+    for at in range(FRONT + 5, end - 7, 9):
+        s.paint((abs(X) > 4) & (Y > at) & (Y < at + 5) & (Z > 69) & (Z < 72), GROOVE)
+    for at in range(block_ends + 4, end - 8, 10):                                    # the hot can is seen through these
+        s.put((abs(X) > 5) & (Y > at) & (Y < at + 7) & (Z > 84) & (Z < 86), 0)
+    s.paint(box(12, (end - 2, end), (60, 92)) | box(12, (block_ends, block_ends + 1), (86, 92)), SATIN_EDGE)
+    s.wear([SATIN], SATIN_EDGE, 0.10, 91)
+    s.put(tube(4.6, (FRONT - 1, 170), BARREL), 0).put(tube(4.4, (FRONT - 1, 159), GAS), 0)
+    s.put(box(5.2, (157, block_ends), (72, 100)), 0).put(box(5.2, (FRONT - 1, FRONT + 12), (80, 92)), 0)
+    s.put(tube(8.5, (169, 189), BARREL), 0).put(tube(7.3, (188, end + 1), BARREL), 0)
+    teeth(s, 24, 112, (-4, 4), (63, 66), (abs(X) < 5) & (Z < 64))
+    for way in (-1, 1):
+        teeth(s, 24, 112, beside(way, 8.5, 11), (74, 82), block(beside(way, 10, 12), (FRONT, end), (73, 83)))
+    return s, dict(handguard=GUARD, support=(0, 150, 63), under=(0, 158, 63), left=(-11, 164, 78), right=(11, 164, 78))
+
+
+def senitco_cover():
+    """On a hinge where the long guard begins, so that one rail goes from the rear of the gun nearly to its front sight."""
+    s = Solid().put(side(5.6, (0, 84), (0, 88), (8, 95), (88, 95), (88, 84)) & (abs(X) + (Z - 84) * 0.35 < 7.4), SATIN)
+    s.put(box(4, (8, 118), (95, 98)), SATIN).put(box(5.6, (112, 118), (95, 97)), SATIN).put(cross(1.4, (-6.2, 6.2), 115, 96), STEEL_EDGE)
+    s.put(cross(2.2, (-6.4, 6.4), 5, 87), STEEL_EDGE)
+    for y in range(14, 48, 12):
+        s.paint((abs(X) > 3) & (Z > 87) & (Z < 90) & (Y > y) & (Y < y + 8), GROOVE)
+    open_port(s).wear([SATIN], SATIN_EDGE, 0.12, 87)
+    teeth(s, 28, 6, (-4, 4), (97, 100), (abs(X) < 5) & (Z > 99) & (Z < 100))
+    return s, dict(cover=COVER, sight=(0, 52, 100), **second(52, 120))
+
+
+def midwife_long_guard():
+    """Of one piece with slots on three sides, nearly up to the front sight, and open around the tube of the gas."""
+    s, low_to = Solid(), 210
+    halves(s, low_to, 178, POLY, 7.6, 12, METAL)
+    for hole, left in ((slots("em_lock", 113, 6, Z - 77) & (abs(X) > 3), 5), (slots("em_lock", 113, 6, X) & (Z < 75), 0)):
+        s.paint(hole, GROOVE).put(hole & ((abs(X) > 5) if left else (Z < 71)), 0)
+    for at in range(FRONT + 16, 172, 11):
+        s.paint((abs(X) > 3) & (Y > at) & (Y < at + 7) & (Z > 89) & (Z < 91), GROOVE)
+    s.paint((Y > low_to - 2) & (Z < 86) | (Y > 176), POLY_LIGHT).wear([POLY], POLY_LIGHT, 0.08, 88)
+    low = lambda y: int(under(METAL, y))
+    return around_the_gas(s, low_to), dict(
+        handguard=GUARD, support=(0, 150, low(150)), left=(-8, 158, 77), right=(8, 158, 77), under=(0, 158, low(158)))
 
 
 def senitco_mount():
@@ -122,7 +198,7 @@ def crabs_hider():
     return s.wear([BLUED], BLUED_EDGE, 0.2, 85), dict(muzzle=(0, END, BARREL), exit=(0, 222, BARREL)), 222
 
 
-ALL = [senitco_guard, senitco_guard_u, senitco_mount, senitco_stock, bee_four_stock, senitco_grip, jaymack_grip, crabs_hider]
+ALL = [senitco_guard, senitco_guard_u, senitco_long_guard, senitco_long_guard_k9, senitco_cover, midwife_long_guard, senitco_mount, senitco_stock, bee_four_stock, senitco_grip, jaymack_grip, crabs_hider]
 
 
 if __name__ == "__main__":

@@ -2,9 +2,10 @@
 //! the ghost is about, and the buttons below.
 
 use backup_sim::stash::Side;
+use backup_sim::utils::vec3::Vec3;
 use beam::Color;
 
-use super::{begins, buttons};
+use super::{COMES, begins, buttons};
 use crate::config::bindings::Bindings;
 use crate::content::placeholders::looks;
 use crate::menus::boxes::{Area, Fill};
@@ -23,11 +24,21 @@ const WORDS: f32 = 13.0;
 const INSET: f32 = 3.0;
 const HIGH: f32 = 9.0;
 const HOW: &str = "Drag it along the rail";
-const ARROWS: &str = "Arrows: one slot, or the next part";
+const ARROWS: &str = "Arrows move it too";
 /// The same for a section of rail, and for what is on one.
 const HOLES: &str = "Drag it from hole to hole";
-const HOLE_ARROWS: &str = "Arrows: one hole, or the next part";
-const ITSELF: &str = "The rail itself can be dragged too";
+const ITSELF: &str = "Its rail comes along too";
+const BACK_AGAIN: &str = "Let go: it goes back";
+const THERE: &str = "Let go: it goes there";
+const PAST: &str = "Same arrow: on past it";
+const TOO_CLOSE: &str = "Too close for goggles";
+const ROOMY: &str = "Goggles fit behind it";
+const CLICK: &str = "Done, then click a +";
+/// Each of these has one line, below what it is about.
+#[cfg(test)]
+pub const HOW_TO: [&str; 10] = [
+    HOW, ARROWS, HOLES, ITSELF, BACK_AGAIN, THERE, PAST, TOO_CLOSE, ROOMY, CLICK,
+];
 /// How large holes are marked, in pixels.
 const HOLE: f32 = 4.0;
 
@@ -157,9 +168,11 @@ pub fn draw(bench: &Gunbench, keys: &Bindings, pointer: (f32, f32), on: &mut Ske
             _ => -1.0,
         };
         let room = parts.room();
-        // Where a slot is seen, so far beside the rail.
+        // Where a slot is seen, so far beside the rail, which may come along.
+        let by = part.as_ref().and_then(|part| bench.comes_along(part));
+        let by = by.unwrap_or(Vec3::ZERO);
         let seen = |slot: u8, off: f32| {
-            let (x, y) = parts.seen_at(line.at(slot)?);
+            let (x, y) = parts.seen_at(line.at(slot)? + by);
             Some((x, y + up * off))
         };
         let fill = |on: &mut Sketch, (x, y): (f32, f32), wide: f32, high: f32, ink| {
@@ -178,7 +191,7 @@ pub fn draw(bench: &Gunbench, keys: &Bindings, pointer: (f32, f32), on: &mut Ske
         let ghost = placing.ghost.as_ref();
         let is_bad = ghost.is_some_and(|ghost| ghost.why.is_some());
         let covered = part.as_ref().map(|part| {
-            let slot = ghost.map_or(part.slot, |ghost| ghost.slot);
+            let slot = ghost.map_or(part.slot, |ghost| ghost.to.slot);
             part.reach.covered(slot)
         });
         for slot in line.slots.each() {
@@ -212,17 +225,19 @@ pub fn draw(bench: &Gunbench, keys: &Bindings, pointer: (f32, f32), on: &mut Ske
         if let Some(ghost) = ghost {
             let (words, ink) = match &ghost.why {
                 Some(why) => (why.short.to_owned(), WORSE),
-                None => (line.called(ghost.slot), BETTER),
+                None => (bench.called(line, ghost.to), BETTER),
             };
             let at = covered.and_then(|all| seen(all.last()?, WORDS + 14.0));
-            if let Some((x, y)) = at.or_else(|| seen(ghost.slot, WORDS + 14.0)) {
+            if let Some((x, y)) = at.or_else(|| seen(ghost.to.slot, WORDS + 14.0)) {
                 let x = x + small::width(&words) / 2.0 + INSET + 4.0;
                 tags.put((x, y), &words, ink, Some(ink));
             }
         }
-        if let Some(part) = &part {
+        // Those are for as long as the rail stays where it is.
+        let stays = ghost.is_none_or(|ghost| ghost.to.hole.is_none());
+        if let Some(part) = part.as_ref().filter(|_| stays) {
             for good in &placing.good {
-                let now = ghost.map_or(part.slot, |ghost| ghost.slot);
+                let now = ghost.map_or(part.slot, |ghost| ghost.to.slot);
                 let is_it = good.slot == now;
                 let covered = part.reach.covered(good.slot);
                 let ends = covered.first().zip(covered.last());
@@ -301,30 +316,28 @@ pub fn told(bench: &Gunbench) -> Vec<(String, Color)> {
             true => format!("No rail is in the {rail} yet"),
             false => format!("Nothing is on the {rail} yet"),
         };
-        return vec![
-            (words, NAME),
-            ("Done, and then click a + on it".into(), FAINT),
-        ];
+        return vec![(words, NAME), (CLICK.into(), FAINT)];
     };
     let name = looks(&part.kind).name;
     match &placing.ghost {
         Some(ghost) => match &ghost.why {
-            Some(why) if placing.is_dragging() => vec![
-                (why.says.clone(), WORSE),
-                ("Let go: it goes back".into(), FAINT),
-            ],
-            Some(why) => vec![
-                (why.says.clone(), WORSE),
-                ("The same arrow goes on past it".into(), FAINT),
-            ],
+            Some(why) if placing.is_dragging() => {
+                vec![(why.says.clone(), WORSE), (BACK_AGAIN.into(), FAINT)]
+            }
+            Some(why) => vec![(why.says.clone(), WORSE), (PAST.into(), FAINT)],
             None => {
-                let good = placing.good.iter().find(|good| good.slot == ghost.slot);
+                let good = placing.good.iter();
+                let good =
+                    { good }.find(|good| good.slot == ghost.to.slot && ghost.to.hole.is_none());
                 let good = good.map_or(String::new(), |good| format!(", {}", good.name));
-                let words = format!("{}{good}", line.called(ghost.slot));
+                let words = match ghost.to.hole {
+                    Some(_) => COMES.to_owned(),
+                    None => format!("{}{good}", line.called(ghost.to.slot)),
+                };
                 let (then, tone) = match ghost.lifts_goggles {
-                    Some(true) => ("Too close for goggles", WORSE),
-                    Some(false) => ("Goggles fit behind it", BETTER),
-                    None => ("Let go: it goes there", FAINT),
+                    Some(true) => (TOO_CLOSE, WORSE),
+                    Some(false) => (ROOMY, BETTER),
+                    None => (THERE, FAINT),
                 };
                 vec![(words, BETTER), (then.into(), tone)]
             }
@@ -337,7 +350,7 @@ pub fn told(bench: &Gunbench) -> Vec<(String, Color)> {
                 },
                 WORSE,
             ),
-            ("Let go: it goes back".into(), FAINT),
+            (BACK_AGAIN.into(), FAINT),
         ],
         None => {
             let first = match &placing.says {
@@ -353,7 +366,7 @@ pub fn told(bench: &Gunbench) -> Vec<(String, Color)> {
             };
             let how = match (part.side.is_holes(), placing.says.is_some()) {
                 (true, true) => HOLES,
-                (true, false) => HOLE_ARROWS,
+                (true, false) => ARROWS,
                 (false, true) => HOW,
                 (false, false) if has_section() => ITSELF,
                 (false, false) => ARROWS,

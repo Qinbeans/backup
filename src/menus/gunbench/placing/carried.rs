@@ -90,10 +90,13 @@ impl Carried {
     }
 }
 
-/// The last one that was made, and what is made now. There is never more than one.
+/// So many are kept: a part by itself, and with its section for either end of that.
+const KEPT: usize = 4;
+
+/// The last ones that were made, and what is made now. There is never more than one of that.
 #[derive(Default)]
 pub struct Making {
-    made: Option<(Wanted, Carried)>,
+    made: Vec<(Wanted, Carried)>,
     now: Option<(Wanted, Receiver<Result<Carried>>)>,
 }
 
@@ -101,13 +104,16 @@ impl Making {
     pub fn get(&mut self, wanted: &Wanted) -> Result<Option<&Carried>> {
         if let Some((of, answer)) = self.now.take() {
             match answer.try_recv() {
-                Ok(made) => self.made = Some((of, made?)),
+                Ok(made) => {
+                    self.made.truncate(KEPT - 1);
+                    self.made.insert(0, (of, made?));
+                }
                 Err(TryRecvError::Empty) => self.now = Some((of, answer)),
                 Err(TryRecvError::Disconnected) => bail!("a part could not be made"),
             }
         }
-        let is_there = self.made.as_ref().is_some_and(|(of, _)| of == wanted);
-        if !is_there && self.now.is_none() {
+        let at = self.made.iter().position(|(of, _)| of == wanted);
+        if at.is_none() && self.now.is_none() {
             let (tell, answer) = channel();
             let of = wanted.clone();
             thread::Builder::new()
@@ -118,7 +124,6 @@ impl Making {
                 })?;
             self.now = Some((wanted.clone(), answer));
         }
-        let made = self.made.as_ref().filter(|_| is_there);
-        Ok(made.map(|(_, made)| made))
+        Ok(at.map(|at| &self.made[at].1))
     }
 }

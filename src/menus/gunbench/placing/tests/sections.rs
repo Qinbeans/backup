@@ -184,15 +184,12 @@ fn every_section_goes_into_every_hole_and_stays_there() {
         let gun = gun.unwrap().0;
         assert_eq!(kept.gun(gun), built.locker.gun(built.gun), "{name}");
 
-        // What is on it cannot go on without it, and that is said.
+        // What is on it cannot go on without it.
         let part = clamped(&built.locker, built.gun).into_iter();
         let part = { part }.find(|part| part.place == on).unwrap();
         let why = why::can_be(&built.locker, built.gun, &part, Slots::MOST - 1);
         let says = why.unwrap_err().says;
-        assert_eq!(
-            says, "It ends here, but the rail can be moved too",
-            "{name}"
-        );
+        assert_eq!(says, "The rail ends here", "{name}");
 
         // Beyond the last there is nothing to hold it, whoever says so.
         let beyond = built.locker.stash.slide(own.id, last + 1, &all);
@@ -240,7 +237,7 @@ fn a_section_is_dragged_with_what_is_on_it() {
     let before = seen(&bench);
     let to = if hole == 0 { 3 } else { 0 };
     let ghost = drag(&mut bench, &mut locker, "right_mount", to).unwrap();
-    assert_eq!((ghost.slot, ghost.why), (to, None));
+    assert_eq!((ghost.to.slot, ghost.why), (to, None));
     assert_eq!(slot(&bench, "right_mount"), to);
     assert_eq!(
         slot(&bench, "right"),
@@ -256,8 +253,10 @@ fn a_section_is_dragged_with_what_is_on_it() {
         .slots
         .last()
         .unwrap();
-    let why = drag(&mut bench, &mut locker, "right_mount", beyond);
-    assert_eq!(why.unwrap().why.unwrap().says, "The holes end here");
+    // Past the last hole it is in the last that there is, and goes back from there.
+    let ghost = drag(&mut bench, &mut locker, "right_mount", beyond).unwrap();
+    assert!(ghost.why.is_none() && ghost.to.slot <= beyond);
+    drag(&mut bench, &mut locker, "right_mount", to);
     assert_eq!(slot(&bench, "right_mount"), to);
 
     let plan = bench.plan.clone().unwrap();
@@ -351,8 +350,228 @@ fn what_is_pulled_stays_until_the_pointer_goes_on() {
             };
             frame(&mut bench, held, &mut locker);
             let ghost = bench.placing.as_ref().unwrap().ghost.as_ref();
-            let to = ghost.map_or(part.slot, |ghost| ghost.slot);
+            let to = ghost.map_or(part.slot, |ghost| ghost.to.slot);
             assert!(to.abs_diff(part.slot) <= 1, "{place}: {to} {}", part.slot);
         }
     }
+}
+
+/// Where a part is along the gun, and the hole that its section is in.
+fn stands(bench: &Gunbench, [place, mount]: [&str; 2]) -> (f32, u8) {
+    let on = bench.on_rails();
+    let part = on.iter().find(|part| part.place == place).unwrap();
+    let line = bench.rails.on(part.side).unwrap();
+    (line.at(part.slot).unwrap().z, slot(bench, mount))
+}
+
+/// Pulled past the end, a part takes its section along as far as there are holes, there and back, and both are
+/// let go of as one.
+#[test]
+fn a_part_takes_its_section_along() {
+    let parts = [
+        ("handguard", "mk7_long_handguard"),
+        ("right_mount", "em_lock_short_rail"),
+        ("right", "lazer_box"),
+    ];
+    let places = ["right", "right_mount"];
+    let (mut locker, gun) = with("placeholder:mk7", &parts);
+    let mut bench = bench(&locker, gun);
+    frame(&mut bench, at((300.0, 100.0)), &mut locker);
+    let ends = |bench: &Gunbench| {
+        let line = bench.rails.on(Side::Right).unwrap();
+        (line.slots.first().unwrap(), line.slots.last().unwrap())
+    };
+    let (first, _) = ends(&bench);
+    drag_past(&mut bench, &mut locker, "right", (first, -300.0));
+    let (rear, hole) = stands(&bench, places);
+    assert_eq!(hole, 0, "all the way back");
+
+    let (_, last) = ends(&bench);
+    let ghost = drag_past(&mut bench, &mut locker, "right", (last, 300.0)).unwrap();
+    assert_eq!(ghost.why, None);
+    let (front, hole) = stands(&bench, places);
+    assert_eq!(ghost.to.hole, Some(hole));
+    let (_, draft, id) = bench.seen().unwrap();
+    let all = &draft.after.catalogue;
+    let holes = draft.after.stash.rail(id, Side::RightHoles, all);
+    assert_eq!(holes.last(), Some(hole + 1), "as far as there are holes");
+    assert!(front < rear);
+    assert!(!bench.plan.as_ref().unwrap().slid.is_empty());
+
+    // Only a hole or so, not all the way: the one that is nearest.
+    let (first, _) = ends(&bench);
+    let line = bench.rails.on(Side::RightHoles).unwrap();
+    let seen = |hole| {
+        bench
+            .parts
+            .as_ref()
+            .unwrap()
+            .seen_at(line.at(hole).unwrap())
+            .0
+    };
+    let apart = (seen(1) - seen(0)).abs();
+    let part = clamped(&bench.seen().unwrap().1.after, gun);
+    let part = part.iter().find(|part| part.place == "right").unwrap();
+    let (_, draft, _) = bench.seen().unwrap();
+    let least = Along::of(&draft.after, gun, part).ends()[1].unwrap();
+    assert!(least >= first);
+    let ghost = drag_past(&mut bench, &mut locker, "right", (least, -apart)).unwrap();
+    assert_eq!(ghost.to.hole, Some(hole - 1), "{ghost:?}");
+    assert!(
+        view::told(&bench)
+            .iter()
+            .all(|(words, _)| !words.is_empty())
+    );
+}
+
+/// While it is pulled the ghost is the section with everything on it, where that will be.
+#[test]
+fn the_ghost_has_the_section_with_it() {
+    let parts = [
+        ("handguard", "mk7_long_handguard"),
+        ("right_mount", "em_lock_short_rail"),
+        ("right", "lazer_box"),
+    ];
+    let (mut locker, gun) = with("placeholder:mk7", &parts);
+    let mut bench = bench(&locker, gun);
+    let on = bench.on_rails();
+    let of = |place: &str| on.iter().find(|part| part.place == place).unwrap();
+    let own = of("right_mount").slot;
+    bench.take(of("right").at, None);
+    let held = Input {
+        holding: true,
+        ..at((300.0, 100.0))
+    };
+    frame(&mut bench, held, &mut locker);
+    let line = bench.rails.on(Side::Right).unwrap();
+    let parts = bench.parts.as_ref().unwrap();
+    let [(a, _), (b, y)] = line.ends().unwrap().map(|end| parts.seen_at(end));
+    let pointer = (b + 300.0 * (b - a).signum(), y);
+    frame(&mut bench, Input { pointer, ..held }, &mut locker);
+    let hole = bench.placing.as_ref().unwrap().ghost.as_ref().unwrap();
+    let hole = hole.to.hole.expect("the section comes along");
+    let (wanted, moved) = bench.moved().unwrap();
+    let row = bench.rails.on(Side::RightHoles).unwrap();
+    let by = row.at(hole).unwrap() - row.at(own).unwrap();
+    assert!((moved.unwrap().ghost - by).length() < 1e-5);
+    assert_eq!(wanted.1, "right_mount");
+    // It is one of those that are made ahead, so that nothing has to be waited for.
+    assert!(bench.soon().contains(&wanted));
+    assert!(!carried::Carried::of(&wanted).unwrap().part.is_empty());
+    assert_eq!(view::told(&bench)[0].0, "The rail comes along");
+}
+
+/// With the arrows as well, one hole after the other, and the part goes back before the section does.
+#[test]
+fn the_arrows_take_the_section_along() {
+    let parts = [
+        ("handguard", "mk7_long_handguard"),
+        ("right_mount", "em_lock_short_rail"),
+        ("right", "lazer_box"),
+    ];
+    let (mut locker, gun) = with("placeholder:mk7", &parts);
+    let mut bench = bench(&locker, gun);
+    frame(&mut bench, at((300.0, 100.0)), &mut locker);
+    let right = bench.on_rails();
+    let right = right.iter().find(|part| part.place == "right").unwrap().at;
+    bench.place_on(Side::Right, Some(right));
+    frame(&mut bench, at((300.0, 100.0)), &mut locker);
+    // From the right the front is on the right.
+    let places = ["right", "right_mount"];
+    for is_ahead in [true, false] {
+        let arrow = Input {
+            right: is_ahead,
+            left: !is_ahead,
+            ..Input::default()
+        };
+        let mut came = 0;
+        loop {
+            let (before, hole) = stands(&bench, places);
+            frame(&mut bench, arrow, &mut locker);
+            let (now, next) = stands(&bench, places);
+            let says = bench.placing.as_ref().unwrap().says.clone();
+            let says = says.map(|(says, _)| says);
+            if now == before {
+                assert_eq!(says.as_deref(), Some("The holes end here"));
+                break;
+            }
+            assert_eq!(now < before, is_ahead);
+            assert!(next.abs_diff(hole) <= 1);
+            assert_eq!(
+                says.as_deref() == Some("The rail comes along"),
+                next != hole
+            );
+            came += u8::from(next != hole);
+        }
+        assert!(came >= 2, "{came}");
+    }
+    assert_eq!(slot(&bench, "right_mount"), 0);
+}
+
+/// How far behind the front of its handguard the front of a grip is, in millimetres, in every slot from the one
+/// where it is now on, with the hole of its section and whether the hand gets there.
+fn ahead(locker: &Locker, id: Id) -> Vec<(Option<u8>, u8, f32, bool)> {
+    use crate::content::models::{Piece, Shape};
+    let on = clamped(locker, id);
+    let part = on.iter().find(|part| part.place == "under").unwrap();
+    let along = Along::of(locker, id, part);
+    let first = To {
+        slot: part.slot,
+        hole: None,
+    };
+    let all = std::iter::successors(Some(first), |to| along.next(*to, true));
+    all.map(|to| {
+        let mut gun = locker.gun(id).unwrap().in_slot("under", to.slot);
+        if let Some(hole) = to.hole {
+            gun = gun.in_slot("under_mount", hole);
+        }
+        let shape = Shape::of_gun(&gun).unwrap();
+        let front = |place: &str| {
+            let of = |one: &&Piece| one.name == place || one.place.as_deref() == Some(place);
+            let solid = shape.pieces.iter().filter(of);
+            solid.map(|piece| piece.at[2]).min().unwrap()
+        };
+        let behind = (front("under") - front("handguard")) as f32 * 2.5;
+        let why = along.why(locker, id, to);
+        if let Some(why) = &why {
+            assert_eq!(why.short, "Out of reach", "{to:?}");
+        }
+        (to.hole, to.slot, behind, why.is_none())
+    })
+    .collect()
+}
+
+/// A long grip below the gun that someone wants as far ahead as it goes: whatever it is pulled to, only the
+/// hand that does not get there speaks against it.
+#[test]
+fn a_tower_goes_ahead_as_far_as_the_hand_does() {
+    const TOWER: &str = "placeholder:leaning_tower";
+    let (locker, id) = with("placeholder:mk4", &[("under", "leaning_tower")]);
+    if clamped(&locker, id)
+        .iter()
+        .any(|part| part.place == "under")
+    {
+        println!("as it comes: {:?}", ahead(&locker, id));
+    }
+    let mut many = 0;
+    each(|name, mut built| {
+        if !name.starts_with("placeholder:mk4 ") || built.places[1] != "under" {
+            return;
+        }
+        let all = built.locker.catalogue.clone();
+        let on = clamped(&built.locker, built.gun);
+        let old = on.iter().find(|part| part.place == "under").unwrap();
+        let stash = &mut built.locker.stash;
+        stash.throw_away(old.id, &all).unwrap();
+        let (to, at) = (built.gun, old.at);
+        let place = Place::Fitted { to, at };
+        stash.add(all.new_item(TOWER), place, &all).unwrap();
+        let ways = ahead(&built.locker, built.gun);
+        println!("{name}: {ways:?}");
+        assert!(ways.iter().any(|(.., is_reached)| *is_reached), "{name}");
+        assert!(ways.iter().any(|(hole, ..)| hole.is_some()), "{name}");
+        assert!(ways.windows(2).all(|two| two[1].2 < two[0].2), "{name}");
+        many += 1;
+    });
+    assert!(many >= 4, "{many}");
 }
