@@ -3,8 +3,10 @@ use backup_sim::stash::Place;
 use beam::{Color, Scene};
 
 use super::lists::{List, Tone};
+use super::placing::{self, Ghosts};
 use super::plan::guns;
 use super::{GUNS, Gunbench, INSET, LEFT, LINE, PRESETS, Spot, gun_of};
+use crate::config::bindings::Bindings;
 use crate::content::placeholders::looks;
 use crate::content::traders::MONEY;
 use crate::menus::boxes::{Area, Boxes, Fill};
@@ -15,18 +17,19 @@ use crate::menus::stash::parts::Drawn;
 use crate::stage::Stage;
 use crate::storage::stash::Locker;
 
-const CHOSEN: Color = Color::rgb(255, 176, 72);
-const LIT: Color = Color::rgb(34, 44, 38);
+pub(super) const CHOSEN: Color = Color::rgb(255, 176, 72);
+pub(super) const LIT: Color = Color::rgb(34, 44, 38);
 /// Behind what the arrows are on.
-const KEYS: Color = Color::rgb(60, 76, 64);
-const BETTER: Color = Color::rgb(96, 196, 104);
-const WORSE: Color = Color::rgb(232, 96, 72);
+pub(super) const KEYS: Color = Color::rgb(60, 76, 64);
+pub(super) const BETTER: Color = Color::rgb(96, 196, 104);
+pub(super) const WORSE: Color = Color::rgb(232, 96, 72);
 
 /// Draws the bench: the gun in the same window as in the stash, and what is on its left.
 pub struct View {
     boxes: Boxes,
     parts: Drawn,
     closeup: Closeup,
+    ghosts: Ghosts,
     panel: Panel,
 }
 
@@ -60,6 +63,7 @@ impl View {
             boxes: Boxes::new(scene, 40),
             parts: Drawn::new(scene),
             closeup: Closeup::new("gunbench, closely", scene, stage)?,
+            ghosts: Ghosts::new(scene, stage)?,
             panel: Panel::new("gunbench, details", scene, stage)?,
         })
     }
@@ -68,6 +72,7 @@ impl View {
         self.boxes.clear();
         self.parts.clear();
         self.closeup.clear();
+        self.ghosts.clear();
         self.panel.clear();
     }
 
@@ -76,6 +81,7 @@ impl View {
         &mut self,
         bench: &Gunbench,
         locker: &Locker,
+        keys: &Bindings,
         pointer: (f32, f32),
         width: f32,
     ) -> Vec<Words> {
@@ -86,7 +92,7 @@ impl View {
             self.left(bench, locker, pointer, &mut sketch);
             for list in bench.lists() {
                 self.boxes.fill(grown(list.area), EDGE);
-                self.list(&list, true, &mut sketch);
+                self.list(&list, true, keys, &mut sketch);
             }
             if bench.design.is_none() {
                 let area = Area {
@@ -103,6 +109,20 @@ impl View {
         (sketch, _) = self
             .parts
             .show(after, parts, None, &[], pointer, closeup, &mut words);
+        match bench.moved() {
+            Some((wanted, Some(moved))) => {
+                // Until that is made the gun is seen as it is.
+                if self.ghosts.show(&wanted, parts, moved) {
+                    self.closeup.clear();
+                }
+            }
+            Some((wanted, None)) => self.ghosts.expect(&wanted),
+            None => {}
+        }
+        match bench.placing.is_some() {
+            true => placing::draw(bench, keys, pointer, &mut sketch),
+            false => placing::offer(bench, keys, pointer, &mut sketch),
+        }
         let beside = bench.beside();
         for list in bench.lists() {
             let is_beside = beside.is_some_and(|area| area.x == list.area.x);
@@ -110,7 +130,7 @@ impl View {
                 self.boxes.fill(grown(area), EDGE);
                 self.boxes.fill(area, BACK);
             }
-            self.list(&list, is_beside, &mut sketch);
+            self.list(&list, is_beside, keys, &mut sketch);
         }
         self.left(bench, locker, pointer, &mut sketch);
         let tried = bench.tried.as_ref();
@@ -122,7 +142,7 @@ impl View {
     }
 
     /// A list of what it takes. Where nothing else is around it, its names are lit.
-    fn list(&mut self, list: &List, is_alone: bool, on: &mut Sketch) {
+    fn list(&mut self, list: &List, is_alone: bool, keys: &Bindings, on: &mut Sketch) {
         if is_alone {
             self.boxes.fill(list.area, BACK);
         }
@@ -143,7 +163,7 @@ impl View {
                 Tone::Off => PLAIN,
                 Tone::Problem => WORSE,
             };
-            both(on, area, (&line.words, &line.end), (ink, FAINT));
+            both(on, area, (&keys.fill(&line.words), &line.end), (ink, FAINT));
         }
         // The window of the gun is over all other boxes.
         for (area, color) in bar.into_iter().flatten().zip([LIT, EDGE]) {

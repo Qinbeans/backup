@@ -200,7 +200,7 @@ impl Drawn {
             Some(_) => parts.dropped_on(pointer, |at| takes(at).is_some()),
             None => parts.pointed(pointer),
         };
-        let pointed = pointed.filter(|_| is_inside);
+        let pointed = pointed.filter(|_| is_inside && !parts.is_closely);
         // The colour of a place: of what is pointed at or chosen, or of those that what is held
         // goes to, now or once something else was done. Others have none.
         let color_of = |at: u8| {
@@ -232,6 +232,9 @@ impl Drawn {
         let (name, is_seen) =
             closeup.show_in(locker, parts.gun, &parts.turning, room, parts.width, shown);
         write(&name, x, area.y + 1.0, NAME);
+        if parts.is_closely {
+            return (on, is_seen);
+        }
         // Words are over the model, and boxes are not.
         for (at, (x, y)) in parts.marks() {
             let Some(spot) = parts.places.iter().find(|spot| spot.at == at) else {

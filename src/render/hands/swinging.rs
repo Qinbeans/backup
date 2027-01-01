@@ -242,6 +242,7 @@ mod tests {
             aimed: 0.0,
             canted: 0.0,
             aside: 0.0,
+            setting: 0,
             aiming: false,
             moved: Vec3::ZERO,
             off: [0.0; 2],

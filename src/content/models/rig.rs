@@ -125,5 +125,6 @@ fn shape(rig: Rig, path: &Path) -> Result<Shape> {
         clips: rig.clips.clone(),
         rails: Vec::new(),
         holes: BTreeMap::new(),
+        second: None,
     })
 }

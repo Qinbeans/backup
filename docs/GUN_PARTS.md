@@ -453,29 +453,45 @@ The K47 takes 20, 30, 40 and a drum of 75, the K74 and K74U 20, 30 and 45, and t
 | | Fib cover | K47, K74, K9 | A rail for sights and mounts, held as a plain cover is. The gun's own sights work above it. Aimed spread +4%, time to aim +1% | 195 g | FAB Defense PDC |
 | | Hind Leg cover | K47, K74, K9 | A rail on a hinge in the place of the rear sight, with a small notch of its own. Time to aim +2% | 255 g | Texas Weapon Systems Dog Leg |
 | | Hind Leg U cover | K74U | The same on its own hinge, for dots and holos. Time to aim +3% | 225 g | The same for Krinkovs |
-| Rail | Midwife mount | K47, K74 | A rail for sights and mounts. The gun's own sights work above it. Time to aim +3% | 170 g | Midwest Industries |
-| | Kobold dot | K47, K74 | A dot on an arm of its own. Time to aim +4% | 410 g | Kobra |
+| Rail | Midwife mount | K47, K74, K9 | A rail for sights and mounts. The gun's own sights work above it. Time to aim +3% | 170 g | Midwest Industries |
+| | Kobold dot | K47, K74, K9 | A dot on an arm of its own. Time to aim +4% | 410 g | Kobra |
 | | Peso scope | K47, K74, K9 | 4 times. Time to aim +20% | 580 g | PSO-1 |
+| | Senitco mount | K47, K74, K9 | A rail as long as the cover, with room for a magnifier or a canted sight. The gun's own sights work above it. Time to aim +3% | 175 g | Zenitco B-13 |
 | Muzzle | K47 slant | K47 | kick -8% | 40 g | AKM |
 | | K74 brake | K74 | kick -26%, noise +15%, flash -20% | 110 g | AK-74 |
 | | K74U booster | K74U | flash -30%, kick -6% | 230 g | AKS-74U |
 | | K9 hider | K9 | flash -65%. The K9 can goes over it | 90 g | AK-9 |
 | | Jaymack brake K47 | K47 | kick -22%, noise +20%, flash +20%. A Sandbag can goes over it | 110 g | JMAC RRD-4C, 14x1 left |
 | | Jaymack brake K74 | K74, K74U | kick -28%, noise +20%, flash +20%. No can goes over it | 120 g | JMAC RRD-4C, 24x1.5 |
+| | Crabs hider | K74, K74U | flash -70% | 95 g (guess) | Krebs 3-prong, 24x1.5 |
 | | Woolverine can | K47, K74, K74U | noise -62%, no flash, kick -10%, time to aim +18%, time to draw +12% | 690 g | Dead Air Wolverine |
 | Silencer | K9 can | the K9 hider | noise -70%, no flash, kick -8%, time to aim +14%, time to draw +10% | 480 g | AK-9 |
 | Handguard | Midwife guard | K47, K74 | Places on both sides and below, hip spread -3% | 213 g | Midwest Industries Gen 2 |
 | | Jaymack guard | K74U | the same | 190 g | JMAC |
+| | Senitco guard | K47, K74, K9 | Rails on both sides and below, hip spread -4%, time to aim +2% | 225 g (estimate) | Zenitco B-10M |
+| | Senitco guard U | K74U | the same, and shorter | 200 g (estimate) | Zenitco B-11U with its rails for the sides |
 | Stock | K74U stock, K9 stock | their guns | Fold to the left | 330 g, 400 g | AKS-74, AK-9 |
 | | Marshall stock | K47, K74 | kick -4%, time to aim -6%. Folds to the right | 425 g | Magpul Zhukov-S |
+| | Senitco stock | K9, K74U | kick -10%, aimed spread -5%, time to aim +3%. Folds to the left | 550 g | Zenitco PT-3 |
+| | Bee Four stock | K9, K74U | kick -4%, time to aim -5%. Folds to the left, which is a guess | 354 g | B5 Systems AK stock |
+| Grip | Senitco grip | K47, K74, K74U, K9 | kick -5%, hip spread -5% | 150 g (guess) | Zenitco RK-3 |
+| | Jaymack grip | K47, K74, K74U, K9 | time to aim -4%, time to draw -8% | 150 g | JMAC skeleton grip |
 | Trigger | Algae trigger | K47, K74 | aimed spread -14% | 60 g | ALG AKT |
 | | DTT K47 | K47 | held on semi it goes on firing, as the other DTTs do | 75 g | Forced reset triggers for a stamped AK |
 
 - **A cover with a rail and anything on the side rail exclude each other,** in both directions: `not_with` in the files of these covers. The arm of a
   mount reaches over the gun to where their rail is. Plain covers go with both.
 - **The K9 takes the covers of the K47** and what goes on their rails. That was decided for the game: no source confirms that they fit an AK-9.
-- The Hoagie grip Saba and the Skinny grip Saba go on the K47 and K74 too, as those are the versions for an AK.
-- **The K74U and the K9 take less** of the other parts, as no source says that more fits them. The K9 has a rail below its handguard for a grip.
+- The Hoagie grip Saba and the Skinny grip Saba go on the K47, K74 and K9 too, as those are the versions for an AK.
+- The K47 grip and the K74 grip go on the K9 too: they are held on as its own is, as on any stamped AK.
+- **What fits a real AK-104 may go on the K9.** That was decided for the game, as no source names a part for an AK-9. So it takes the Senitco
+  guard, and with it a torch and a laser; its own handguard has only a rail below, for a grip. It takes neither the Midwife guard nor any trigger of
+  the others, for which there is no source, and not the Senitco guard U, which is made for the AKS-74U alone.
+- **The K74U takes less** of the other parts, as no source says that more fits it.
+- **The Senitco, Bee Four, Crabs and Jaymack grip parts** are made by `art/models/k_rifles/more_parts.py`, and what fits is in
+  [research/2027-01-01-ak-parts.md](research/2027-01-01-ak-parts.md). The K9 has the stock and the side rail of an AK-74M, so it takes what goes on
+  those. Its muzzle is its own, and nothing by others was found for it.
+  Above, the Senitco guard ends where the gas block of the K9 begins, on the other guns too.
 - **Guesses:** the weights of single parts of the guns, of the K9 can and of both Jaymack parts, and how fast a K9's bullet is.
 - **Not in the game:** the M7's two gas settings, and a bipod.
 

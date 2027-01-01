@@ -134,9 +134,12 @@ fn yours(plan: &Plan) -> Vec<Told> {
     let used = used.map(|line| (format!("+ {}", line.name), String::new(), Tone::Used));
     let off = plan.off.iter();
     let off = off.map(|off| (format!("- {off}"), String::new(), Tone::Off));
+    let slid = plan.slid.iter();
+    let slid = slid.map(|name| (name.clone(), String::new(), Tone::Used));
     let mut told = Vec::new();
     for (name, list) in [
         ("Yours", used.collect::<Vec<Told>>()),
+        ("To another slot", slid.collect()),
         ("To the stash", off.collect()),
     ] {
         if !list.is_empty() {
@@ -241,7 +244,11 @@ impl Gunbench {
             None => told.extend(yours),
         }
         if plan.is_done() {
-            for hint in ["Trying costs nothing", "Arrows and Enter work too"] {
+            for hint in [
+                "Trying costs nothing",
+                "Arrows and Enter work too",
+                "Click a rail: smart placement",
+            ] {
                 told.push((hint.into(), String::new(), Tone::Hint));
             }
         }

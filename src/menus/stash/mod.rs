@@ -18,7 +18,7 @@ mod making;
 pub(super) mod panel;
 mod paper;
 pub(super) mod parts;
-mod pictures;
+pub mod pictures;
 mod swap;
 mod view;
 mod work;

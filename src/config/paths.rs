@@ -122,7 +122,21 @@ fn base(
             .map(PathBuf::from)
             .filter(|path| path.is_absolute())
     };
-    let chosen = set(variable).map(|folder| (folder.join("backup"), None));
+    // Only in this test version: the save beside the program comes before everything else.
+    let beside = env::current_exe()
+        .ok()
+        .map(|program| program.with_file_name("save"))
+        .filter(|save| save.is_dir())
+        .map(|save| {
+            save.join(match variable {
+                "XDG_DATA_HOME" => "share",
+                "XDG_CONFIG_HOME" => "config",
+                _ => "state",
+            })
+        });
+    let chosen = beside
+        .or_else(|| set(variable))
+        .map(|folder| (folder.join("backup"), None));
     let (needed, otherwise) = if cfg!(windows) {
         let ours = |folder: PathBuf| {
             (

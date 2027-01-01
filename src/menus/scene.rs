@@ -475,9 +475,10 @@ impl Menu {
         }
         self.hear(done.1);
         let view = self.built.as_mut();
+        let keys = self.stage.settings().keys;
         let words = view.map(|view| {
             let (locker, pointer) = (&self.locker, input.pointer);
-            view.show(&self.gunbench, locker, pointer, input.width)
+            view.show(&self.gunbench, locker, &keys, pointer, input.width)
         });
         words.unwrap_or_default()
     }

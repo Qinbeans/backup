@@ -842,8 +842,8 @@ mod tests {
             }
         }
         assert_eq!(
-            pairs, 14,
-            "two covers, with three things at the side of two guns and one of the K9"
+            pairs, 24,
+            "two covers, with four things at the side of each of three guns"
         );
     }
 
@@ -1031,7 +1031,7 @@ mod tests {
             ("giselle_trigger_smg9", "smg9"),
             ("timmy_trigger", "giselle hyna mk16 mk4 novacain"),
             ("dtt_k47", "k47"),
-            ("kobold_dot", "k47 k74"),
+            ("kobold_dot", "k47 k74 k9"),
             ("peso_scope", "k47 k74 k9"),
             ("jaymack_brake_k74", "k74 k74u"),
             ("k47_trigger", "k47 k74 k74u"),
@@ -1042,11 +1042,20 @@ mod tests {
             ("fib_cover", "k47 k74 k9"),
             ("hind_leg_cover", "k47 k74 k9"),
             ("hind_leg_u_cover", "k74u"),
+            ("senitco_stock", "k74u k9"),
+            ("bee_four_stock", "k74u k9"),
+            ("senitco_mount", "k47 k74 k9"),
+            ("senitco_guard", "k47 k74 k9"),
+            ("senitco_guard_u", "k74u"),
+            ("crabs_hider", "k74 k74u"),
+            ("midwife_guard", "k47 k74"),
+            ("k47_grip", "k47 k9"),
+            ("k74_grip", "k74 k74u k9"),
             ("k9_can", "k9"),
             ("mk16_trigger", "mk16 mk4"),
             ("mk16_stock", "mk16"),
-            ("hoagie_grip_saba", "k47 k74 saba"),
-            ("skinny_grip_saba", "k47 k74 saba"),
+            ("hoagie_grip_saba", "k47 k74 k9 saba"),
+            ("skinny_grip_saba", "k47 k74 k9 saba"),
             (
                 "hoagie_grip",
                 "canis giselle huntx hyna jukebox mk16 mk4 mk7 novacain smg9 xrc",

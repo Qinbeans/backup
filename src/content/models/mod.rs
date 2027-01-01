@@ -3,6 +3,7 @@
 
 pub mod bolted;
 mod clip;
+mod moving;
 pub mod rails;
 mod rig;
 mod whose;
@@ -22,6 +23,7 @@ use super::placeholders::places;
 use crate::config::paths;
 use crate::render::voxel::Model;
 pub use clip::{Clip, Placed};
+pub use moving::ZOOM;
 use rails::Row;
 pub use whose::{Whose, whose};
 
@@ -37,6 +39,8 @@ const FRONT: &str = "front";
 const FRONT_ON: &str = "front_on_";
 /// Where that of a second sight goes.
 const CANTED_FRONT: &str = "canted_front";
+/// The pieces of a gun that stand on its top rail.
+const OVER_A_RAIL: [&str; 4] = [SIGHT, "scope", pack::CANTED, pack::MAGNIFIER];
 /// What swings aside with a magnifier, and the point that it turns around.
 const HINGE: &str = "hinge";
 
@@ -73,6 +77,8 @@ pub struct Shape {
     rails: Vec<Row>,
     /// For sections of rail. Those whose points are gone are not there.
     holes: bolted::Holes,
+    /// The folder of the second sight on it, if it has one.
+    second: Option<String>,
 }
 
 impl Shape {
@@ -146,6 +152,7 @@ impl Shape {
             clips: BTreeMap::new(),
             rails: rails::rows(folder, &pieces)?,
             holes: BTreeMap::new(),
+            second: None,
             pieces,
         };
         shape.drill(folder)?;
@@ -238,7 +245,7 @@ impl Shape {
             row.piece = on.unwrap_or_default();
             on.is_some()
         });
-        self.clips.clear();
+        self.clips.retain(|name, _| moving::is_of_a_sight(name));
         self.enclose();
         Ok(self)
     }
@@ -282,9 +289,9 @@ impl Shape {
         self.points.get(point).map(|(piece, _)| *piece)
     }
 
-    /// Whether it has any clips to move in.
+    /// Whether it has any clips to move in, apart from those of its sights.
     pub fn is_animated(&self) -> bool {
-        !self.clips.is_empty()
+        !self.clips.keys().all(|name| moving::is_of_a_sight(name))
     }
 
     pub fn clip(&self, name: &str) -> Result<&Clip> {
@@ -406,6 +413,7 @@ impl Shape {
                 false => shape.foremost().or_else(|| shape.end_of_rail(rear?)),
             };
             if let Some(spot) = spot {
+                let spot = shape.beside_others(&front, spot, rear);
                 shape.points.insert(FRONT.into(), spot);
                 shape.fit(FRONT, &name, front)?;
             }
@@ -417,6 +425,7 @@ impl Shape {
             shape = shape.folded()?;
         }
         shape.enclose();
+        shape.second = gun.fitted.get(pack::CANTED).map(|&folder| folder.into());
         Ok(shape)
     }
 
@@ -556,7 +565,7 @@ impl Shape {
             *at = put(*on, *at);
         }
         // No rail is on a stock, which is all that folds.
-        self.clips.clear();
+        self.clips.retain(|name, _| moving::is_of_a_sight(name));
         Ok(self)
     }
 
@@ -575,22 +584,71 @@ impl Shape {
         points.min_by(|(_, a), (_, b)| a[2].total_cmp(&b[2]))
     }
 
-    /// Where a front sight goes on a gun that has no spot for one: in the last slot of the rails on top that
-    /// are as high as the one below the rear sight.
-    fn end_of_rail(&self, (on, rear): (usize, [f32; 3])) -> Option<(usize, [f32; 3])> {
+    /// The slots of the rails on top that are as high as the one below the rear sight. In the last of them
+    /// is the front sight of a gun that has no spot for one.
+    fn level_with(&self, (on, rear): (usize, [f32; 3])) -> Vec<(usize, [f32; 3])> {
         let top = |piece: &Piece| (piece.at[1] + piece.model.size()[1]) as f32;
         let level =
             |row: &Row| row.piece == on || (top(&self.pieces[row.piece]) - rear[1]).abs() < 1.5;
         let rows = self.rows(Side::Top).into_iter().filter(level);
-        let middle = |row: &Row| row.from - (f32::from(row.slots) - 0.5) * rails::EVERY;
-        let ends = rows.map(|row| (row.piece, [rear[0], rear[1], middle(&row)]));
-        ends.min_by(|(_, a), (_, b)| a[2].total_cmp(&b[2]))
+        rows.flat_map(|row| {
+            let middle = move |slot: u8| row.from - (f32::from(slot) + 0.5) * rails::EVERY;
+            (0..row.slots).map(move |slot| (row.piece, [rear[0], rear[1], middle(slot)]))
+        })
+        .collect()
+    }
+
+    fn end_of_rail(&self, rear: (usize, [f32; 3])) -> Option<(usize, [f32; 3])> {
+        let slots = self.level_with(rear).into_iter();
+        slots.min_by(|(_, a), (_, b)| a[2].total_cmp(&b[2]))
+    }
+
+    /// Where a front sight has room that would be at `spot`: there, or else as far ahead as there is
+    /// nothing else. It takes no slot, as it folds down between the others.
+    fn beside_others(
+        &self,
+        front: &Self,
+        spot: (usize, [f32; 3]),
+        rear: Option<(usize, [f32; 3])>,
+    ) -> (usize, [f32; 3]) {
+        let Some(foot) = front.point(FRONT) else {
+            return spot;
+        };
+        let rails = self.rows(Side::Top);
+        let is_other = |(number, piece): &(usize, &Piece)| {
+            let is_part = OVER_A_RAIL.contains(&piece.name.as_str()) || piece.name.contains('/');
+            is_part && rails.iter().all(|row| row.piece != *number)
+        };
+        let others = self.pieces.iter().enumerate().filter(is_other);
+        let others: Vec<&Piece> = others.map(|(_, piece)| piece).collect();
+        let has_room = |(on, spot): &(usize, [f32; 3])| {
+            let low: [i32; 3] = std::array::from_fn(|i| (spot[i] - foot[i]).round() as i32);
+            let others = others
+                .iter()
+                .filter(|piece| !std::ptr::eq(**piece, &self.pieces[*on]));
+            others.into_iter().all(|other| {
+                front.pieces.iter().all(|own| {
+                    let at = std::array::from_fn(|i| low[i] + own.at[i] - other.at[i]);
+                    !own.model.meets(&other.model, at)
+                })
+            })
+        };
+        if has_room(&spot) {
+            return spot;
+        }
+        let mut slots = rear.map_or(Vec::new(), |rear| {
+            let mut slots = self.level_with(rear);
+            slots.retain(|(_, at)| at[2] < rear.1[2]);
+            slots
+        });
+        slots.sort_by(|(_, a), (_, b)| a[2].total_cmp(&b[2]));
+        slots.into_iter().find(has_room).unwrap_or(spot)
     }
 
     /// Put something where the point of that name is, which it has too. If there is a piece
     /// of that name, it takes its place, and moves as that one did. All its other points
     /// count from then on, and where it ends is the new muzzle, if it has an `exit`.
-    fn fit(&mut self, place: &str, folder: &str, own: Self) -> Result<()> {
+    fn fit(&mut self, place: &str, folder: &str, mut own: Self) -> Result<()> {
         let &(on, spot) = self
             .points
             .get(place)
@@ -598,6 +656,7 @@ impl Shape {
         let foot = own.point(place).context("it has no such point")?;
         let low: [f32; 3] = std::array::from_fn(|i| spot[i] - foot[i]);
         let at = low.map(|n| n.round() as i32);
+        let moving = own.take_moving();
         let model = own.whole();
         let replaced = self.pieces.iter().position(|piece| piece.name == place);
         let number = match replaced {
@@ -623,13 +682,29 @@ impl Shape {
                 self.pieces.len() - 1
             }
         };
+        // What moves by itself stays a piece of its own, on the rest of the part.
+        let mut moved_to = BTreeMap::new();
+        for moving::Moving {
+            number: was,
+            mut piece,
+        } in moving
+        {
+            let name = format!("{folder}/{}", piece.name);
+            self.take_clips(&own.clips, &piece.name, &name);
+            piece.name = name;
+            piece.at = std::array::from_fn(|i| at[i] + piece.at[i]);
+            piece.joint += Vec3::new(at[0] as f32, at[1] as f32, at[2] as f32);
+            piece.parent = Some(number);
+            moved_to.insert(was, self.pieces.len());
+            self.pieces.push(piece);
+        }
         self.rails.extend(own.rails.into_iter().map(|row| Row {
             piece: number,
             from: at[2] as f32 + row.from,
             ..row
         }));
         self.holes.extend(own.holes);
-        for (name, (_, point)) in own.points {
+        for (name, (on, point)) in own.points {
             if name == place {
                 continue;
             }
@@ -639,7 +714,8 @@ impl Shape {
                 name
             };
             let point = std::array::from_fn(|i| at[i] as f32 + point[i]);
-            self.points.insert(name, (number, point));
+            let on = moved_to.get(&on).copied().unwrap_or(number);
+            self.points.insert(name, (on, point));
         }
         Ok(())
     }
@@ -689,6 +765,13 @@ impl Shape {
 
     pub fn forget_point(&mut self, name: &str) {
         self.points.remove(name);
+    }
+
+    /// Have a point somewhere else on the same piece.
+    pub fn move_point(&mut self, name: &str, at: [f32; 3]) {
+        if let Some((_, point)) = self.points.get_mut(name) {
+            *point = at;
+        }
     }
 
     /// Left and right changed over, for something of one piece that does not move.

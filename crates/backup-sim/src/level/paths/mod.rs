@@ -219,7 +219,7 @@ impl Paths {
                 field.from(&self.net, from)
             }
         };
-        (far != TOO_FAR).then(|| far as f32 * (BLOCK_SIZE / STRAIGHT as f32))
+        (far != TOO_FAR).then_some(far as f32 * (BLOCK_SIZE / STRAIGHT as f32))
     }
 
     /// Where to walk to in a straight line, to end up at `to`, or as near to it as one can get

@@ -18,6 +18,8 @@ use super::body::swinging::{self, Grasped};
 use super::body::{Body, Dress, Front};
 use super::creature::{FIRE, FLASHES, GLOW};
 use super::hands::CANTED_BY;
+use super::hands::carry::eased;
+use super::hands::dial::Dial;
 use super::hands::flash::Flash;
 use super::hands::silencer::Silencer;
 use super::hands::smoke::{Heat, QUIET_MORE};
@@ -38,6 +40,8 @@ const HELD: [f32; 2] = [0.5, 0.2];
 
 /// How many seconds a hand takes to the gun and away from it.
 const LETS_GO: f32 = 0.15;
+/// The parts of setting a scope in which the other hand is at its lever: from when, and until when.
+const AT_LEVER: [f32; 2] = [0.4, 0.82];
 
 /// Something that shines on somebody's gun, and where that is and points.
 #[derive(Clone, Copy, Debug)]
@@ -86,6 +90,8 @@ pub struct Friend {
     hand: Cell<Option<Placed>>,
     /// How much the left hand is on the gun, from 0 to 1, and when that was, in seconds.
     holds: Cell<(f32, f32)>,
+    /// The ring of the scope on each gun, and when that was seen.
+    rings: Cell<[(Dial, f32); 2]>,
 }
 
 /// Where somebody is between two steps.
@@ -173,6 +179,7 @@ impl Friend {
             pointed: Cell::new(None),
             hand: Cell::new(None),
             holds: Cell::new((1.0, 0.0)),
+            rings: Cell::default(),
         })
     }
 
@@ -309,13 +316,14 @@ impl Friend {
         let mut grasped = Grasped::ALONE;
         if let Some(held) = &swings {
             if dead.is_none() {
-                let much = self.holds_on(player, false, time);
+                let much = self.holds_on(player, false, false, time);
                 grasped = armed.body.swing(&mut moved, held, much);
             }
         } else if let Some(front) = &armed.front {
-            let much = self.holds_on(player, dead.is_some(), time);
+            let much = self.holds_on(player, front.has_lever(), dead.is_some(), time);
             let body = &armed.body;
-            body.take_with_both(&mut moved, front.support, rolled, much);
+            let held = reaching(front, player, self.ring(out, front, player, time));
+            body.take_with_both(&mut moved, held, rolled, much);
         }
         armed
             .outfit
@@ -324,6 +332,9 @@ impl Friend {
         let stance = armed.body.stance(&moved, feet, turned);
         let stance = stance.with_gun_rolled(rolled).with_haft(grasped);
         let stance = stance.with_magnifier_aside(player.hands.aside());
+        let zoomed =
+            (armed.front.as_ref()).map_or(0.0, |front| self.ring(out, front, player, time));
+        let stance = stance.with_sights([zoomed, player.hands.canted()]);
         let lit = |at: Vec3, piece: &str| {
             let light = lights.at(at, (eye - at).normalized());
             let light = light.map(|much| if glows(piece) { much.max(GLOW) } else { much });
@@ -362,12 +373,25 @@ impl Friend {
             .show(fires.then_some(number), pointed.muzzle, pointed.grip.turn);
     }
 
+    /// How far the ring of the scope on their gun is turned now.
+    fn ring(&self, out: usize, front: &Front, player: &Player, time: f32) -> f32 {
+        let mut rings = self.rings.get();
+        let (ring, then) = &mut rings[out];
+        let delta = (time - *then).max(0.0);
+        let zoomed = ring.follow(front.zoomed(player.hands.setting()), delta);
+        *then = time;
+        self.rings.set(rings);
+        zoomed
+    }
+
     /// How much their left hand is on the gun now. It goes there and away in a moment.
-    fn holds_on(&self, player: &Player, is_dead: bool, time: f32) -> f32 {
-        let is_busy = player
-            .hands
-            .doing()
-            .is_some_and(|doing| !matches!(doing.stage, Stage::Pump | Stage::Strike | Stage::Cant));
+    fn holds_on(&self, player: &Player, has_lever: bool, is_dead: bool, time: f32) -> f32 {
+        let is_busy = player.hands.doing().is_some_and(|doing| match doing.stage {
+            Stage::Pump | Stage::Strike | Stage::Cant => false,
+            // It stays on the gun, to turn the ring.
+            Stage::Adjust => !has_lever,
+            _ => true,
+        });
         let wanted = if is_busy || is_dead { 0.0 } else { 1.0 };
         let (before, then) = self.holds.get();
         let most = (time - then).max(0.0) / LETS_GO;
@@ -423,6 +447,20 @@ impl Friend {
             ahead,
         })
     }
+}
+
+/// Where their left hand is on its way, in metres from the grip: at the handguard, or at the lever of
+/// their scope while they zoom.
+fn reaching(front: &Front, player: &Player, zoomed: f32) -> Vec3 {
+    let doing = player.hands.doing();
+    let zooms = doing.filter(|doing| doing.stage == Stage::Adjust);
+    let lever = zooms.and_then(|doing| {
+        let part = f32::from(doing.done) / f32::from(doing.takes);
+        let [there, leaves] = AT_LEVER;
+        let near = eased(part / there) * (1.0 - eased((part - leaves) / (1.0 - leaves)));
+        Some(front.support.lerp(front.at_lever(zoomed)?, near))
+    });
+    lever.unwrap_or(front.support)
 }
 
 /// About where they have their gun.

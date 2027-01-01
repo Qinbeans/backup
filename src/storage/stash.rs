@@ -1121,10 +1121,12 @@ fn understand(saved: Saved, catalogue: &Catalogue) -> Result<Read> {
         bare.push((id, parts, slots));
     }
     // Once everything lies there, so that nothing gets longer where something else was.
-    let gives = match version {
-        ..fitting::LIKE_REAL_ONES => Gives::All,
-        ..RAILED => Gives::Rails,
-        _ => Gives::Nothing,
+    let gives = if version < fitting::LIKE_REAL_ONES {
+        Gives::All
+    } else if version < RAILED {
+        Gives::Rails
+    } else {
+        Gives::Nothing
     };
     let mut off = Vec::new();
     for (id, parts, slots) in bare {

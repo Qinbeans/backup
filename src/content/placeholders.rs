@@ -2342,7 +2342,7 @@ mod tests {
                 "placeholder:k47" => 16,
                 "placeholder:k74" => 15,
                 "placeholder:k74u" => 14,
-                "placeholder:k9" => 14,
+                "placeholder:k9" => 16,
                 "placeholder:shaft" | "placeholder:threadcutter" => 11,
                 "placeholder:thunderstorm" => 3,
                 "placeholder:jukebox" => 13,

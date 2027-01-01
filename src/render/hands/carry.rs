@@ -8,6 +8,7 @@ use backup_sim::utils::vec3::Vec3;
 
 use super::blend::{Blend, Takes};
 use super::clear::arc;
+use super::dial::{self, Dial};
 use super::motion::{Belongs, CHAMBERS_APART, DRUM, Motion};
 use super::plan::{CANTED_BY, Plan, VOXEL};
 use crate::content::models::{FOLD, Placed, Shape};
@@ -155,6 +156,8 @@ pub struct Moment {
     pub canted: f32,
     /// How far its magnifier is swung aside, from 0 to 1.
     pub aside: f32,
+    /// How the first sight is set.
+    pub setting: u8,
     /// It is on its way up to the eye.
     pub aiming: bool,
     /// How far from there it is by walking and breathing, in metres.
@@ -218,6 +221,8 @@ pub struct Carry {
     stock: Option<f32>,
     /// The same for a magnifier and its way aside.
     swung: Option<f32>,
+    /// The ring of a scope.
+    ring: Dial,
     stance: Stance,
     gun: Blend,
     pieces: Vec<Blend>,
@@ -308,7 +313,9 @@ impl Carry {
         self.lever.follow(now.motion.position, delta);
         self.fold(now, delta);
         self.swing(now, delta);
-        let (placed, magazine) = self.pieces(&plan.shape, now.motion, delta);
+        let zoomed = dial::zoomed(plan.dot.as_ref(), now.setting);
+        let sights = [self.ring.follow(zoomed, delta), now.canted];
+        let (placed, magazine) = self.pieces(&plan.shape, now.motion, sights, delta);
         let done = self.lever.done();
         let moves = |piece| self.lever.moves(&plan.shape, piece);
         let has = |name| plan.shape.pieces.iter().any(|piece| piece.name == name);
@@ -352,6 +359,7 @@ impl Carry {
         &mut self,
         shape: &Shape,
         motion: Motion,
+        sights: [f32; 2],
         delta: f32,
     ) -> (Vec<Placed>, Option<Magazine>) {
         let before = std::mem::replace(&mut self.motion, motion);
@@ -408,6 +416,7 @@ impl Carry {
                 *wanted = swung;
             }
         }
+        shape.turn_sights(&mut wanted, sights);
         let magazine = motion
             .magazine
             .or(self.dropped.map(|(magazine, _)| magazine));

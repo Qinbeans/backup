@@ -17,7 +17,9 @@
       "core:k74_handguard", "core:k74_stock", "core:k74_grip", "core:k74_brake", "core:k74u_handguard",
       "core:k74u_stock", "core:k74u_booster", "core:k9_handguard", "core:k9_stock", "core:k9_grip", "core:k9_trigger",
       "core:k9_hider", "core:jaymack_brake_k47", "core:jaymack_brake_k74", "core:midwife_guard", "core:jaymack_guard",
-      "core:marshall_stock", "core:algae_trigger"
+      "core:marshall_stock", "core:algae_trigger",
+      "core:senitco_guard", "core:senitco_guard_u", "core:senitco_mount", "core:senitco_stock", "core:bee_four_stock",
+      "core:senitco_grip", "core:jaymack_grip", "core:crabs_hider"
     ],
     "7": [
       "core:shaft", "core:threadcutter", "core:thunderstorm", "core:k47_40_round_magazine",

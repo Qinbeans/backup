@@ -1,0 +1,9 @@
+{
+  "id": "senitco_guard_u",
+  "name": "Senitco guard U",
+  "description": "The short one, with as many rails as there is room for.",
+  "price": 270,
+  "tags": ["attachment", "solenya"],
+  "model": "senitco_guard_u.vox",
+  "changes": {"hip": 0.96, "raise_ms": 1.02}
+}

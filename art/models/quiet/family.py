@@ -98,7 +98,7 @@ def quiet_rail_guard():
     y = (FRONT, GUARD_END)
     s = Solid().put(box(9.4, y, (67, 90)) & (abs(X) + abs(Z - 79) < 17), BLUED)
     for z in (72, 85):
-        s.put((abs(X) > 6) & (abs(Z - z) < 1.4) & (Y > y[0] + 5) & (Y < y[1] - 4) & ((Y - y[0]) % 12 < 9), GROOVE)
+        s.paint((abs(X) > 6) & (abs(Z - z) < 1.4) & (Y > y[0] + 5) & (Y < y[1] - 4) & ((Y - y[0]) % 12 < 9), GROOVE)
     s.put(box(4, (108, 144), (64, 67)), BLUED).put(box(5, (108, 144), (63, 65)) & every(4, 2), 0)
     for way in (-1, 1):
         s.put(block(beside(way, 9, 11), (108, 144), (75, 83)), BLUED).put(block(beside(way, 10, 11), (108, 144), (74, 84)) & every(4, 2), 0)

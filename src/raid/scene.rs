@@ -70,7 +70,7 @@ use crate::render::beams::Beams;
 use crate::render::creature::{Behind, CLEAR, Creature, Distant, Flames, Place, Splashes};
 use crate::render::floor::Floor;
 use crate::render::friend::{Friend, Moment, Shining};
-use crate::render::hands::{Hands, Holding, Motion, Through, scope::Glass};
+use crate::render::hands::{Hands, Holding, LooksAt, Motion, Through, scope::Glass};
 use crate::render::level::{Building, Lights, Marks, SODIUM, Shown, Sight, Sky};
 use crate::render::portal::Gates;
 use crate::render::shaders::{Look, Reticle};
@@ -1335,9 +1335,14 @@ impl Playing {
     fn make_room(&mut self, command: &mut Command) {
         let hands = &self.player().hands;
         let magnified = hands.has_magnifier() && hands.aside() < 0.5;
-        let is_close = magnified || self.hands.has_scope(hands.out().into());
+        let looks = match magnified {
+            _ if hands.canted() >= 0.5 => LooksAt::Canted,
+            true => LooksAt::Magnified,
+            false => LooksAt::First,
+        };
+        let is_close = !self.hands.has_room(hands.out().into(), looks);
         let aims = command.aiming || hands.aimed() > 0.0;
-        let lifts = command.goggles && is_close && hands.canted() < 0.5 && aims;
+        let lifts = command.goggles && is_close && aims;
         if lifts {
             command.goggles = false;
             command.aiming &= self.goggles.are_up();

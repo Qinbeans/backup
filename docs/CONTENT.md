@@ -755,9 +755,12 @@ An attachment with a `dot` is a sight that one looks through:
 - **A scope that zooms** has the pieces `body` and `zoom_ring`. The clip `zoom` turns the ring from the least to the most, and the point `zoom` is where a hand
   takes its lever.
 - **Irons that fold** have the pieces `rear_leaf` on `rear` and `front_leaf` on `front`, and the clip `flip` lays them flat. Those of the SMG9 are in one, so both are on `body`.
+  Irons lie flat while the eye is at another sight on the same gun: canted ones until it is rolled over to them, and those on top while it is rolled over to a
+  sight at the side. With no second sight they stand.
 - **What is clamped to a rail** reaches around its teeth: 3 voxels deep, 4 to 5 from the middle, and under them from 3. Its bars lie in the gaps, 2 to 4 voxels
   after the point and every 4 from there. So its point is on a tooth, a multiple of 4 from its rear end.
 - **A grip below the barrel** has the point `fore`, where the left hand is. Beside the middle it is a grip that leans over, and in the middle the palm lies below it.
+  A grip that no arm gets to is not held: the hand is then on the handguard, as it is without one, where no light, laser or rail is in its way.
 
 ### What a part needs, and what it cannot be with
 

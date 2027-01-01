@@ -1339,7 +1339,13 @@ flowchart LR
   change and to aim with; and 22 that weigh more.
 - **Magazines that come with other rounds** are in a trader's list for a gun too, if it takes them with its own: "Unload it,
   load 8.6 BLK". They do not count as fitting before that.
-- **Rails are one standard**, so a light or foregrip fits any gun that has a rail.
+- **Rails are one standard**, decided: everything for a Picatinny rail fits every one of them, on top, below and at both sides.
+- **A rail is a row of slots**, one every 10 mm. A part takes as many as it is long, and as many parts go on as there is room for. What
+  each does to the gun only counts once of its kind, but everything weighs.
+- **Handguards with holes** (Em-lock, Keymood) have no rail until a section of it is bolted on.
+- **The gun stays at the shoulder**, so a sight further ahead is further from the eye. Goggles that are down go up by themselves while
+  one aims through a sight that has no room for them in front of the eye, and stay down for all others.
+- **The other hand holds the grip wherever it is**, and only as far ahead as an arm gets.
 - **Whoever had parts from before this** has all of them still. A part on a gun became the version for that gun, and got what
   it needs. What goes nowhere on that gun any more lies in the stash, and if that is full and so are the bag and the vest,
   its price was paid back.
@@ -1493,6 +1499,10 @@ Decided: a place in the Workshop where a gun is put together at leisure, closed 
   in the game any more, the bench says what, and builds nothing. They are kept with the stash on this computer.
 - **It works without a mouse too.** Up and down go along the guns, the presets and what can be done with them, down to Build, and Enter
   does it. Left and right go along the places of the gun, and then up and down along what can be there. Escape goes one step back.
+- **Smart placement.** A click on a rail shows it closely, with a button (F). Parts are then dragged along it, and a ghost snaps from slot
+  to slot. It is red where the part cannot be, and says why: what is in the way, the end of the rail, or a grip that no arm gets to. Good
+  spots are marked, "Place all for me" takes them, and a line says if goggles go up for a sight there. Left and right go a slot, up and down to
+  the next part. Designs and presets keep the slots.
 - **Rounds are no business of the bench.** A preset only knows which magazine it is. One that is on the gun already stays with whatever is in
   it, of loose ones the fullest is taken, and one that is bought is sold with rounds in it, which are paid for and stay in it. One that comes off keeps its rounds.
 

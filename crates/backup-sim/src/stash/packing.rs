@@ -273,8 +273,14 @@ impl Stash {
         self.check_alone(id, place, catalogue)?;
         let packed = self.things.get_mut(&id).ok_or(Refusal::Unknown)?;
         let before = std::mem::replace(&mut packed.place, place);
+        let left = self.without_stock(id, before, catalogue);
+        // A rail may have gone with it, and what was there goes on to another.
+        let left = left.and_then(|()| match before {
+            Place::Fitted { to, .. } if before != place => self.seat(to, catalogue),
+            _ => Ok(()),
+        });
         if before != place
-            && let Err(why) = self.without_stock(id, before, catalogue)
+            && let Err(why) = left
         {
             if let Some(packed) = self.things.get_mut(&id) {
                 packed.place = before;

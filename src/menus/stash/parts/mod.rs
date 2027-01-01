@@ -2,9 +2,12 @@
 //! mouse and its places are marked on it. Parts are dragged there and away, or chosen from what
 //! goes to a place. It lies beside the tiles and is moved by its title.
 
+mod closely;
 mod compare;
 mod draw;
 pub mod list;
+pub mod marks;
+pub mod rails;
 
 use std::cell::Cell;
 use std::collections::BTreeSet;
@@ -14,6 +17,8 @@ use backup_sim::stash::{Id, Stash};
 pub use compare::{Change, between, changes, tone, with};
 pub use draw::Drawn;
 use list::{From, Row};
+use marks::Marks;
+use rails::Rails;
 
 use super::drag::Subject;
 use super::inspect::voxel;
@@ -145,6 +150,10 @@ pub struct Parts {
     rows: Vec<Row>,
     /// What those were made from.
     known: Option<(Option<u8>, bool, Stash)>,
+    /// On the gunbench: whether the gun has nearly all of the window, to move parts along its rails.
+    is_closely: bool,
+    /// Where what is for a rail is marked.
+    marks_on: Marks,
 }
 
 /// How the window is laid out.
@@ -253,6 +262,8 @@ impl Parts {
             chose: None,
             rows: Vec::new(),
             known: None,
+            is_closely: false,
+            marks_on: Marks::default(),
         }
     }
 
@@ -280,6 +291,16 @@ impl Parts {
             .known
             .as_ref()
             .is_some_and(|(.., stash)| *stash == locker.stash);
+        // The gunbench knows its rails already.
+        if !is_same && !self.shape.is_bench {
+            match Rails::of(locker, self.gun) {
+                Ok(rails) => self.mark_on(locker, &rails),
+                Err(error) => {
+                    let error = format!("{error:#}");
+                    tracing::warn!(event = events::DETAILS_MISSING, error);
+                }
+            }
+        }
         let found = list::places(locker, self.gun).and_then(|places| {
             let shown = Shown::of(self.gun, locker).filter(|_| !is_same);
             Ok((places, shown.map(|shown| shown.whose()).transpose()?))
@@ -287,6 +308,10 @@ impl Parts {
         match found {
             Ok((places, whose)) => {
                 self.places = places;
+                for spot in &mut self.places {
+                    let on_rail = self.marks_on.at.get(&spot.at);
+                    spot.point = on_rail.copied().unwrap_or(spot.point);
+                }
                 if !is_same {
                     self.whose = whose.flatten();
                     self.find_hidden();
@@ -304,7 +329,7 @@ impl Parts {
         {
             self.choose(None);
         }
-        let rows = self.at.map(rows_of);
+        let rows = self.at.filter(|_| !self.is_closely).map(rows_of);
         let rows = rows.unwrap_or_default();
         self.rows = if self.buys || self.shape.is_bench {
             rows
@@ -316,7 +341,7 @@ impl Parts {
     }
 
     fn has_list(&self) -> bool {
-        self.at.is_some() && !self.is_dragged_to
+        self.at.is_some() && !self.is_dragged_to && !self.is_closely
     }
 
     /// Whether there are three columns: with two, the right one has to do for both.
@@ -410,9 +435,13 @@ impl Parts {
     /// Where the gun is seen.
     pub fn room(&self) -> Area {
         let area = self.middle();
+        let high = match self.is_closely {
+            true => area.high - TITLE - closely::FOOT,
+            false => self.shape.gun,
+        };
         Area {
             y: area.y + TITLE,
-            high: self.shape.gun,
+            high,
             ..area
         }
     }
@@ -420,7 +449,7 @@ impl Parts {
     /// The free room below the gun as long as no place is chosen.
     pub fn free(&self) -> Option<Area> {
         let (area, line) = (self.middle(), self.line(1));
-        let is_free = self.at.is_none() && !self.is_dragged_to;
+        let is_free = self.at.is_none() && !self.is_dragged_to && !self.is_closely;
         is_free.then_some(Area {
             y: line.y,
             high: area.y + area.high - line.y,
@@ -512,7 +541,13 @@ impl Parts {
         let all: Vec<_> = all.collect();
         // A mark may hide what was left of another part.
         loop {
-            let marks = self.marks_in(room, &side);
+            // What waits for something has its mark only while that is pointed at.
+            let waits = |at: u8| {
+                let mut places = self.places.iter();
+                places.any(|spot| spot.at == at && spot.waits.is_some())
+            };
+            let mut marks = self.marks_in(room, &side);
+            marks.retain(|(at, _)| !waits(*at));
             let is_free = |(x, y): (f32, f32)| {
                 let mut marks = marks.iter();
                 !marks.any(|(_, (a, b))| (a - x).hypot(b - y) < NEAR)
@@ -538,23 +573,49 @@ impl Parts {
     fn marks_in(&self, room: Area, turning: &Turning) -> Vec<(u8, (f32, f32))> {
         let side = turning.seen_from(self.first);
         let mut before: Vec<(f32, f32)> = Vec::new();
-        let is_marked = |spot: &&list::Spot| spot.part.is_none() || self.hidden.contains(&spot.at);
-        let marks = self.places.iter().filter(is_marked).map(|spot| {
-            // Some are in the same place: then one is as little below or above it as there is room.
-            // That is told from the side, so that they stay at their parts when the gun is turned.
+        let step = |by: i32| by as f32 * NEAR;
+        let beside: Vec<_> = (0..20)
+            .flat_map(|by| [(0.0, step(by)), (0.0, step(-by))])
+            .collect();
+        let all = (-6..=6).flat_map(|right| (-6..=6).map(move |down| (step(right), step(down))));
+        let mut near: Vec<(f32, f32)> = all.collect();
+        // Rather along the gun than in a column, which looks as if it belonged to nothing.
+        let far = |by: &(f32, f32)| by.0.hypot(by.1 * 1.6);
+        near.sort_by(|a, b| far(a).total_cmp(&far(b)).then(b.0.total_cmp(&a.0)));
+        let is_marked = |spot: &&list::Spot| match spot.part {
+            None => !self.marks_on.without.contains(&spot.at),
+            Some(_) => self.hidden.contains(&spot.at),
+        };
+        let mut marked: Vec<_> = self.places.iter().filter(is_marked).collect();
+        // Empty ones are where they belong, and others go out of their way.
+        marked.sort_by_key(|spot| (spot.waits.is_some(), spot.part.is_some()));
+        let marks = marked.into_iter().filter_map(|spot| {
+            // Some are in the same place: then an empty one is as little beside it as there is room,
+            // and a part has its mark below or above it. That is told from the side, so that
+            // they stay at their parts when the gun is turned.
             let (x, y) = side.seen_at(spot.point, room, self.width);
-            let is_free = |y: f32| {
-                let is_inside = (room.y + 5.0..=room.y + room.high - 5.0).contains(&y);
+            let is_free = |(x, y): (f32, f32)| {
+                let is_inside = (room.y + 5.0..=room.y + room.high - 5.0).contains(&y)
+                    && (room.x + 5.0..=room.x + room.wide - 5.0).contains(&x);
                 let mut others = before.iter();
                 is_inside && !others.any(|(a, b)| (a - x).abs() < NEAR && (b - y).abs() < NEAR)
             };
-            let mut steps = (0..20).flat_map(|step| [step as f32 * NEAR, step as f32 * -NEAR]);
-            let step = steps.find(|step| is_free(y + step)).unwrap_or_default();
-            before.push((x, y + step));
-            let (x, y) = turning.seen_at(spot.point, room, self.width);
+            let is_free_by = |by: &&(f32, f32)| is_free((x + by.0, y + by.1));
+            let by = match spot.part {
+                None => near.iter().find(is_free_by).copied(),
+                Some(_) => beside.iter().find(is_free_by).copied(),
+            };
+            let (right, down) = by.unwrap_or_default();
+            before.push((x + right, y + down));
+            let point = spot.point + side.moved((right, 0.0), room, self.width);
+            let (x, y) = turning.seen_at(point, room, self.width);
+            // Seen closely, what is beside the picture would be a heap at its edge.
+            if self.shape.is_bench && !room.holds((x, y + down)) {
+                return None;
+            }
             let x = x.clamp(room.x + 5.0, room.x + room.wide - 5.0);
-            let y = (y + step).clamp(room.y + 5.0, room.y + room.high - 5.0);
-            (spot.at, (x, y))
+            let y = (y + down).clamp(room.y + 5.0, room.y + room.high - 5.0);
+            Some((spot.at, (x, y)))
         });
         marks.collect()
     }
@@ -823,7 +884,8 @@ impl Parts {
             self.asks = Some((input.pointer, part.unwrap_or(self.gun)));
         }
         let wheel = if is_on_gun { input.wheel } else { 0.0 };
-        self.turning.update(input, room, wheel, delta);
+        self.zoom(input, wheel);
+        self.turning.update(input, room, 0.0, delta);
         if self.has_list() && is_inside && !is_on_gun {
             let last = self.rows.len().saturating_sub(self.shape.seen);
             if self.pull_bar(input) {

@@ -3,15 +3,20 @@
 
 pub mod arms;
 mod blend;
-mod carry;
+pub(super) mod carry;
 mod casings;
 mod clear;
+pub mod dial;
 mod dot;
 pub mod flash;
+pub mod front;
+mod goggled;
 mod gun;
 mod motion;
 mod plan;
 pub mod scope;
+#[cfg(test)]
+mod sights;
 pub mod silencer;
 pub mod smoke;
 #[cfg(test)]
@@ -33,7 +38,7 @@ use crate::content::looks::Looks;
 use crate::content::pack::{Dot, Shines};
 use crate::render::vision::Vision;
 pub use carry::swung;
-pub use plan::{CANTED_BY, VOXEL};
+pub use plan::{CANTED_BY, LooksAt, VOXEL, has_room_for_goggles};
 
 use arms::Arms;
 use carry::Moment;
@@ -252,6 +257,12 @@ impl Hands {
         self.dot(out)?.switches()
     }
 
+    /// Whether goggles can stay down while one looks through this sight of it.
+    pub fn has_room(&self, out: usize, looks: LooksAt) -> bool {
+        let gun = self.guns.get(out).and_then(Option::as_ref);
+        gun.is_none_or(|gun| gun.has_room(looks))
+    }
+
     /// Which way through its settings it gets closer or brighter: 1 on, or -1 back.
     pub fn up(&self, out: usize) -> i8 {
         self.dot(out).map_or(1, Dot::up)
@@ -366,6 +377,7 @@ fn moment(holding: &Holding) -> Moment {
         aimed,
         canted: holding.canted,
         aside: holding.aside,
+        setting: holding.setting,
         aiming: holding.aiming,
         moved: swing + Vec3::new(0.0, HEAVES * heaved, 0.0),
         off: [up + HEAVES_UP * heaved, right],

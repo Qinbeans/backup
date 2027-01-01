@@ -27,11 +27,38 @@ struct Seat {
     is_rear: bool,
 }
 
-/// Put all of these on a rail, each as near as it can be to where it should go, and in that order.
+/// An order from the back to the front in which all of these have room, the first of them if there are
+/// several. A rail can have gaps, so a short one may have to go behind a long one.
+fn with_room<'a>(left: &[&'a Seat], rail: Slots, behind: Option<u8>) -> Option<Vec<&'a Seat>> {
+    if left.is_empty() {
+        return Some(Vec::new());
+    }
+    (0..left.len()).find_map(|i| {
+        let mut others = left.to_vec();
+        let next = others.remove(i);
+        if !next.is_rear && others.iter().any(|seat| seat.is_rear) {
+            return None;
+        }
+        let fits = |slot: &u8| next.reach.fits(*slot, rail, Slots::NONE);
+        let covered = (0..Slots::MOST)
+            .filter(fits)
+            .map(|slot| next.reach.covered(slot));
+        let first = covered
+            .into_iter()
+            .find(|covered| covered.first() > behind)?;
+        let mut all = with_room(&others, rail, first.last())?;
+        all.insert(0, next);
+        Some(all)
+    })
+}
+
+/// Put all of these on a rail, each as near as it can be to where it should go, and in that order
+/// if they have room like that.
 fn arranged(seats: &[&Seat], rail: Slots) -> Option<Vec<(Id, u8)>> {
     let wanted = |seat: &Seat| seat.slot.unwrap_or(seat.usual);
     let mut seats = seats.to_vec();
     seats.sort_by_key(|seat| (!seat.is_rear, wanted(seat)));
+    let seats = with_room(&seats, rail, None)?;
     let fits = |seat: &Seat, slot: u8| seat.reach.fits(slot, rail, Slots::NONE);
     // How far ahead each can be at most, for the ones ahead of it to have room.
     let mut latest = Vec::new();
@@ -310,6 +337,47 @@ mod tests {
         assert_eq!(slot(&stash, sight), Some(3), "it was pushed away");
         stash.put(light, at(5, 0), &all).unwrap();
         assert_eq!(slot(&stash, light), None, "it is on no rail any more");
+    }
+
+    #[test]
+    fn a_short_part_makes_way_for_a_long_one_where_a_rail_has_gaps() {
+        let all = all();
+        let mut stash = Stash::new(Size::new(10, 10));
+        let mut seat = |kind: &str, x, usual| Seat {
+            id: stash.add(all.new_item(kind), at(x, 0), &all).unwrap(),
+            side: Side::Top,
+            reach: all.kind(&all.new_item(kind)).unwrap().reach.unwrap(),
+            slot: None,
+            usual,
+            is_rear: false,
+        };
+        let (short, long) = (seat("sight", 0, 0), seat("light", 1, 1));
+        let rail = Slots::row(0, 8).with(Slots::row(12, 4));
+        let there = arranged(&[&short, &long], rail);
+        assert_eq!(there, Some(vec![(long.id, 0), (short.id, 12)]));
+    }
+
+    #[test]
+    fn what_was_on_a_rail_goes_to_another_when_that_one_is_taken_off() {
+        let all = all();
+        let mut stash = Stash::new(Size::new(10, 10));
+        let gun = stash.add(all.new_item("gun"), at(0, 0), &all).unwrap();
+        let on = |place| Place::Fitted { to: gun, at: place };
+        let guard = stash.add(all.new_item("handguard"), on(0), &all).unwrap();
+        let sight = stash.add(all.new_item("sight"), on(1), &all).unwrap();
+        stash.slide(sight, 14, &all).unwrap();
+        stash.put(guard, at(5, 0), &all).unwrap();
+        assert_eq!(
+            slot(&stash, sight),
+            Some(6),
+            "as far ahead as there is a rail"
+        );
+        stash.fit_at(guard, on(0), &all).unwrap();
+        stash.add(all.new_item("light"), on(2), &all).unwrap();
+        let before = stash.clone();
+        let off = stash.put(guard, at(5, 0), &all);
+        assert_eq!(off, Err(Refusal::NoSlot), "both have no room without it");
+        assert_eq!(stash, before);
     }
 
     #[test]

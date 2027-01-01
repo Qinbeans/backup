@@ -1,0 +1,9 @@
+{
+  "id": "senitco_mount",
+  "name": "Senitco mount",
+  "description": "Clamps to the side and lays a long rail over the cover. The gun's own sights work above it.",
+  "price": 190,
+  "tags": ["attachment", "solenya"],
+  "model": "senitco_mount.vox",
+  "changes": {"raise_ms": 1.03}
+}

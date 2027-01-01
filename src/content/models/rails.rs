@@ -9,6 +9,7 @@ use serde::Deserialize;
 
 use super::{Piece, Shape, path};
 use crate::content::pack::file;
+use crate::content::placeholders::places;
 
 /// How many voxels there are from one slot to the next. It is 10 mm.
 pub const EVERY: f32 = 4.0;
@@ -136,6 +137,14 @@ impl Shape {
         let mut rows: Vec<_> = rows.filter(there).copied().collect();
         rows.sort_by(|a, b| b.from.total_cmp(&a.from));
         rows
+    }
+
+    /// Which slots there are on one side of this, which is `gun` with what is on it, as that gun counts them.
+    pub fn slots_on(&self, gun: &str, side: Side) -> Result<Slots> {
+        let first = places::first_slots(gun)?;
+        Ok(first
+            .get(&side)
+            .map_or(Slots::NONE, |first| self.slots(side, *first)))
     }
 
     /// Which slots there are on one side, counted from `first`, which is where the rearmost one

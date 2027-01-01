@@ -35,7 +35,7 @@ impl Version {
     pub const SINCE: Self = Self {
         major: 0,
         minor: 8,
-        patch: 1,
+        patch: 2,
         candidate: FINAL,
     };
 
@@ -115,8 +115,8 @@ mod tests {
 
     #[test]
     fn a_patch_with_other_rules_does_not_go_with_those_before_it() {
-        let (before, since) = (version("0.8.0"), Version::SINCE);
-        assert_eq!(since.to_string(), "0.8.1");
+        let (before, since) = (version("0.8.1"), Version::SINCE);
+        assert_eq!(since.to_string(), "0.8.2");
         assert!(!before.goes_with(since) && !since.goes_with(before));
         assert!(since.goes_with(version("0.8.4")));
         assert!(!since.goes_with(version("0.9.0")));
