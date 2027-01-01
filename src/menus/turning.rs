@@ -116,6 +116,82 @@ impl Turning {
         self.goes.closeness = closer.clamp(self.least, CLOSENESS.1);
     }
 
+    /// The same towards what is seen so many pixels right of the middle of its area and below it, which
+    /// stays there. On the way back to `rest` it comes back to the middle.
+    pub fn get_closer_at(&mut self, notches: f32, (right, down): (f32, f32), rest: f32) {
+        let before = self.goes;
+        self.get_closer(notches);
+        let goes = &mut self.goes;
+        if goes.closeness >= before.closeness {
+            let by = before.pixel() - goes.pixel();
+            let [aside, above] = ROOM;
+            goes.aside.0 = (goes.aside.0 + right * by).clamp(-aside, aside);
+            goes.aside.1 = (goes.aside.1 - down * by).clamp(-above, above);
+        } else {
+            let left = (goes.closeness - rest) / (before.closeness - rest).max(0.001);
+            let left = left.clamp(0.0, 1.0);
+            goes.aside = (goes.aside.0 * left, goes.aside.1 * left);
+        }
+    }
+
+    /// Go to where a point beside the origin is in the middle of the area, and what is this many metres
+    /// long there takes up so many pixels, as far as it is between these. It turns the short way.
+    pub fn face(
+        &mut self,
+        (yaw, pitch): (f32, f32),
+        middle: Vec3,
+        (metres, pixels): (f32, f32),
+        (least, most): (f32, f32),
+    ) {
+        let now = self.goes.yaw;
+        let yaw = now + (yaw - now + 180.0).rem_euclid(360.0) - 180.0;
+        let one = Look {
+            closeness: 1.0,
+            ..self.goes
+        };
+        let closeness = one.pixel() * pixels / metres.max(0.001);
+        let head = Head {
+            eye: Vec3::ZERO,
+            yaw,
+            pitch,
+            roll: 0.0,
+        };
+        let along = |side| middle.dot(head.turn(side));
+        self.goes = Look {
+            yaw,
+            pitch,
+            closeness: closeness.clamp(least, most),
+            aside: (
+                along(Vec3::new(1.0, 0.0, 0.0)),
+                along(Vec3::new(0.0, 1.0, 0.0)),
+            ),
+        };
+    }
+
+    /// Go back to where something is that is seen from afar.
+    pub fn go_back(&mut self, first: &Self) {
+        let now = self.goes.yaw;
+        let yaw = now + (first.look.yaw - now + 180.0).rem_euclid(360.0) - 180.0;
+        self.goes = Look { yaw, ..first.look };
+    }
+
+    /// How close it goes, and from which side it will be seen.
+    pub fn goes(&self) -> (f32, f32) {
+        (self.goes.closeness, self.goes.yaw)
+    }
+
+    /// As far as so many pixels to the right and down, in metres beside the origin.
+    pub fn moved(&self, (right, down): (f32, f32), area: Area, width: f32) -> Vec3 {
+        let pixel = self.look.pixel();
+        let head = self.head(area, width);
+        head.turn(Vec3::new(right * pixel, -down * pixel, 0.0))
+    }
+
+    /// Where the eye is, in metres from the origin.
+    pub fn eye(&self, area: Area, width: f32) -> Vec3 {
+        self.head(area, width).eye
+    }
+
     /// It is taken hold of with a click in this area, wherever the pointer goes from there.
     /// `closer` are notches of the wheel.
     pub fn update(&mut self, input: &Input, area: Area, closer: f32, delta: f32) {
@@ -294,6 +370,37 @@ mod tests {
             let goes = turning.goes.closeness;
             assert!(goes == CLOSENESS.0 || goes == CLOSENESS.1);
         }
+    }
+
+    /// Whatever is pointed at stays under the pointer when one gets closer.
+    #[test]
+    fn it_gets_closer_to_what_is_pointed_at() {
+        let mut turning = Turning::from_afar((-90.0, -6.0), 0.6);
+        let point = Vec3::new(0.02, 0.05, -0.2);
+        let nothing = middle();
+        let before = turning.seen_at(point, AREA, 320.0);
+        let (right, down) = (before.0 - 150.0, before.1 - 150.0);
+        for _ in 0..4 {
+            turning.get_closer_at(1.0, (right, down), 0.6);
+            settle(&mut turning, &nothing, 0.0);
+        }
+        let after = turning.seen_at(point, AREA, 320.0);
+        let off = (after.0 - before.0).hypot(after.1 - before.1);
+        assert!(off < 2.0, "{before:?} {after:?}");
+        turning.get_closer_at(-9.0, (right, down), 0.6);
+        assert_eq!(turning.goes.aside, (0.0, 0.0));
+    }
+
+    #[test]
+    fn a_point_is_brought_to_the_middle() {
+        let mut turning = Turning::from_afar((-90.0, -6.0), 0.6);
+        let point = Vec3::new(0.02, 0.05, -0.2);
+        turning.face((90.0, -12.0), point, (0.2, 80.0), (0.1, 8.0));
+        settle(&mut turning, &middle(), 0.0);
+        let (x, y) = turning.seen_at(point, AREA, 320.0);
+        assert!((x - 150.0).hypot(y - 150.0) < 1.5, "{x} {y}");
+        let other = turning.seen_at(point + Vec3::new(0.0, 0.0, 0.2), AREA, 320.0);
+        assert!(((other.0 - x).abs() - 80.0).abs() < 4.0, "{other:?}");
     }
 
     #[test]

@@ -92,13 +92,14 @@ r.put((X > 8) & (Y < 14) & (Z < 73), 0)
 r.paint((Y > 10) & (Y < 11) & (Z > 68), EDGE)
 
 # A flat tan box beside the rail, with three little windows in front.
-peck_15 = Part("peck_15", "right", (8, 112, 51))
-peck_15.put(block((8, 11), (100, 124), (47, 55)), PART).put(block((10, 24), (90, 134), (39, 63)), TAN)
+peck_15 = Part("peck_15", "right", (8, 110, 51))
+peck_15.put(block((8, 11), (100, 124), (46, 56)), PART).put(block((10, 24), (90, 134), (39, 63)), TAN)
 peck_15.paint((Z < 40) | (Z > 62) | (Y < 91), TAN_LIGHT).paint(block((23, 25), (94, 120), (44, 58)), TAN_DARK)
 peck_15.paint(block((23, 25), (98, 106), (47, 55)), WHITE).paint(block((23, 25), (100, 104), (49, 53)), RED)
 for z in (45, 57):
     peck_15.put(tube(3.6, (134, 138), z, 17), PART).put(tube(2.4, (136, 139), z, 17), 0).put(tube(2.4, (135, 136), z, 17), LENS_DARK)
 peck_15.put(tube(1.6, (134, 136), 51, 13), RED_DARK).put(cross(3, (20, 26), 126, 51), RUBBER_LIGHT)
+grips_a_rail(peck_15, [(101, 109), (113, 121)], [104, 116])
 
 if __name__ == "__main__":
     for part in (hoot_15, hoot_31, hoot_14, hoot_18, hoot_20, hoot_42, tripecon_reaper, peck_15):

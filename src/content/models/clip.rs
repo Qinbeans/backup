@@ -87,6 +87,24 @@ impl Clip {
         Ok(())
     }
 
+    /// One that lasts as long and moves nothing yet.
+    pub(super) fn empty(&self) -> Self {
+        Self {
+            seconds: self.seconds,
+            tracks: Vec::new(),
+            markers: Vec::new(),
+        }
+    }
+
+    /// Move a piece of that name as `of` moves `piece`, which lasts as long.
+    pub(super) fn take(&mut self, of: &Self, piece: &str, as_name: &str) {
+        let tracks = of.tracks.iter().filter(|track| track.part == piece);
+        self.tracks.extend(tracks.map(|track| Track {
+            part: as_name.into(),
+            ..track.clone()
+        }));
+    }
+
     pub fn seconds(&self) -> f32 {
         self.seconds
     }

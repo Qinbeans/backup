@@ -14,7 +14,7 @@ use crate::utils::rotation::Rotation;
 
 /// How long the things are, in metres, whose voxels are not as large as those of guns: the longest
 /// side of the model in each folder.
-const LONG: [(&str, f32); 76] = [
+const LONG: [(&str, f32); 81] = [
     ("items/antenna", 0.6),
     ("items/assault_carrier", 0.58),
     ("items/assault_helmet", 0.3),
@@ -43,6 +43,8 @@ const LONG: [(&str, f32); 76] = [
     ("items/gunner_helmet", 0.32),
     ("items/hard_hat", 0.3),
     ("items/heavy_helmet", 0.32),
+    ("items/heavy_skirt", 0.46),
+    ("items/heavy_sleeves", 0.36),
     ("items/heavy_suit", 0.8),
     ("items/helmet", 0.28),
     ("items/hiking_pack", 0.66),
@@ -77,7 +79,10 @@ const LONG: [(&str, f32); 76] = [
     ("items/slick_carrier", 0.5),
     ("items/sling_bag", 0.42),
     ("items/small_vest", 0.5),
+    ("items/soft_skirt", 0.44),
+    ("items/soft_sleeves", 0.34),
     ("items/soft_vest", 0.5),
+    ("items/solenya_vest", 0.62),
     ("items/solenya_helmet", 0.29),
     ("items/steel_apron", 0.62),
     ("items/steel_mask", 0.21),
@@ -408,7 +413,8 @@ mod tests {
             let Look::Thing(gun, _) = &look else { continue };
             let is_part = {
                 let item = catalogue.new_item(kind);
-                catalogue.is_fitted(&item) && !kind.contains("level_i")
+                let is_armour = placeholders::armour(kind).is_some();
+                catalogue.is_fitted(&item) && !is_armour
             };
             let is_known = LONG.iter().any(|(folder, _)| *folder == gun.folder);
             let is_gun = placeholders::is_gun(kind);

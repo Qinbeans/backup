@@ -10,7 +10,7 @@
   "tint": [0.72, 0.74, 0.74],
   "wears": [
     {"item": "core:combat_helmet", "part": "combat_helmet", "loot": 100},
-    {"item": "core:plate_carrier", "part": "plate_carrier", "fitted": {"front": "core:level_iv_plate", "back": "core:level_iv_plate"}, "loot": 100},
+    {"item": "core:solenya_vest", "part": "solenya_vest", "fitted": {"front": "core:level_iv_plate", "back": "core:level_iv_plate", "arms": "core:heavy_sleeves", "legs": "core:heavy_skirt"}, "loot": 100},
     {"item": "core:backpack", "part": "backpack", "loot": 100},
     {"item": "core:dark_gloves", "part": "gloves", "loot": 100}
   ],

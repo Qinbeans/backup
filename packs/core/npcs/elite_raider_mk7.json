@@ -16,8 +16,8 @@
       "grip": "core:kung_foo_grip",
       "trigger": "core:dtt_mk7",
       "charging_handle": "core:mk7_backward_handle",
-      "under": "core:slanted_foregrip",
-      "right": "core:lazer_box"
+      "under_mount": "core:em_lock_long_rail", "under": "core:slanted_foregrip",
+      "right_mount": "core:em_lock_long_rail", "right": "core:lazer_box"
     }
   },
   "inventory": [

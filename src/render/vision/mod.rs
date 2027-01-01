@@ -33,6 +33,9 @@ const DAY: (f32, f32) = (0.35, 0.9);
 const DAZED: f32 = 0.96;
 /// How warm the air looks through a thermal scope, as in vision.glsl.
 const AIR: f32 = 0.09;
+/// What a laser is drawn in for goggles that leave only edges. Nothing else is more green than red and blue
+/// there, and screen.frag makes it shine.
+const LASER: [u8; 3] = [0, 255, 0];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Sees {
@@ -124,6 +127,21 @@ impl Vision {
         }
     }
 
+    /// How a laser looks, and its dot.
+    pub fn laser(&self, light: [u8; 3]) -> [u8; 3] {
+        if self.marks_lasers() {
+            LASER
+        } else {
+            self.light(light)
+        }
+    }
+
+    /// Whether lasers are only marked, for screen.frag to make them shine. Beside a single tube the mark itself
+    /// would be seen.
+    pub fn marks_lasers(&self) -> bool {
+        matches!(self.sees, Sees::Night { outlines: true, .. }) && !self.bare
+    }
+
     pub fn is_night(&self) -> bool {
         matches!(self.sees, Sees::Night { .. })
     }
@@ -177,5 +195,33 @@ mod tests {
         let [r, g, b] = night.light([255, 40, 26]);
         assert!(g > 100 && r.abs_diff(g / 2) <= 1 && b == 0);
         assert_eq!(Vision::default().light([255, 40, 26]), [255, 40, 26]);
+    }
+
+    /// Only goggles that leave edges mark it. Through all others it is a light like any other.
+    #[test]
+    fn a_laser_is_marked_where_only_edges_are_left() {
+        let through = |outlines, bare| Vision {
+            sees: Sees::Night {
+                gain: 4.0,
+                phosphor: [1.0, 0.69, 0.48],
+                outlines,
+            },
+            bare,
+            ..Vision::default()
+        };
+        let edges = through(true, false);
+        for light in [[70, 255, 80], [255; 3]] {
+            assert_eq!(edges.laser(light), LASER);
+            // Nothing else may look like the mark, such as a tracer.
+            let [r, g, b] = edges.light(light);
+            assert!(g <= r.max(b));
+            for other in [
+                through(false, false),
+                through(true, true),
+                Vision::default(),
+            ] {
+                assert_eq!(other.laser(light), other.light(light));
+            }
+        }
     }
 }

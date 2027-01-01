@@ -66,7 +66,8 @@ impl Stash {
         let mut after = self.clone();
         let off = after.lift(&self.comes_off(id, place, catalogue)?, catalogue)?;
         // For a moment both are there.
-        after.things.get_mut(&id).ok_or(Refusal::Unknown)?.place = place;
+        let new = after.things.get_mut(&id).ok_or(Refusal::Unknown)?;
+        (new.place, new.item.slot) = (place, None);
         after.without_stock(id, from, catalogue)?;
         after.without_stock(old, place, catalogue)?;
         let old = after.things.remove(&old).map(|packed| (old, packed));
@@ -92,8 +93,10 @@ impl Stash {
             return None;
         };
         let mut after = self.clone();
-        after.things.get_mut(&id)?.place = place;
-        after.things.get_mut(&old)?.place = from;
+        for (one, goes) in [(id, place), (old, from)] {
+            let one = after.things.get_mut(&one)?;
+            (one.place, one.item.slot) = (goes, None);
+        }
         after.without_stock(id, from, catalogue).ok()?;
         after.without_stock(old, place, catalogue).ok()?;
         for gun in [a, b] {

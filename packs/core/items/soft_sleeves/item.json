@@ -1,0 +1,9 @@
+{
+  "id": "soft_sleeves",
+  "name": "Soft sleeves",
+  "description": "Padded sleeves for a vest. They end at the elbow.",
+  "price": 450,
+  "tags": ["armour", "solenya"],
+  "model": "soft_sleeves.vox",
+  "armour": {"limb": "arms", "level": "IIA", "lasts": 8}
+}

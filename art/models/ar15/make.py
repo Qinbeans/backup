@@ -49,7 +49,7 @@ def main(pack):
         name = make.__name__
         write_part(items / name, name, *muzzles.made(make))
     for name in sights.SIGHTS:
-        write_rig(items / name, name, name, sights.pieces(name), {})
+        write_rig(items / name, name, name, *sights.pieces(name))
     solid, end, others = barrels.faxxon_stub()
     write_part(items / "faxxon_stub", "faxxon_stub", solid, dict(barrel=barrels.START) | barrels.points(end, others))
     for name, place, solid, foot in (

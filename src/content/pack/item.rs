@@ -705,21 +705,41 @@ impl Changes {
 
     /// Of several things on one gun.
     pub fn together(changes: impl IntoIterator<Item = Self>) -> Self {
-        changes.into_iter().fold(Self::default(), |all, more| Self {
-            shell_ms: all.shell_ms * more.shell_ms,
-            magazine_ms: all.magazine_ms * more.magazine_ms,
-            slide_ms: all.slide_ms * more.slide_ms,
-            raise_ms: all.raise_ms * more.raise_ms,
-            draw_ms: all.draw_ms * more.draw_ms,
-            recoil: all.recoil * more.recoil,
-            hip: all.hip * more.hip,
-            aimed: all.aimed * more.aimed,
-            loud: all.loud * more.loud,
-            flash: all.flash * more.flash,
-            speed: all.speed * more.speed,
-            pattern: all.pattern * more.pattern,
-            flat: all.flat * more.flat,
-        })
+        let both = |all: f32, more: f32| all * more;
+        changes
+            .into_iter()
+            .fold(Self::default(), |all, more| all.each(more, both))
+    }
+
+    /// Of several that do the same: the best of what they make better, and all that they make worse.
+    /// Less is better in everything that such things change.
+    pub fn of_alike(changes: impl IntoIterator<Item = Self>) -> Self {
+        let none = (Self::default(), Self::default());
+        let (best, worse) = changes.into_iter().fold(none, |(best, worse), more| {
+            (
+                best.each(more, f32::min),
+                worse.each(more, |all, more| all * more.max(1.0)),
+            )
+        });
+        Self::together([best, worse])
+    }
+
+    fn each(self, other: Self, both: impl Fn(f32, f32) -> f32) -> Self {
+        Self {
+            shell_ms: both(self.shell_ms, other.shell_ms),
+            magazine_ms: both(self.magazine_ms, other.magazine_ms),
+            slide_ms: both(self.slide_ms, other.slide_ms),
+            raise_ms: both(self.raise_ms, other.raise_ms),
+            draw_ms: both(self.draw_ms, other.draw_ms),
+            recoil: both(self.recoil, other.recoil),
+            hip: both(self.hip, other.hip),
+            aimed: both(self.aimed, other.aimed),
+            loud: both(self.loud, other.loud),
+            flash: both(self.flash, other.flash),
+            speed: both(self.speed, other.speed),
+            pattern: both(self.pattern, other.pattern),
+            flat: both(self.flat, other.flat),
+        }
     }
 }
 

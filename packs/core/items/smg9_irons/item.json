@@ -4,5 +4,5 @@
   "description": "The sights it leaves the factory with. They fold, and they never run out of battery.",
   "price": 80,
   "tags": ["attachment", "main_sight"],
-  "model": "smg9_irons.vox"
+  "model": "smg9_irons.rig.json"
 }

@@ -1,0 +1,7 @@
+{
+  "slots": [
+    {"kind": "em_lock", "piece": "body", "side": "left", "from": 124, "many": 3, "every": 16, "surface": 1, "middle": 32},
+    {"kind": "em_lock", "piece": "body", "side": "right", "from": 124, "many": 3, "every": 16, "surface": 15, "middle": 32},
+    {"kind": "em_lock", "piece": "body", "side": "below", "from": 124, "many": 3, "every": 16, "surface": 25, "middle": 8}
+  ]
+}

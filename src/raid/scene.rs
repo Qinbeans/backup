@@ -70,7 +70,7 @@ use crate::render::beams::Beams;
 use crate::render::creature::{Behind, CLEAR, Creature, Distant, Flames, Place, Splashes};
 use crate::render::floor::Floor;
 use crate::render::friend::{Friend, Moment, Shining};
-use crate::render::hands::{Hands, Holding, Motion, Through, scope::Glass};
+use crate::render::hands::{Hands, Holding, LooksAt, Motion, Through, scope::Glass};
 use crate::render::level::{Building, Lights, Marks, SODIUM, Shown, Sight, Sky};
 use crate::render::portal::Gates;
 use crate::render::shaders::{Look, Reticle};
@@ -1330,14 +1330,25 @@ impl Playing {
         tracing::debug!(event = events::LIGHT_SWITCHED, on = self.weapons.light);
     }
 
-    /// No eye with goggles before it gets close to a scope or a magnifier. They are turned up first, then the gun
-    /// comes up, and they only come down again once it is down.
-    fn make_room(&mut self, command: &mut Command) {
+    /// Whether goggles can stay down behind the sight that is used now.
+    fn has_room(&self) -> bool {
         let hands = &self.player().hands;
         let magnified = hands.has_magnifier() && hands.aside() < 0.5;
-        let is_close = magnified || self.hands.has_scope(hands.out().into());
+        let looks = match magnified {
+            _ if hands.canted() >= 0.5 => LooksAt::Canted,
+            true => LooksAt::Magnified,
+            false => LooksAt::First,
+        };
+        self.hands.has_room(hands.out().into(), looks)
+    }
+
+    /// No eye with goggles gets close to a sight behind which they have no room, unless the other eye is free for it.
+    /// They are turned up first, then the gun comes up, and they only come down again once it is down.
+    fn make_room(&mut self, command: &mut Command) {
+        let hands = &self.player().hands;
+        let is_close = !self.goggles.leaves_an_eye() && !self.has_room();
         let aims = command.aiming || hands.aimed() > 0.0;
-        let lifts = command.goggles && is_close && hands.canted() < 0.5 && aims;
+        let lifts = command.goggles && is_close && aims;
         if lifts {
             command.goggles = false;
             command.aiming &= self.goggles.are_up();
@@ -1346,6 +1357,9 @@ impl Playing {
             let (_, volume) = self.stage.settings().volumes();
             self.sounds
                 .swap(Some(command.weapon.into()), "selector", volume);
+            if lifts {
+                self.effects.say("Sight too close for the goggles");
+            }
         }
         self.lifted = lifts;
     }
@@ -1374,9 +1388,10 @@ impl Playing {
         self.goggles.follow(is_down, light, delta);
         let is_scoped = self.through.hides();
         let is_thermal = is_scoped && self.through.thermal;
-        // Whoever has a free eye takes that one for a scope.
+        let has_room = self.has_room();
+        // Whoever has a free eye takes that one for a scope that is too close for the other.
         let goggles = match self.goggles.sees() {
-            _ if is_thermal || is_scoped && self.goggles.leaves_an_eye() => Sees::Eye,
+            _ if is_thermal || is_scoped && !has_room && self.goggles.leaves_an_eye() => Sees::Eye,
             sees => sees,
         };
         let has_goggles = goggles != Sees::Eye;
@@ -1404,7 +1419,11 @@ impl Playing {
                 0.0
             },
             // Two pictures one behind the other, neither of which is where the eye wants it.
-            blur: if has_goggles && is_scoped { 1.0 } else { 0.0 },
+            blur: if has_goggles && is_scoped && !has_room {
+                1.0
+            } else {
+                0.0
+            },
         }
     }
 
@@ -2311,6 +2330,7 @@ impl Playing {
             lowered: between(before.hands.lowered(), now.hands.lowered(), part),
             crowded: between(before.hands.crowded(), now.hands.crowded(), part).max(self.pressed),
             aiming: now.hands.aimed() > before.hands.aimed(),
+            goggled: self.goggles.lowered(),
             walked: between(before.walked, now.walked, part),
             swing: if now.stands {
                 (now.velocity.length() / WALK_SPEED).min(1.0) * settings.bob

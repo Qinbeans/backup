@@ -18,6 +18,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(1, str(HERE.parent))
 bags, headgear = importlib.import_module("bags"), importlib.import_module("headgear")
 carriers, trophies = importlib.import_module("carriers"), importlib.import_module("trophies")
+assault_vest, limb_armour = importlib.import_module("assault_vest"), importlib.import_module("limb_armour")
 
 
 def load(name):
@@ -196,6 +197,12 @@ parts += HEADGEAR
 # Those of the bosses, which are also made for their tiles here.
 BOSSES = trophies.trophies(b)
 parts += BOSSES + carriers.carriers(b)
+# The things on the tiles know only the colours until here.
+KNOWN = len(b.PALETTE)
+parts.append(assault_vest.assault_vest(b))
+limbs = limb_armour.LimbArmour(b)
+for plates in (False, True):
+    parts += limbs.sleeves(plates) + limbs.skirt(plates, "hips")
 # With a gun, the left hand is below it.
 left = next(p for p in parts if p.name == "hand_left")
 left.points["support"] = left.points["loose"]
@@ -234,6 +241,6 @@ if __name__ == "__main__":
         # The stash shows things from the right, and these are only something from the front.
         at = np.argwhere(part.cells)
         cells = np.rot90(part.cells[tuple(slice(low, high + 1) for low, high in zip(at.min(0), at.max(0)))], -1)
-        b.vox(folder / f"{part.name}.vox", [cells])
+        b.vox(folder / f"{part.name}.vox", [cells], KNOWN)
         (folder / f"{part.name}.points.json").write_text(json.dumps({"size": list(cells.shape), "points": {}}) + "\n")
     print({p.name: int((p.cells > 0).sum()) for p in parts}, len(b.PALETTE), "colours")

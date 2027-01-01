@@ -107,8 +107,19 @@ impl Places {
         let mut hosts = Vec::new();
         let start = LEFT + width(FITS) + HOSTS;
         let (mut x, mut y) = (start, 0.0);
-        for (name, host) in &compared.hosts {
-            if x + width(name) > RIGHT {
+        for (i, (name, host)) in compared.hosts.iter().enumerate() {
+            let is_last = i + 1 == compared.hosts.len();
+            // What goes on everything would take the whole glass.
+            let more = if y > 0.0 && !is_last {
+                HOSTS + width(MORE)
+            } else {
+                0.0
+            };
+            if x + width(name) + more > RIGHT {
+                if y > 0.0 {
+                    hosts.push((MORE, Host::NotYours, (x, y)));
+                    break;
+                }
                 (x, y) = (start, y + ABOUT);
             }
             hosts.push((*name, *host, (x, y)));
@@ -170,6 +181,8 @@ fn in_halves(rows: &[Row]) -> bool {
 }
 
 const FITS: &str = "Fits";
+/// Instead of those that there is no room for.
+const MORE: &str = "and more";
 
 /// Which list this is of, and where in it, or what was said last.
 pub fn header(pen: &mut Pen, pages: &Pages, counter: &Counter) {

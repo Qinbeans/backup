@@ -271,6 +271,11 @@ impl Health {
         self.wound(Limb::Torso, damage, damage, false)
     }
 
+    /// Hit where nothing that is worn reaches: below the sleeves or the skirt of a vest.
+    pub(crate) fn bare(&mut self, limb: Limb, damage: u16) -> Wound {
+        self.wound(limb, damage, damage, false)
+    }
+
     /// Land on this limb, or have the rest of the body take a part of that. Nothing that is worn helps.
     pub(crate) fn fall(&mut self, limb: Limb, damage: u16) -> Wound {
         self.wound(limb, damage, damage, false)

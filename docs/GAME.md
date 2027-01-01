@@ -450,6 +450,9 @@ The real standard has no level I and no III+: the first is ours, the second what
 | Slick carrier | by its plates, none at first | | | 2 x 1 | |
 | Plate carrier | by its plates, two of level III at first | | | 2 x 2 | Raiders |
 | Assault carrier | body, and by its plates, none at first | IIIA | 16 | 3 x 2 | The elite raider, with two of level IV |
+| Solenya vest | body, and by its plates, none at first. Comes with soft sleeves and a soft skirt | IIIA | 22 | 3 x 2 | The best Solenya, and Rick's guards with two of level IV and the heavy parts |
+| Soft, heavy sleeves | upper arms | IIA, IIIA | 8, 14 | | |
+| Soft, heavy skirt | thighs | IIA, IIIA | 10, 16 | | |
 | Small vest | nothing | | | 2 x 1 | Everybody starts with one |
 | Chest rig | nothing | | | 3 x 2 | |
 | Level II, IIIA inserts | one side | II, IIIA | 12, 16 | | |
@@ -457,6 +460,11 @@ The real standard has no level I and no III+: the first is ours, the second what
 
 Enemies wear used armour, so what is taken from them has fewer points.
 
+- **Sleeves and skirts go on a vest** as plates do, each by itself: on the plate carrier, the assault carrier and the Solenya vest. They
+  end at the elbow and above the knee (decided): **forearms and shins stay bare**, so that shooting at legs is still worth it, but who aims too high
+  hits armour. Of the shots of enemies at an arm or a leg, 45 of 100 meet the bare half.
+- **The Breaker, the Gunner and Rick** have such parts too, which never wear out: level IIIA on upper arms and thighs, which stops 40 percent, and a
+  soft vest of level I on what was a bare torso, which stops 20 percent of hollow points, Wild Load and the like. All of it drops.
 - **A mask has a place of its own**, and goes with every helmet and without one. It only stops what comes from the front and hits the head,
   before the helmet does. What gets through it still has the helmet before it, as with a plate and the vest that it is in.
 - **Masks are hidden** (decided): nobody sells one, and none can be found. They are what quests give, once there are any (planned for 0.9.0).
@@ -476,7 +484,7 @@ Every bag is seen on the back of whoever wears it, on friends and on the dead to
 
 The expedition pack is for whoever takes several guns along: four rifles of 5 x 2 and five magazines fill it. It takes
 4 x 5 tiles itself, costs twice what a rucksack does, and is seen from afar, as it goes up to the ears. The breaker rarely has one. Full of rifles it
-weighs some 22 kg, and whoever is not strong goes at three quarters of their speed.
+weighs some 22 kg, and whoever is not strong goes at four fifths of their speed.
 
 **Bags keep what is in them**, decided. Taken off, put down, thrown on the floor or changed for another, everything stays on
 its tiles, and whoever picks the bag up has all of it, a friend too. So do the bags of the dead.
@@ -1215,6 +1223,7 @@ What it is made after is in [research/2026-12-28-night-vision.md](research/2026-
   | Hoot 42 | 2 | copper lines around things, and white ones around whoever is warm | 1100 g | Magpie |
 - **The Hoot 20 needs no light:** day, night, fog and smoke are the same to it, and a torch does not dazzle it. But it shows no colours,
   no signs, nothing behind glass, and the dead only until they are cold. A red dot is still seen through it.
+- **A can that glows** is filled with light in the Hoot 42 as well: copper at first, then nearly white, as the Hoot 20 shows it by its warmth.
 - **The Hoot 42** draws the edges of things and leaves out what is between them, so one finds doors, steps and trunks where others only show
   noise, and who is alive at once. Light dazzles it like the rest.
 - **One tube leaves an eye free:** beside its picture one sees as without it, a light in the eyes blinds only the picture, and a scope is for
@@ -1339,7 +1348,18 @@ flowchart LR
   change and to aim with; and 22 that weigh more.
 - **Magazines that come with other rounds** are in a trader's list for a gun too, if it takes them with its own: "Unload it,
   load 8.6 BLK". They do not count as fitting before that.
-- **Rails are one standard**, so a light or foregrip fits any gun that has a rail.
+- **Rails are one standard**, decided: everything for a Picatinny rail fits every one of them, on top, below and at both sides.
+- **A rail is a row of slots**, one every 10 mm. A part takes as many as it is long, and as many parts go on as there is room for. What
+  each does to the gun only counts once of its kind, but everything weighs.
+- **Handguards with holes** (Em-lock, Keymood) have no rail until a section of it is bolted on.
+- **The gun stays at the shoulder**, so a sight further ahead is further from the eye. Real scopes are made for an
+  eye 84 to 102 mm behind them, so the gunbench puts none closer than 82 mm, and says so of one that is. Without goggles the eye gets close to a
+  scope wherever it is. With goggles down the head stays back, at most 3 cm further than usual, and looks through the
+  scope from behind them: its glass is smaller, and shows what the goggles show. They need 13 cm. A short scope has those in its
+  usual slot on every gun, a long one a few slots further ahead. If a sight is too close, goggles go up by themselves while one
+  aims, and the game says why. Who has only one tube takes the other eye then. The details of a gun and the
+  ghost at the gunbench tell whether they fit, and how many slots are missing.
+- **The other hand holds the grip wherever it is**, and only as far ahead as an arm gets.
 - **Whoever had parts from before this** has all of them still. A part on a gun became the version for that gun, and got what
   it needs. What goes nowhere on that gun any more lies in the stash, and if that is full and so are the bag and the vest,
   its price was paid back.
@@ -1493,6 +1513,10 @@ Decided: a place in the Workshop where a gun is put together at leisure, closed 
   in the game any more, the bench says what, and builds nothing. They are kept with the stash on this computer.
 - **It works without a mouse too.** Up and down go along the guns, the presets and what can be done with them, down to Build, and Enter
   does it. Left and right go along the places of the gun, and then up and down along what can be there. Escape goes one step back.
+- **Smart placement.** A click on a rail shows it closely, with a button (F). Parts are then dragged along it, and a ghost snaps from slot
+  to slot. It is red where the part cannot be, and says why: what is in the way, the end of the rail, or a grip that no arm gets to. Good
+  spots are marked, "Place all for me" takes them, and a line says if goggles go up for a sight there. Left and right go a slot, up and down to
+  the next part. Designs and presets keep the slots.
 - **Rounds are no business of the bench.** A preset only knows which magazine it is. One that is on the gun already stays with whatever is in
   it, of loose ones the fullest is taken, and one that is bought is sold with rounds in it, which are paid for and stay in it. One that comes off keeps its rounds.
 
@@ -1699,7 +1723,7 @@ Decided: a tab in the terminal, "think RPG", with a radar diagram of six stats.
 
 | Stat | Each point |
 | --- | --- |
-| **Strength** | 2 kg more without being slowed. The first three give 13 kg |
+| **Strength** | 5 kg more without being slowed. The first three give 15 kg, and all ten 50 kg (asked for). A kit with the heaviest armour and a rucksack is some 36 kg |
 | **Dexterity** | Guns come up, aim and reload 4% faster, and kick and spread less |
 | **Agility** | Walks and runs 3% faster |
 | **Stamina** | Sprints a second longer. The first three give 9 seconds. All breath comes back in about 10, however much it is |

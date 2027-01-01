@@ -8,8 +8,9 @@ use backup_sim::utils::angle::Turn;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::{Again, Ammo, Changes, Dot, Item, Magazine, Swing, Terms, extends, file, swing};
+use super::{Again, Ammo, Changes, Dot, Item, Magazine, Shine, Swing, Terms, extends, file, swing};
 use crate::config::paths;
+use crate::content::models::bolted;
 
 /// `weapons/<id>/weapon.json`
 #[derive(Clone, Debug, Deserialize)]
@@ -77,6 +78,22 @@ pub type Fitted = BTreeMap<String, Item>;
 pub const CANTED: &str = "canted";
 /// The place behind a sight, for what enlarges that.
 pub const MAGNIFIER: &str = "magnifier";
+
+/// What does the same as another one of its kind, so that two are no better than one.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Alike {
+    Shines(Shine),
+    Grip,
+}
+
+impl Alike {
+    fn of(place: &str, item: &Item) -> Option<Self> {
+        let is_grip = place == "under" || place == "under_2";
+        let shines = item.shines.map(|shines| Self::Shines(shines.kind));
+        shines.or(is_grip.then_some(Self::Grip))
+    }
+}
+
 const FIRST_SIGHT: [&str; 2] = ["sight", "scope"];
 
 /// What a magnifier on a gun does to it in the rules, if there is one.
@@ -261,12 +278,43 @@ impl Weapon {
         let read = Value::Object(swing::filled(extends::read("weapon", name)?)?);
         let path = paths::core_pack()?.join(folder).join("weapon.json");
         let read = || -> Result<Self> {
-            let weapon: Self = serde_json::from_value(read)?;
+            let mut weapon: Self = serde_json::from_value(read)?;
             weapon.check(folder)?;
+            weapon.widen(folder)?;
             file::beside(&path, &weapon.model).context("model")?;
             Ok(weapon)
         };
         read().with_context(|| format!("{} is broken", path.display()))
+    }
+
+    /// A rail holds more than one thing. What is beside the barrel goes on either side of it, and on top and
+    /// below too. Whether there are rails for that, the models tell.
+    fn widen(&mut self, folder: &str) -> Result<()> {
+        let mut lights: Vec<String> = Vec::new();
+        for side in ["left", "right"] {
+            for id in self.places.get(side).into_iter().flatten() {
+                if !lights.contains(id) {
+                    lights.push(id.clone());
+                }
+            }
+        }
+        if lights.is_empty() {
+            return Ok(());
+        }
+        let mut more = vec!["left", "left_2", "right", "right_2"];
+        more.extend(self.places.contains_key("sight").then_some("top_2"));
+        for place in more {
+            self.places.insert(place.into(), lights.clone());
+        }
+        if let Some(grips) = self.places.get("under") {
+            let both = lights.iter().chain(grips).cloned().collect();
+            self.places.insert("under_2".into(), both);
+        }
+        let guards = self.places.get("handguard").into_iter().flatten();
+        for (mount, takes) in bolted::sections(folder, guards)? {
+            self.places.insert(mount.into(), takes);
+        }
+        Ok(())
     }
 
     pub fn jump(&self) -> Jump {
@@ -285,8 +333,22 @@ impl Weapon {
     pub fn changes(&self, fitted: &Fitted) -> Changes {
         let missing = self.without.iter();
         let missing = missing.filter(|(place, _)| !fitted.contains_key(*place));
-        let all = fitted.values().map(|item| item.changes);
-        let all = all.chain([self.built_in]);
+        // A second one of the same kind is only more to carry.
+        let (several, others): (Vec<_>, Vec<_>) = fitted
+            .iter()
+            .map(|(place, item)| (Alike::of(place, item), item.changes))
+            .partition(|(alike, _)| alike.is_some());
+        let groups = [
+            Alike::Shines(Shine::Torch),
+            Alike::Shines(Shine::Laser),
+            Alike::Grip,
+        ];
+        let groups = groups.map(|group| {
+            let same = several.iter().filter(|(alike, _)| *alike == Some(group));
+            Changes::of_alike(same.map(|(_, changes)| *changes))
+        });
+        let all = others.into_iter().map(|(_, changes)| changes);
+        let all = all.chain(groups).chain([self.built_in]);
         Changes::together(all.chain(missing.map(|(_, changes)| *changes)))
     }
 
@@ -646,7 +708,7 @@ mod tests {
         let all = ["novacain", "giselle", "mk4", "mk16"].map(load);
         // A stock for a rifle tube goes on no carbine tube, and a burst group in no plain receiver.
         // And only one of them is as strong as a launcher under it needs.
-        let own = ["trigger", "stock", "under"];
+        let own = ["trigger", "stock", "under", "under_2"];
         for weapon in &all {
             for other in &all {
                 let shared = |weapon: &Weapon| {

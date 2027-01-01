@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use super::{Layers, Terms, Worn};
+use super::{Layers, Rail, Reach, Side, Terms, Worn};
 
 /// Tiles across and down.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -59,6 +59,10 @@ pub struct Kind {
     pub suits: Vec<String>,
     /// The places on it for other things.
     pub mounts: Vec<Mount>,
+    /// The rows of slots that it can have, if it is a gun.
+    pub rails: Vec<Rail>,
+    /// How much of a rail it takes, if it is clamped to one.
+    pub reach: Option<Reach>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -89,6 +93,10 @@ impl Rounds {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Mount {
     pub name: String,
+    /// The rail that it is on, if what goes there is clamped into slots.
+    pub side: Option<Side>,
+    /// Whether it has to be behind everything else on that rail, as a magnifier.
+    pub is_rear: bool,
     /// The kinds that go there.
     pub takes: Vec<String>,
     /// Whether the thing is of no use without anything there.
@@ -104,6 +112,8 @@ impl Mount {
     pub fn new(name: impl Into<String>, takes: Vec<String>) -> Self {
         Self {
             name: name.into(),
+            side: None,
+            is_rear: false,
             takes,
             is_needed: false,
             terms: Terms::default(),
@@ -132,6 +142,9 @@ pub struct Item {
     /// How many positions the selector and the sight of a gun were turned on, and 1 if its stock is
     /// set the other way than it comes. It keeps that from one raid to the next.
     pub dials: [u8; 3],
+    /// The slot of a rail that it is clamped into, while it is on a gun. Of a section of rail it is the
+    /// rearmost hole that it is bolted into, and what is on the section has its slots counted from that.
+    pub slot: Option<u8>,
 }
 
 impl Item {

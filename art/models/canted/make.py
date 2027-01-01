@@ -15,6 +15,9 @@ voxels.LOW, voxels.SIZE = voxels.LOW - [8, 0, 0], voxels.SIZE + [16, 0, 0]
 voxels.X = voxels.np.arange(voxels.SIZE[0]).reshape(-1, 1, 1) + voxels.LOW[0] + 0.5
 from voxels import *
 
+sys.path.append(str(Path(__file__).resolve().parents[1]))
+from joints import turning
+
 BLACK, BLACK_EDGE, BLACK_DARK = ink("#2a2b2d"), ink("#3f4144"), ink("#1b1c1d")
 GLASS, RED, WHITE = ink("#c8863a"), ink("#a8322a"), ink("#c9c9c0")
 
@@ -54,6 +57,22 @@ def side_eye():
 NEAR = 14
 
 
+# How far below their line of sight the leaves of those turn.
+HINGE = -5.5
+
+
+def down(degrees, steps=9):
+    """Around an axis across the sight, which is rolled over: as turns around x, y and z, one after the other."""
+    found = []
+    for turn in np.radians(np.linspace(0, degrees, steps)):
+        x, y, z = axis = np.array([1, 0, -1]) / 2 ** 0.5
+        across = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
+        m = np.eye(3) + np.sin(turn) * across + (1 - np.cos(turn)) * across @ across
+        angles = np.arctan2(m[2, 1], m[2, 2]), np.arcsin(-m[2, 0]), np.arctan2(m[1, 0], m[0, 0])
+        found.append([round(float(a), 3) + 0.0 for a in np.degrees(angles)])
+    return found
+
+
 def plan_b_irons():
     rear, front = clamp(Solid(), 0, 4), clamp(Solid(), NEAR, 4)
     ring = U ** 2 + V ** 2
@@ -66,15 +85,19 @@ def plan_b_irons():
     front.put(rolled((-0.8, 0.8), (NEAR - 1, NEAR + 1), (-6, 0.3)), BLACK_EDGE).paint(rolled((-0.8, 0.8), (NEAR - 1, NEAR), (-1.4, 0.3)), WHITE)
     for number, s in enumerate((rear, front)):
         s.wear([BLACK], BLACK_EDGE, 0.2, 92 + number)
-    return {"rear": (rear, (0, 0, RAIL), dict(canted=(0, 0, RAIL), aim_canted=(AIM[0], 0, AIM[1]))),
-            "front": (front, (0, NEAR, RAIL), dict(front=(0, NEAR, RAIL)))}
+    leaves = [cut_off(s, V > HINGE) for s in (rear, front)]
+    low = HINGE / 2 ** 0.5
+    return ({"rear": (rear, (0, 0, RAIL), dict(canted=(0, 0, RAIL))), "front": (front, (0, NEAR, RAIL), dict(front=(0, NEAR, RAIL))),
+             "rear_leaf": (leaves[0], (AIM[0] + low, 0, AIM[1] + low), dict(aim_canted=(AIM[0], 0, AIM[1]))),
+             "front_leaf": (leaves[1], (AIM[0] + low, NEAR, AIM[1] + low), {})},
+            {"rear_leaf": "rear", "front_leaf": "front"}, {"flip": turning(1, rear_leaf=down(-90), front_leaf=down(90))})
 
 
 def main(pack):
     items = Path(pack) / "items"
     for make in (side_eye,):
         write_part(items / make.__name__, make.__name__, *make())
-    write_rig(items / "plan_b_irons", "plan_b_irons", "Plan B irons", plan_b_irons(), {})
+    write_rig(items / "plan_b_irons", "plan_b_irons", "Plan B irons", *plan_b_irons())
 
 
 if __name__ == "__main__":

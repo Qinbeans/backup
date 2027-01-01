@@ -16,6 +16,8 @@ pub struct HitBox {
     /// How many times as much a hit there does. More than 1 is a weak point.
     pub times: u8,
     pub serves: Serves,
+    /// It is a forearm or a shin, which nothing worn for arms or legs covers.
+    pub bare: bool,
 }
 
 /// What else a part is good for.
@@ -127,6 +129,7 @@ impl HitBox {
             guard: None,
             times: 1,
             serves: Serves::Nothing,
+            bare: false,
         }
     }
 
@@ -153,7 +156,10 @@ impl HitBox {
         let damage = damage.saturating_mul(self.times.into());
         let stops = |guard: Guard| guard.stopped(damage, penetration);
         let stopped = self.guard.map_or(0, stops);
-        let wound = health.hurt(self.limb, side, damage - stopped, penetration);
+        let wound = match self.bare {
+            true => health.bare(self.limb, damage - stopped),
+            false => health.hurt(self.limb, side, damage - stopped, penetration),
+        };
         Wound {
             stopped: wound.stopped + stopped,
             ..wound
@@ -168,7 +174,10 @@ impl HitBox {
             _ => damage,
         };
         let stopped = self.guard.map_or(0, |guard| guard.stopped(damage, 0));
-        let wound = health.club(self.limb, side, damage - stopped);
+        let wound = match self.bare {
+            true => health.bare(self.limb, damage - stopped),
+            false => health.club(self.limb, side, damage - stopped),
+        };
         Wound {
             stopped: wound.stopped + stopped,
             ..wound
@@ -195,7 +204,7 @@ impl HitBox {
     }
 }
 
-wire!(struct HitBox { limb, low, high, guard, times, serves });
+wire!(struct HitBox { limb, low, high, guard, times, serves, bare });
 wire!(
     enum Serves {
         Nothing,
@@ -209,6 +218,7 @@ wire!(struct HitBoxes(one));
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::health::{Armour, Region};
 
     #[test]
     fn right_stays_right_however_it_is_turned() {
@@ -257,6 +267,26 @@ mod tests {
         assert_eq!(hit(-5.0, 1.0).unwrap().1, Limb::Head);
         assert_eq!(hit(5.0, -1.0).unwrap().1, Limb::Torso);
         assert_eq!(hit(5.0, 1.0), None);
+    }
+
+    /// Sleeves and the skirt of a vest end at the elbows and above the knees.
+    #[test]
+    fn what_is_worn_on_the_legs_leaves_the_shins_bare() {
+        let thigh = HitBox::new(Limb::LeftLeg, Vec3::ZERO, Vec3::ZERO);
+        let shin = HitBox {
+            bare: true,
+            ..thigh
+        };
+        let mut covered = Health::default();
+        covered.armour[Region::Legs as usize] = Armour {
+            holds: 200,
+            rating: 26,
+        };
+        for (part, through) in [(thigh, 0), (shin, 30)] {
+            let wound = part.hurt(&mut covered, Side::Front, 30, 5);
+            assert_eq!((wound.damage, wound.stopped), (through, 30 - through));
+        }
+        assert_eq!(covered.armour[Region::Legs as usize].holds, 170);
     }
 
     #[test]

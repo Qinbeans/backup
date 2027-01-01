@@ -122,16 +122,16 @@ mod tests {
             added.unwrap();
         }
         let line = weight(&locker, Stats::default());
-        assert!(line.ends_with("of 13 kg: it slows you down"), "{line}");
+        assert!(line.ends_with("of 15 kg: it slows you down"), "{line}");
         let strong = Stats::new([Stats::MOST; 6]).unwrap();
-        assert!(weight(&locker, strong).ends_with("of 27 kg"));
+        assert!(weight(&locker, strong).ends_with("of 50 kg"));
     }
 
     #[test]
     fn warns_of_a_gun_without_magazines() {
         let mut locker = Locker::with_everything().unwrap();
         let lines = |locker: &Locker| lines(locker, Stats::default());
-        let nothing = ["You: no weapon, 0 things in all", "0.0 of 13 kg"];
+        let nothing = ["You: no weapon, 0 things in all", "0.0 of 15 kg"];
         assert_eq!(lines(&locker), nothing);
         let mut things = locker.stash.things();
         let is = |kind: &str| kind == "placeholder:g9";
@@ -141,7 +141,7 @@ mod tests {
         locker.stash.put(g9, worn, &locker.catalogue).unwrap();
         let expected = [
             "You: G9, 1 thing in all",
-            "1.0 of 13 kg",
+            "1.0 of 15 kg",
             "No G9 magazine with you",
         ];
         assert_eq!(lines(&locker), expected);

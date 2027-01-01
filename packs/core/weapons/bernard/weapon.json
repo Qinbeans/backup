@@ -11,7 +11,10 @@
   "handling": {"held": [0.109, -0.157, -0.300], "eye": 0.34, "raise_ms": 330, "draw_ms": 700, "stow_ms": 500},
   "places": {
     "rail": ["core:eww_rail", "core:aimless_rail"],
-    "sight": ["core:bernard_sight", "core:red_dot", "core:maelstrom_sparq", "core:maelstrom_venim"],
+    "scope": ["core:maelstrom_hit_eagle", "core:maelstrom_rasor", "core:nightfarce_attacker"],
+    "canted": ["core:side_eye", "core:plan_b_irons"],
+    "magnifier": ["core:eyeotek_g30", "core:apollo_micro_d3x"],
+    "sight": ["core:bernard_sight", "core:red_dot", "core:maelstrom_sparq", "core:maelstrom_venim", "core:eyeotek_holo", "core:maelstrom_hughie", "core:scalawag_leap", "core:bodger_mount", "core:nosebleed_mount", "core:spurr_mount", "core:tripecon_reaper", "core:dna_irons", "core:giselle_irons", "core:novacain_irons", "core:mk4_irons", "core:mk16_handle"],
     "barrel": ["core:bernard_barrel", "core:bernard_choke_barrel"],
     "pump": ["core:bernard_pump", "core:tony_slots"],
     "stock": ["core:bernard_stock", "core:slide_whistle_stock", "core:hula_hoop_stock"],
@@ -27,7 +30,23 @@
   "parts": {
     "core:red_dot": {"needs": [["core:eww_rail", "core:aimless_rail"]]},
     "core:maelstrom_sparq": {"needs": [["core:eww_rail", "core:aimless_rail"]]},
-    "core:maelstrom_venim": {"needs": [["core:eww_rail", "core:aimless_rail"]]}
+    "core:maelstrom_venim": {"needs": [["core:eww_rail", "core:aimless_rail"]]},
+    "core:eyeotek_holo": {"needs": [["core:eww_rail", "core:aimless_rail"]]},
+    "core:maelstrom_hughie": {"needs": [["core:eww_rail", "core:aimless_rail"]]},
+    "core:scalawag_leap": {"needs": [["core:eww_rail", "core:aimless_rail"]]},
+    "core:bodger_mount": {"needs": [["core:eww_rail", "core:aimless_rail"]]},
+    "core:nosebleed_mount": {"needs": [["core:eww_rail", "core:aimless_rail"]]},
+    "core:spurr_mount": {"needs": [["core:eww_rail", "core:aimless_rail"]]},
+    "core:tripecon_reaper": {"needs": [["core:eww_rail", "core:aimless_rail"]]},
+    "core:dna_irons": {"needs": [["core:eww_rail", "core:aimless_rail"]]},
+    "core:giselle_irons": {"needs": [["core:eww_rail", "core:aimless_rail"]]},
+    "core:novacain_irons": {"needs": [["core:eww_rail", "core:aimless_rail"]]},
+    "core:mk4_irons": {"needs": [["core:eww_rail", "core:aimless_rail"]]},
+    "core:mk16_handle": {"needs": [["core:eww_rail", "core:aimless_rail"]]},
+    "core:side_eye": {"needs": [["core:eww_rail", "core:aimless_rail"]]},
+    "core:plan_b_irons": {"needs": [["core:eww_rail", "core:aimless_rail"]]},
+    "core:eyeotek_g30": {"needs": [["core:eww_rail", "core:aimless_rail"]]},
+    "core:apollo_micro_d3x": {"needs": [["core:eww_rail", "core:aimless_rail"]]}
   },
   "comes_with": {
     "sight": "core:bernard_sight", "barrel": "core:bernard_barrel", "pump": "core:bernard_pump",

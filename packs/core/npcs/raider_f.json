@@ -15,7 +15,7 @@
   ],
   "equipped": {
     "item": "core:jukebox",
-    "fitted": {"sight": "core:maelstrom_sparq", "silencer": "core:pork_shop", "under": "core:finger_stop"},
+    "fitted": {"sight": "core:maelstrom_sparq", "silencer": "core:pork_shop", "under_mount": "core:em_lock_short_rail", "under": "core:finger_stop"},
     "loot": 45
   },
   "inventory": [

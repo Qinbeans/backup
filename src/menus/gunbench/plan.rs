@@ -2,7 +2,7 @@
 //! comes off, and why it cannot be. Nothing is done here but on a copy.
 
 use std::cmp::Reverse;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use backup_sim::stash::{Catalogue, Fitted, Grid, Id, Packed, Place, Refusal, Source};
 
@@ -22,6 +22,9 @@ pub struct Design {
     /// Its kind.
     pub gun: String,
     pub on: Fitted,
+    /// In which slot of its rail a part is, by the number of its place. Without that it is where it goes
+    /// by itself.
+    pub slots: BTreeMap<u8, u8>,
 }
 
 /// Where a part comes from that is not on the gun yet.
@@ -42,6 +45,8 @@ pub struct Plan {
     pub lines: Vec<Line>,
     /// What goes to the stash.
     pub off: Vec<String>,
+    /// What stays on the gun, in another slot of its rail.
+    pub slid: Vec<String>,
     pub total: u32,
     buys: Vec<Bought>,
     /// Why it cannot be done now. Then nothing is.
@@ -83,7 +88,18 @@ pub fn design(locker: &Locker, gun: Id) -> Option<Design> {
     Some(Design {
         gun: locker.stash.get(gun)?.item.kind.clone(),
         on: on.map(|(at, _, on)| (at, on.item.kind.clone())).collect(),
+        slots: clamped(locker, gun)
+            .map(|(at, _, slot)| (at, slot))
+            .collect(),
     })
+}
+
+/// Everything that is clamped to a rail of a gun: its place, itself and its slot.
+fn clamped(locker: &Locker, gun: Id) -> impl Iterator<Item = (u8, Id, u8)> {
+    let (stash, all) = (&locker.stash, &locker.catalogue);
+    let on = stash.fitted(gun);
+    on.filter(|(_, id, _)| stash.is_seated(*id, all))
+        .filter_map(|(at, id, on)| Some((at, id, on.item.slot?)))
 }
 
 impl Design {
@@ -96,10 +112,15 @@ impl Design {
             let kind = all.family(kind).unwrap_or(kind);
             Some((place.clone(), kind.to_owned()))
         });
+        let slots = self.slots.iter().filter_map(|(at, slot)| {
+            let place = &mounts.get(usize::from(*at))?.name;
+            self.on.get(at).map(|_| (place.clone(), *slot))
+        });
         Preset {
             name,
             gun: self.gun.clone(),
             parts: parts.collect(),
+            slots: slots.collect(),
         }
     }
 
@@ -108,18 +129,20 @@ impl Design {
         let mounts = all.kind(&all.new_item(&preset.gun));
         let mounts = mounts.map_or(&[][..], |kind| &kind.mounts);
         let (mut on, mut lost) = (Fitted::new(), Vec::new());
+        let mut slots = BTreeMap::new();
         for (place, kind) in &preset.parts {
             let mut places = (0..).zip(mounts);
             let there = places.find(|(_, mount)| mount.name == *place && takes(all, mount, kind));
             match there {
                 Some((at, _)) => {
                     on.insert(at, kind.clone());
+                    slots.extend(preset.slots.get(place).map(|slot| (at, *slot)));
                 }
                 None => lost.push(name(all, kind)),
             }
         }
         let gun = preset.gun.clone();
-        let mut design = Self { gun, on };
+        let mut design = Self { gun, on, slots };
         design.load(all);
         (design, lost)
     }
@@ -145,6 +168,15 @@ impl Design {
         }
     }
 
+    /// Know the slots that everything got on the gun of a plan for this.
+    pub fn settle(&mut self, plan: &Plan) {
+        let now = plan.gun.and_then(|gun| design(&plan.after, gun));
+        let Some(now) = now else { return };
+        let same = now.slots.into_iter();
+        let same = same.filter(|(at, _)| now.on.get(at) == self.on.get(at));
+        self.slots.extend(same);
+    }
+
     /// The same with something else at a place, or nothing. `there` is what can be had. None if it
     /// cannot go there.
     pub fn with(&self, at: u8, part: Option<&str>, there: &Catalogue) -> Option<Self> {
@@ -152,8 +184,12 @@ impl Design {
             Some(part) => there.with_part(&self.gun, &self.on, at, part)?,
             None => there.without_part(&self.gun, &self.on, at),
         };
+        // What is new goes where it goes by itself, and all else stays in its slot.
+        let stays = self.slots.iter();
+        let stays = stays.filter(|(at, _)| on.contains_key(at) && on.get(at) == self.on.get(at));
+        let slots = stays.map(|(at, slot)| (*at, *slot)).collect();
         let gun = self.gun.clone();
-        let mut design = Self { gun, on };
+        let mut design = Self { gun, on, slots };
         // With another calibre the same magazine is loaded with other rounds.
         let mounts = &there.kind(&there.new_item(&self.gun))?.mounts;
         let magazine = (0..).zip(mounts).find(|(_, m)| m.name == MAGAZINE);
@@ -257,6 +293,7 @@ impl Plan {
             gun,
             lines: Vec::new(),
             off: Vec::new(),
+            slid: Vec::new(),
             total: 0,
             buys: Vec::new(),
             problems: Vec::new(),
@@ -307,7 +344,7 @@ impl Plan {
                 plan.problems.push(format!("{name}: not sold now"));
             }
         }
-        plan.fit(gun, parts, locker);
+        plan.fit(gun, parts, (design, locker));
         plan.after.money = locker.money.saturating_sub(plan.total);
         if plan.total > locker.money {
             let short = plan.total - locker.money;
@@ -342,7 +379,7 @@ impl Plan {
         self.buys(bought, &all);
     }
 
-    fn fit(&mut self, gun: Id, parts: Vec<(u8, Source)>, locker: &Locker) {
+    fn fit(&mut self, gun: Id, parts: Vec<(u8, Source)>, (design, locker): (&Design, &Locker)) {
         let all = &locker.catalogue;
         let names = |ids: &[Id], from: &Locker| {
             let things = ids.iter().filter_map(|id| from.stash.get(*id));
@@ -350,10 +387,20 @@ impl Plan {
         };
         let before = self.after.clone();
         match self.after.stash.rebuild(gun, parts, all) {
-            Ok(off) => self.off = names(&off, &before),
+            Ok(off) => {
+                self.off = names(&off, &before);
+                self.slide(gun, design, all);
+                let was: BTreeMap<Id, u8> =
+                    clamped(&before, gun).map(|(_, id, at)| (id, at)).collect();
+                let slid = clamped(&self.after, gun)
+                    .filter(|(_, id, slot)| was.get(id).is_some_and(|was| was != slot));
+                let slid: Vec<Id> = slid.map(|(_, id, _)| id).collect();
+                self.slid = names(&slid, &before);
+            }
             Err(why) => {
                 self.problems.push(match why {
                     Refusal::NoRoom => "No room in the stash for what comes off".into(),
+                    Refusal::NoSlot => "No room for all of it on one rail".into(),
                     Refusal::TooLong => "The gun is too long for where it lies".into(),
                     // Something is missing, and that is said already.
                     _ if !self.problems.is_empty() => return,
@@ -363,9 +410,26 @@ impl Plan {
         }
     }
 
-    /// Whether there is anything to do.
+    /// Have everything in the slots that are wanted, or as near to them as there is room.
+    fn slide(&mut self, gun: Id, design: &Design, all: &Catalogue) {
+        let mounts = all.kind(&all.new_item(&design.gun));
+        let mounts = mounts.map_or(&[][..], |kind| &kind.mounts);
+        let on = clamped(&self.after, gun);
+        let wanted = on.filter_map(|(at, ..)| {
+            let name = mounts.get(usize::from(at))?.name.as_str();
+            Some((name, *design.slots.get(&at)?))
+        });
+        let wanted: Vec<(&str, u8)> = wanted.collect();
+        if !wanted.is_empty() {
+            // If there is no room for that at all, it stays as it was put on, which is sound.
+            let _ = self.after.stash.seat_at(gun, wanted, all);
+        }
+    }
+
+    /// Whether there is nothing to do.
     pub fn is_done(&self) -> bool {
-        self.lines.is_empty() && self.off.is_empty() && self.problems.is_empty()
+        let is_same = self.lines.is_empty() && self.off.is_empty() && self.slid.is_empty();
+        is_same && self.problems.is_empty()
     }
 
     /// Do it, all or nothing. Returns the deal that it is, or nothing if it cannot be done.

@@ -114,7 +114,7 @@ impl Goggles {
     }
 
     /// How far they are down. They begin and end slowly.
-    fn lowered(&self) -> f32 {
+    pub fn lowered(&self) -> f32 {
         smooth((self.down - MOVES.0) / (MOVES.1 - MOVES.0))
     }
 

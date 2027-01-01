@@ -8,7 +8,7 @@ use backup_sim::raid::ZERO;
 use backup_sim::stash::{Grid, Id, Layers, Place, Size, Stash};
 use backup_sim::utils::angle::Turn;
 
-use super::contents;
+use super::{contents, goggles};
 use crate::content::pack::{
     Again, Ammo, Changes, Dot, Handled, Item, Level, MASK, Magazine, POINT, Region, SIDES, Shows,
     Swing, Weapon, calibre_name, first_dot,
@@ -355,6 +355,18 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
         number("Reload", reload),
         number("Base speed", format!("{} m/s", weapon.speed(&fitted))),
     ];
+    // By how much is said over the gun, as there is no room for it here.
+    match goggles::told(locker, id) {
+        Some(told) if told == goggles::FIT => numbers.push(Number {
+            tone: Tone::Better,
+            ..number("Goggles", told)
+        }),
+        Some(_) => numbers.push(Number {
+            tone: Tone::Worse,
+            ..number("Goggles", "Too close")
+        }),
+        None => {}
+    }
     if let Some(item) = locker.stash.get(id).map(|packed| &packed.item) {
         let name = |kind: &String| placeholders::looks(kind).name.to_owned();
         let chamber = item.chamber.as_ref().map_or_else(|| "empty".into(), name);
@@ -521,8 +533,8 @@ fn protects(
                 match armour.limb {
                     Some(Region::Head) => "head",
                     Some(Region::Torso) => "body",
-                    Some(Region::Arms) => "arms",
-                    Some(Region::Legs) => "legs",
+                    Some(Region::Arms) => "upper arms",
+                    Some(Region::Legs) => "thighs",
                     None if is_mask(item) => "face",
                     None => "one side",
                 },
@@ -571,6 +583,33 @@ fn protects(
             ..number(name, value)
         });
         *all = (all.0.max(plate.level.rating()), all.1 + left);
+    }
+    for (place, name) in [("arms", "Sleeves"), ("legs", "Skirt")] {
+        if !item.places.contains_key(place) {
+            continue;
+        }
+        let mut on = locker.stash.fitted(id);
+        let on = on.find(|(_, _, on)| Some(&on.item.kind.as_str()) == fitted.get(place));
+        let on = on.and_then(|(_, id, on)| Some((placeholders::armour(&on.item.kind)?, left(id))));
+        numbers.push(match on {
+            Some((armour, left)) => Number {
+                tone: if left < armour.holds() {
+                    Tone::Worse
+                } else {
+                    Tone::Plain
+                },
+                ..number(
+                    name,
+                    format!(
+                        "{}, {} of {}",
+                        armour.level.name(),
+                        points(left),
+                        armour.lasts
+                    ),
+                )
+            },
+            None => number(name, "none"),
+        });
     }
     if numbers.is_empty() {
         return None;

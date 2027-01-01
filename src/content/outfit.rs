@@ -67,7 +67,10 @@ impl Outfit {
             let on_head = [&self.helmet, &self.goggles, &self.mask];
             let mut gear = self.gear.iter().chain(on_head.into_iter().flatten());
             // The straps of a bag that can lean are a piece of their own.
-            let whole = piece.strip_suffix("_straps").unwrap_or(piece);
+            // So is each sleeve, and each half of a skirt.
+            let ends = ["_straps", "_left", "_right"];
+            let whole = ends.iter().find_map(|end| piece.strip_suffix(end));
+            let whole = whole.unwrap_or(piece);
             is_body(piece) || gear.any(|gear| name(gear) == whole)
         });
         for piece in &mut shape.pieces {
@@ -176,6 +179,31 @@ mod tests {
         let bare_headed = seen(&outfit.bare_headed());
         assert_eq!(bare_headed.len(), bare.len() + 1);
         assert!(bare_headed.iter().any(|piece| piece == "vest"));
+    }
+
+    /// Whatever goes on a vest to cover arms and legs is a part for each side.
+    #[test]
+    fn sleeves_and_skirts_are_seen_on_both_sides() {
+        for part in ["soft_sleeves", "heavy_sleeves", "soft_skirt", "heavy_skirt"] {
+            let folder = placeholders::looks(&format!("placeholder:{part}")).model;
+            let outfit = Outfit {
+                gear: vec!["items/solenya_vest", folder.unwrap()],
+                ..Outfit::default()
+            };
+            let seen = seen(&outfit);
+            assert!(seen.iter().any(|piece| piece == "solenya_vest"));
+            for side in ["left", "right"] {
+                let whole = format!("{part}_{side}");
+                assert!(seen.contains(&whole), "{whole} in {seen:?}");
+            }
+            let others = seen
+                .iter()
+                .filter(|piece| piece.contains("sleeves") || piece.contains("skirt"));
+            assert!(
+                others.clone().all(|piece| piece.starts_with(part)),
+                "{seen:?}"
+            );
+        }
     }
 
     #[test]

@@ -42,6 +42,12 @@ vec3 marked(vec3 seen, float much) {
     return vec3(seen.r * (1.0 - 0.5 * much), seen.g, mix(seen.b, 1.0, much));
 }
 
+// The same for metal that glows, from 0 to 1: red and blue without green, which nothing else has. It is filled.
+vec3 glowingHot(vec3 seen, float much) {
+    if (outlines <= 0.0 || much <= 0.0 || bare > 0.0 && !inTubes()) return seen;
+    return mix(seen, vec3(1.0, 0.0, 1.0), much);
+}
+
 vec3 warm(float much) {
     return vec3(clamp(much + speck() * FAINT, 0.0, 1.0));
 }

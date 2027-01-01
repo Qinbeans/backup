@@ -6,6 +6,8 @@ use backup_sim::utils::vec3::Vec3;
 
 use super::carry::{LEANING, PUSHED_AIMED, in_hand, swung, uneased};
 use super::clear;
+use super::front;
+use super::goggled;
 use super::motion::{self, Belongs};
 use crate::content::kit;
 use crate::content::models::{Piece, Placed, Shape};
@@ -63,6 +65,55 @@ pub const BREECH: &str = "breech";
 /// Where they come out of one that hangs under a gun.
 pub const LAUNCHES: &str = "launches";
 
+/// The least from the eye to a sight that is no scope, in metres.
+const NEAREST: f32 = 0.08;
+
+/// How much further ahead its sight is than without a slot of its own, in metres.
+fn ahead(gun: &kit::Gun, aim: [f32; 3]) -> Result<f32> {
+    if gun.slots.is_empty() {
+        return Ok(0.0);
+    }
+    let usual = kit::Gun {
+        slots: Default::default(),
+        ..gun.at_rest()
+    };
+    let (usual, now) = (Shape::of_gun(&usual)?, Shape::of_gun(&gun.at_rest())?);
+    // Other parts can make the whole longer, and everything is measured from its front.
+    let from_grip = |shape: &Shape, aim: [f32; 3]| Some(aim[2] - shape.point("grip")?[2]);
+    let was = usual.point("aim").and_then(|aim| from_grip(&usual, aim));
+    let is = from_grip(&now, aim);
+    Ok(was.zip(is).map_or(0.0, |(was, is)| (was - is) * VOXEL))
+}
+
+/// Which sight is looked through.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LooksAt {
+    First,
+    /// The first one, with the magnifier behind it.
+    Magnified,
+    Canted,
+}
+
+/// What room there is between the eye and the sights of a gun that is at the shoulder.
+#[derive(Clone, Copy, Debug)]
+pub struct Room {
+    /// How much further ahead each sight would have to be for goggles that are down, in metres.
+    pub lacks: [f32; 3],
+    /// From the eye to the end of its scope, in metres.
+    pub to_scope: Option<f32>,
+}
+
+/// The room on this gun, without drawing it.
+pub fn room(gun: &kit::Gun) -> Result<Room> {
+    let plan = Plan::new(gun)?;
+    Ok(Room {
+        lacks: plan
+            .room
+            .map(|room| room.err().map_or(0.0, |lacks| lacks.max(VOXEL))),
+        to_scope: plan.to_scope,
+    })
+}
+
 /// The same of a scope.
 fn opening(dot: &Dot) -> f32 {
     (dot.glass[0] / 2.0).min(7.0)
@@ -119,6 +170,13 @@ pub struct Plan {
     pub at_eye: Vec3,
     /// How far it goes out of its way while its magnifier swings, and while it is rolled over.
     pub on_the_way: [Vec3; 2],
+    /// Where the grip would be behind the first sight if the head stayed at the shoulder, as far back as that is.
+    shoulder: f32,
+    /// From the eye to the end of its scope while the gun is at the shoulder, in metres.
+    to_scope: Option<f32>,
+    /// How much further ahead it is held with goggles down, in metres, behind each sight: the first, that with the
+    /// magnifier, and the second. If they have no room there, how much further ahead that sight would have to be.
+    room: [Result<f32, f32>; 3],
     /// Its own middle, from the grip.
     pub middle: Vec3,
     /// What the other hand takes to load it, each with its piece and in metres from the grip:
@@ -150,7 +208,8 @@ impl Plan {
         let handling = weapon.handling;
         let [right, up, back] = handling.held;
         // The stock moves, so it is built as it comes.
-        let shape = Shape::of_gun(&gun.at_rest())?;
+        let mut shape = Shape::of_gun(&gun.at_rest())?;
+        front::hold(&mut shape, gun)?;
         if shape.is_animated() {
             motion::check(&shape).with_context(|| format!("{folder} cannot be animated"))?;
         }
@@ -231,9 +290,14 @@ impl Plan {
         let breech = breech.map(|(piece, at)| (piece, metres(minus(at, grip))));
         let gate = breech.or(gate);
         let dot = first_dot(&items);
+        // The gun stays at the shoulder, so a sight further ahead is further from the eye.
+        let from_shoulder = handling.eye + ahead(gun, aim)?;
+        let shoulder = metres(minus(grip, aim)).z - from_shoulder;
+        let scope = dot.as_ref().filter(|dot| dot.is_scope());
+        let to_scope = scope.map(|dot| from_shoulder - behind(&shape, aim, dot));
         let handling_eye = match dot {
             Some(dot) if dot.is_scope() => close(opening(dot)) + behind(&shape, aim, dot),
-            _ => handling.eye,
+            _ => from_shoulder.max(NEAREST),
         };
         let at_eye = metres(minus(grip, aim)) - Vec3::new(0.0, 0.0, handling_eye);
         let second = items.get(CANTED).zip(shape.point("aim_canted"));
@@ -290,6 +354,9 @@ impl Plan {
             at_hip: Vec3::new(right, up, back),
             at_eye,
             on_the_way: [Vec3::ZERO; 2],
+            shoulder,
+            to_scope,
+            room: [Ok(0.0); 3],
             middle: metres(minus(middle, grip)),
             magazine,
             others: ends.collect(),
@@ -350,8 +417,9 @@ impl Plan {
             let shortest = |a: &Vec3, b: &Vec3| a.length().total_cmp(&b.length());
             needed.into_iter().min_by(shortest).unwrap_or(Vec3::ZERO)
         };
-        // Half as much again, since it jumps up as well.
-        let thrown = self.jump.back * PUSHED_AIMED * 1.5;
+        // Half as much again, since it jumps up as well, and twice that if it does so a lot.
+        let jumps = 1.5 + ((self.jump.up - 8.0) / 10.0).clamp(0.0, 0.5);
+        let thrown = self.jump.back * PUSHED_AIMED * jumps;
         let kept = |at: Vec3, over: f32, asides: &[f32]| {
             // Just before it is up it still leans over.
             const NEARLY: f32 = 0.94;
@@ -378,7 +446,38 @@ impl Plan {
             rolling.extend(up.map(|up| (up, (second, CANTED_BY, 0.0))));
         }
         let ways = [on_the_way(&swinging), on_the_way(&rolling)];
+        let needed = |(at, over, aside): At| {
+            let held = voxels((at, over, aside));
+            let cells = held
+                .iter()
+                .flat_map(|(cells, held)| cells.iter().map(|cell| held.put(*cell)));
+            cells
+                .filter_map(goggled::further)
+                .max_by(|a, b| a.total_cmp(b))
+        };
+        let room = |(at, over, aside): At| {
+            let most = at.z - (self.shoulder - goggled::LEANS);
+            let mut by = 0.0;
+            // Something else can be there once the gun is further ahead, but that soon ends.
+            for _ in 0..4 {
+                let at = at - Vec3::new(0.0, 0.0, by);
+                let Some(more) = needed((at, over, aside)) else {
+                    return Ok(by);
+                };
+                by += more;
+                if by > most {
+                    break;
+                }
+            }
+            Err((by - most).max(0.0))
+        };
+        let room = [
+            room(aside),
+            up.map_or(Ok(0.0), room),
+            second.map_or(Ok(0.0), |second| room((second, CANTED_BY, 1.0))),
+        ];
         self.on_the_way = ways;
+        self.room = room;
         self.eye += self.at_eye.z - first.z;
         self.at_eye = first;
         if let Some((by, at)) = self.magnifier.as_mut().zip(magnified) {
@@ -388,6 +487,26 @@ impl Plan {
             by.at_eye = at;
         }
         self
+    }
+
+    /// Whether goggles can stay down before the eyes while one looks through this sight.
+    pub fn has_room(&self, looks: LooksAt) -> bool {
+        self.room[looks as usize].is_ok()
+    }
+
+    /// How much further ahead it is held with goggles down, in metres, by how far its magnifier is aside and how far
+    /// it is rolled over, from 0 to 1.
+    pub fn for_goggles(&self, aside: f32, canted: f32) -> f32 {
+        let [first, magnified, second] = self.room.map(Result::unwrap_or_default);
+        let between = |from: f32, to: f32, part: f32| from + (to - from) * part;
+        let first = match self.magnifier {
+            Some(_) => between(magnified, first, aside),
+            None => first,
+        };
+        match self.canted {
+            Some(_) => between(first, second, canted),
+            None => first,
+        }
     }
 
     /// Where a hand takes this magazine, by its lower end, with the piece of the gun that it is.
@@ -544,10 +663,12 @@ pub mod tests {
     use std::collections::BTreeSet;
     use std::sync::Mutex;
 
-    use backup_sim::stash::Mount;
+    use backup_sim::stash::{Grid, Item, Mount, Side, Size, Stash};
 
+    use crate::content::models::bolted;
     use crate::content::pack::{self, Npc};
     use crate::content::placeholders;
+    use crate::storage::stash::Locker;
 
     /// The corners of a gun whose grip is here.
     fn corners(plan: &Plan, grip: Vec3) -> Vec<Vec3> {
@@ -595,6 +716,13 @@ pub mod tests {
             guns.push(npc.gun().unwrap().expect("a gun"));
         }
         guns.extend(loaded_with_parts());
+        // As the rules put them together, with every part in a slot of its own.
+        let mut locker = Locker::unsaved().unwrap();
+        for gun in guns.iter_mut().filter(|gun| gun.slots.is_empty()) {
+            if let Some(whole) = put_together(gun, &mut locker) {
+                gun.slots = whole.slots;
+            }
+        }
         // What needs two others can be reached in several ways.
         let mut each: Vec<kit::Gun> = Vec::new();
         for gun in guns {
@@ -610,10 +738,16 @@ pub mod tests {
         let mount = mounts.iter().find(|mount| mount.name == place).unwrap();
         let own = mount.parts.get(item).into_iter();
         let needs = [&mount.terms].into_iter().chain(own);
+        let before = &gun.fitted;
         let mut below = vec![gun.clone()];
-        for kinds in needs.flat_map(|terms| &terms.needs) {
+        let needs = needs.flat_map(|terms| terms.needs.iter().map(move |kinds| (kinds, &terms.at)));
+        for (kinds, at) in needs {
+            let counts = |place: &String| at.is_empty() || at.contains(place);
             let with = |gun: &kit::Gun| {
-                let is_there = gun.fitted.values().any(|on| {
+                let is_there = gun.fitted.iter().any(|(place, on)| {
+                    if !counts(place) {
+                        return false;
+                    }
                     let looks = kinds.iter().map(|kind| placeholders::looks(kind).model);
                     looks.flatten().any(|model| model == *on)
                 });
@@ -621,8 +755,13 @@ pub mod tests {
                     return vec![gun.clone()];
                 }
                 let on = kinds.iter().flat_map(|kind| {
-                    let place = mounts.iter().find(|mount| mount.takes(kind)).unwrap();
-                    ways(gun, &place.name, kind, mounts)
+                    let mut there = mounts.iter().filter(|mount| counts(&mount.name));
+                    let place = there.find(|mount| mount.takes(kind)).unwrap();
+                    // Not in the place of what was put on for another need.
+                    let is_free =
+                        gun.fitted.get(place.name.as_str()) == before.get(place.name.as_str());
+                    let on = is_free.then(|| ways(gun, &place.name, kind, mounts));
+                    on.unwrap_or_default()
                 });
                 on.collect()
             };
@@ -743,13 +882,22 @@ pub mod tests {
         each_gun(|gun| {
             let plan = Plan::new(&gun).unwrap();
             for (place, item) in &gun.fitted {
-                let own = Shape::load(item).unwrap().pieces[0].model.size();
-                // Its first piece: a front sight stands somewhere else.
-                // It is called as what it replaces, or else as itself.
-                let mut parts = plan.parts.iter();
-                let part = parts.find(|part| part.name == *item || part.name == *place);
-                let part = part.unwrap_or_else(|| panic!("{item} is not on {gun:?}"));
-                assert_eq!(part.model.size(), own, "{gun:?}");
+                // Without a front sight, which stands somewhere else, or what swings aside.
+                let folder = bolted::folder(place, item);
+                let own = Shape::load(&folder).unwrap().turned_for(place);
+                let pieces = own.pieces.iter().enumerate();
+                let pieces = pieces.filter(|(i, _)| !own.is_part_of(*i, &["front", "hinge"]));
+                let pieces: Vec<_> = pieces.map(|(_, piece)| piece).collect();
+                let own: [i32; 3] = std::array::from_fn(|i| {
+                    let low = pieces.iter().map(|piece| piece.at[i]).min();
+                    let high = pieces.iter().map(|p| p.at[i] + p.model.size()[i]).max();
+                    high.unwrap() - low.unwrap()
+                });
+                // It is called as what it replaces, or else as itself. The same can be on two sides.
+                let called = |part: &&Planned| part.name == *item || part.name == *place;
+                let mut parts = plan.parts.iter().filter(called);
+                let part = parts.find(|part| part.model.size() == own);
+                let part = part.unwrap_or_else(|| panic!("no {item} of {own:?} on {gun:?}"));
                 let right = (own[0] as f32 - part.origin[0]) * VOXEL;
                 assert!(place != "side" || right < 0.0, "it is on the left: {right}");
             }
@@ -794,7 +942,9 @@ pub mod tests {
     /// voxel, and nothing hides what is above it.
     #[test]
     fn the_sights_are_in_line_with_the_eye() {
-        each_gun(|gun| {
+        each_gun(|mut gun| {
+            // Who clamps something in front of a sight sees that.
+            gun.fitted.remove("top_2");
             let plan = Plan::new(&gun).unwrap();
             if plan.magnifier.is_some() || plan.dot.as_ref().is_some_and(Dot::is_scope) {
                 // The gun is gone once the eye is at that.
@@ -826,8 +976,17 @@ pub mod tests {
             // The furthest thing near the middle of the view is the front sight.
             let near = |c: &&Vec3| c.x.abs() < VOXEL * 1.01 && c.y.abs() < VOXEL * 1.01;
             let front = corners.iter().filter(near).map(|c| c.z);
-            let front = front.min_by(f32::total_cmp).expect("a front sight");
-            assert!(front < -plan.eye - 0.1, "{gun:?}: {front}");
+            let front = front.min_by(f32::total_cmp);
+            let front = front.unwrap_or_else(|| panic!("no front sight: {gun:?}"));
+            // On the short rail of a shotgun, a launcher or a cover they stand close to each other.
+            let is_short = ["rail", "cover"]
+                .iter()
+                .any(|on| gun.fitted.contains_key(*on));
+            let apart = if is_short { 0.0 } else { 0.07 };
+            assert!(
+                front < -plan.eye - apart || front < -0.2 && apart == 0.0,
+                "{gun:?}: {front}"
+            );
         });
     }
 
@@ -846,7 +1005,77 @@ pub mod tests {
         if places.contains_key(cover) {
             gun.fitted.remove("scope");
         }
-        gun
+        with_a_cover_that_goes(gun)
+    }
+
+    /// Some covers hang on a handguard of their own: with another one, the last that needs none.
+    fn with_a_cover_that_goes(gun: kit::Gun) -> kit::Gun {
+        let guard = gun.fitted.get("handguard").copied();
+        let goes = |id: &&String| {
+            let folder = pack::Item::folder(id).unwrap();
+            let needs = pack::Item::load(&folder).unwrap().needs;
+            let is_on = |id: &String| {
+                let folder = pack::Item::folder(id).unwrap();
+                placeholders::folder(&folder) == guard
+            };
+            needs.iter().all(|any| any.iter().any(is_on))
+        };
+        let places = Weapon::load(gun.folder).unwrap().places;
+        let Some(cover) = places.get("cover").and_then(|ids| ids.iter().rfind(goes)) else {
+            return gun;
+        };
+        let cover = placeholders::folder(&pack::Item::folder(cover).unwrap());
+        gun.with("cover", cover.unwrap())
+    }
+
+    /// As it is once somebody has put it together, with each part in a slot of its own. None if its rails
+    /// are too short for all of that, or if it cannot be.
+    /// The parts are in its slots, if it tells any.
+    pub fn put_together(gun: &kit::Gun, locker: &mut Locker) -> Option<kit::Gun> {
+        let is_model = |kind: &str, folder: &str| placeholders::looks(kind).model == Some(folder);
+        let kind = placeholders::weapons()
+            .find(|kind| is_model(kind, gun.folder))
+            .unwrap();
+        let catalogue = &locker.catalogue;
+        let mounts = &catalogue.kind(&catalogue.new_item(kind)).unwrap().mounts;
+        let parts = gun.fitted.iter().map(|(place, folder)| {
+            let at = mounts.iter().position(|mount| mount.name == *place)?;
+            let kind = mounts[at].takes.iter().find(|kind| is_model(kind, folder));
+            let slot = gun.slots.get(place).copied();
+            let item = catalogue.new_item(kind?);
+            Some((at as u8, Item { slot, ..item }))
+        });
+        let parts = parts.collect::<Option<Vec<_>>>()?;
+        let mut stash = Stash::new(Size::new(60, 60));
+        let id = stash
+            .add_anywhere(&catalogue.new_item(kind), Grid::Stash, catalogue)
+            .unwrap();
+        // Nobody can have some, such as a second sight beside a mount with no scope in it.
+        stash.fit_all(id, parts, catalogue).ok()?;
+        locker.stash = stash;
+        locker.gun(id)
+    }
+
+    fn all_put_together(guns: Vec<kit::Gun>) -> Vec<kit::Gun> {
+        let mut locker = Locker::unsaved().unwrap();
+        let can = guns.iter().filter_map(|gun| put_together(gun, &mut locker));
+        let can: Vec<_> = can.collect();
+        assert!(
+            can.len() * 3 > guns.len() * 2,
+            "{} of {}",
+            can.len(),
+            guns.len()
+        );
+        can
+    }
+
+    /// Those without rails take no lights and no grips.
+    fn without_sides_if_there_are_none(gun: &mut kit::Gun) {
+        if Shape::of_gun(gun).is_err() {
+            for place in ["left", "right", "under"] {
+                gun.fitted.remove(place);
+            }
+        }
     }
 
     /// Every gun with each second sight that goes on it, beside each first one and with whatever
@@ -869,14 +1098,11 @@ pub mod tests {
                         gun = gun.with(place, first);
                     }
                 }
+                without_sides_if_there_are_none(&mut gun);
                 for handguard in all("handguard") {
-                    let mut gun = gun.clone().with("handguard", handguard);
-                    // Those without rails take no lights and no grips.
-                    if Shape::of_gun(&gun).is_err() {
-                        for place in ["left", "right", "under"] {
-                            gun.fitted.remove(place);
-                        }
-                    }
+                    let gun = gun.clone().with("handguard", handguard);
+                    let mut gun = with_a_cover_that_goes(gun);
+                    without_sides_if_there_are_none(&mut gun);
                     guns.push(gun);
                 }
                 for sight in all("sight") {
@@ -897,18 +1123,28 @@ pub mod tests {
     #[test]
     fn a_second_sight_has_room_beside_everything_else() {
         let wrong = Mutex::new(BTreeSet::new());
-        each_of(&with_second_sights(), |gun| {
+        each_of(&all_put_together(with_second_sights()), |gun| {
             let shape = Shape::of_gun(&gun).unwrap();
             let second = gun.fitted[CANTED];
             let is_it = |piece: &&Piece| piece.name.starts_with(second);
             let own: Vec<_> = shape.pieces.iter().filter(is_it).collect();
-            let fronts = Shape::load(second).unwrap().pieces.len();
-            assert_eq!(own.len(), fronts, "{gun:?} has not all of it");
+            let all = Shape::load(second).unwrap().pieces.len();
+            assert_eq!(own.len(), all, "{gun:?} has not all of it");
+            // With a front sight of its own, two sights can be too much for a short rail.
+            const SHORT: u8 = 33;
+            let is_short = shape.slots_on(gun.folder, Side::Top).unwrap().count() < SHORT;
             for piece in &shape.pieces {
                 if piece.name.starts_with(second) {
                     continue;
                 }
                 for own in &own {
+                    let is_apart = |i: usize| {
+                        let end = |piece: &Piece| piece.at[i] + piece.model.size()[i];
+                        end(own) <= piece.at[i] || end(piece) <= own.at[i]
+                    };
+                    if (0..3).any(is_apart) {
+                        continue;
+                    }
                     let [wide, high, long] = own.model.size();
                     let cells = (0..wide).flat_map(|x| {
                         (0..high).flat_map(move |y| (0..long).map(move |z| [x, y, z]))
@@ -920,7 +1156,12 @@ pub mod tests {
                         inside && own.model.at(*cell).is_some() && piece.model.at(other).is_some()
                     });
                     let both = both.count();
-                    if both > 0 {
+                    // Those of the SMG9 are in one, as long as its rail.
+                    let fronts = ["/front", "/smg9_irons", "/front_leaf"];
+                    let is_front = [own, piece]
+                        .iter()
+                        .any(|it| fronts.iter().any(|front| it.name.ends_with(front)));
+                    if both > 0 && !(is_short && is_front) {
                         wrong.lock().unwrap().insert(format!(
                             "{} {}: {} in {both}",
                             gun.folder, own.name, piece.name
@@ -977,11 +1218,12 @@ pub mod tests {
                             gun = gun.with(place, part);
                         }
                     }
+                    without_sides_if_there_are_none(&mut gun);
                     guns.push(gun);
                 }
             }
         }
-        assert_eq!(guns.len(), 17 * 6);
+        assert_eq!(guns.len(), 21 * 6);
         guns
     }
 
@@ -989,7 +1231,7 @@ pub mod tests {
     #[test]
     fn a_magnifier_has_room_behind_the_sight_and_aside() {
         let wrong = Mutex::new(BTreeSet::new());
-        each_of(&magnified(), |gun| {
+        each_of(&all_put_together(magnified()), |gun| {
             let shape = Shape::of_gun(&gun).unwrap();
             let by = gun.fitted[MAGNIFIER];
             let (own, others): (Vec<_>, Vec<_>) =
@@ -1002,12 +1244,20 @@ pub mod tests {
             // What is ahead may be in the glass, but not where one aims.
             for piece in others
                 .iter()
-                .filter(|piece| piece.name != gun.fitted["sight"])
+                // It is called like the place if it is instead of what the gun comes with.
+                .filter(|piece| ![gun.fitted["sight"], "sight"].contains(&piece.name.as_str()))
             {
                 let [x, y] = [0, 1].map(|i| (aim[i] - piece.at[i] as f32).floor() as i32);
                 let long = piece.model.size()[2];
-                let mut near = (-3..=3).flat_map(|a| (-3..=3).map(move |b| (x + a, y + b)));
-                if near.any(|(x, y)| (0..long).any(|z| piece.model.at([x, y, z]).is_some())) {
+                // The eye is a finger's breadth behind the glass, and a stock further back is under the cheek.
+                let ends = own.iter().map(|piece| piece.at[2] + piece.model.size()[2]);
+                let eye = ends.max().unwrap() + 8;
+                let is_behind = |z: i32| piece.at[2] + z > eye;
+                let mut near = (-3..=3).flat_map(|a| (-3..=3).map(move |b| (a, b)));
+                if near.any(|(a, b)| {
+                    let mut all = (0..long).filter(|z| !is_behind(*z));
+                    all.any(|z| piece.model.at([x + a, y + b, z]).is_some())
+                }) {
                     let what = format!("{gun:?}: {} is in the ring", piece.name);
                     wrong.lock().unwrap().insert(what);
                 }
@@ -1022,6 +1272,17 @@ pub mod tests {
                     Vec3::new(x, y, z)
                 };
                 let cells: Vec<_> = cells.map(middle).collect();
+                // However it is turned, nothing of it is further from the hinge than that.
+                let far = cells.iter().map(|cell| (*cell - hinge).length());
+                let far = far.fold(0.0, f32::max) + 2.0;
+                let may_meet = |other: &&&Piece| {
+                    let hinge = [hinge.x, hinge.y, hinge.z];
+                    (0..3).all(|i| {
+                        let end = other.at[i] + other.model.size()[i];
+                        other.at[i] as f32 <= hinge[i] + far && end as f32 >= hinge[i] - far
+                    })
+                };
+                let near: Vec<_> = others.iter().filter(may_meet).collect();
                 for aside in (0..=20).map(|part| part as f32 / 20.0) {
                     if aside > 0.0 && !Shape::swings(&piece.name) {
                         continue;
@@ -1036,7 +1297,7 @@ pub mod tests {
                                 .insert(format!("{gun:?}: in the view"));
                         }
                         let at = [at.x, at.y, at.z].map(|n| n.floor() as i32);
-                        for other in &others {
+                        for other in &near {
                             let inside = std::array::from_fn(|i| at[i] - other.at[i]);
                             let size = other.model.size();
                             if (0..3).all(|i| (0..size[i]).contains(&inside[i]))

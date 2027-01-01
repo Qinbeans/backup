@@ -1,0 +1,9 @@
+{
+  "id": "heavy_sleeves",
+  "name": "Heavy sleeves",
+  "description": "Stiff plates over the shoulders and down to the elbow. For a vest.",
+  "price": 1300,
+  "tags": ["armour", "solenya"],
+  "model": "heavy_sleeves.vox",
+  "armour": {"limb": "arms", "level": "IIIA", "lasts": 14}
+}

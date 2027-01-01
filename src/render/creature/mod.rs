@@ -198,7 +198,7 @@ impl Creature {
             leak: leak.map(|([x, y, z], piece)| (piece, Vec3::new(x, y, z))),
             machine: machine.transpose()?,
             flash: is_own.then(flash).transpose()?,
-            covers: covers.map(|(region, part)| (region, part.into())).collect(),
+            covers: covers.collect(),
             body,
             muzzle,
             room: Room::default(),

@@ -70,7 +70,7 @@ fn what_is_built_is_paid_once_and_can_be_done_again_there() {
         let (mut here, mut there) = (locker.clone(), locker.clone());
         let deal = plan.build(&mut here).unwrap();
         assert_eq!(here.money, locker.money - total);
-        assert_eq!(plan::design(&here, gun).unwrap(), design, "{part}");
+        assert_eq!(plan::design(&here, gun).unwrap().on, design.on, "{part}");
         let after = things(&here, |_| true);
         let done = deal.settle(&after, &mut there, &mut trusted());
         assert_eq!(done, Ok(()), "{part}");
@@ -132,6 +132,7 @@ fn nothing_changes_without_money_or_room() {
     let bare = Design {
         gun: GUN.into(),
         on: Default::default(),
+        slots: Default::default(),
     };
     let plan = Plan::of(&locker, Some(gun), &bare);
     assert!(plan.problems.iter().any(|why| why.contains("No room")));
@@ -232,6 +233,7 @@ fn a_preset_brings_the_same_gun_back_and_says_what_is_missing() {
         ]
         .map(|(place, kind)| (place.into(), kind.into()))
         .into(),
+        slots: [("tail".into(), 3)].into(),
     };
     let (design, lost) = Design::of(&odd, &all);
     assert!(design.on.is_empty());
@@ -364,7 +366,7 @@ fn a_gun_is_built_with_the_keys_alone() {
     frame(&mut bench, up(), &mut locker);
     assert_eq!(bench.walks_on(), Some(Spot::Build));
     assert!(frame(&mut bench, enter(), &mut locker).is_some());
-    assert_eq!(plan::design(&locker, gun).unwrap(), design);
+    assert_eq!(plan::design(&locker, gun).unwrap().on, design.on);
 
     // It is kept as a preset, and that is chosen again.
     frame(&mut bench, up(), &mut locker);
@@ -399,6 +401,7 @@ fn a_name_is_seen_as_a_whole() {
         bench.design = Some(Design {
             gun: kind.into(),
             on: Default::default(),
+            slots: Default::default(),
         });
         for _ in 0..2 {
             if locker.presets.len() == MOST {

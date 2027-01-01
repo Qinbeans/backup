@@ -1,0 +1,9 @@
+{
+  "id": "senitco_grip",
+  "name": "Senitco grip",
+  "description": "Metal inside, rubber outside, and a wide foot to stand on.",
+  "price": 130,
+  "tags": ["attachment", "solenya"],
+  "model": "senitco_grip.vox",
+  "changes": {"recoil": 0.95, "hip": 0.95}
+}

@@ -1,6 +1,7 @@
 """The XRC: a tall green upper in one piece with its handguard, on a black lower. The handle is on its left and stays still
 while it fires, and a short upright rail behind takes the stock."""
 from common import *
+from slots import slots
 
 REAR, END = -14, 170
 STOCK, HANDLE, SELECTOR = (0, -20, BORE), (-8, 92, 88), (0, 18, 67)
@@ -20,9 +21,9 @@ def body():
     s.paint(block((-9, -6), (52, 97), (87, 89)), GROOVE)                             # the slot of the handle
     # Ahead of it the same piece goes on as the handguard.
     s.put(tube(6, (85, END + 1)), 0).put(box(3.6, (85, END + 1), (80, 91)), 0).paint(tube(7, (88, END - 1)), GROOVE)
-    slots = (Y > 106) & ((Y - 106) % 17 < 12.5) & (Y < END - 6)
-    s.put(slots & (abs(X) > 5) & (abs(Z - 79) < 1.7), 0).put(slots & (abs(X) < 1.7) & (Z < 75), 0)
-    s.put(slots & (abs(X) > 5) & (Z > 86) & (Z < 89), 0).paint(slots & tube(7, (86, END - 1)), GROOVE)
+    row = lambda off: slots("em_lock", 104, 4, off)
+    s.put(row(Z - 80) & (abs(X) > 5), 0).put(row(X) & (Z < 75), 0)
+    s.put(row(0) & (abs(X) > 5) & (Z > 86) & (Z < 89), 0).paint(tube(7, (104, END - 1)), GROOVE)
     s.paint(box(9, (END - 1, END), (60, 94)), edge)
     s.put(cross(3, (-9, 9), 98, 77), STEEL).paint(cross(1.6, (-9, 9), 98, 77) & (abs(X) > 7.6), GROOVE)   # the one screw for the barrel
     well(s, BLACK, BLACK_EDGE, BLACK_DARK)

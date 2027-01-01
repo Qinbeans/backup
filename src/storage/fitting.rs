@@ -7,6 +7,7 @@ use std::collections::BTreeSet;
 use anyhow::{Context, Result, anyhow};
 use backup_sim::stash::{Catalogue, Grid, Id, Item, Place, Size, Stash};
 
+use crate::content::models::bolted;
 use crate::content::placeholders;
 
 /// The first version of the file in which parts only fit where their real ones do.
@@ -76,21 +77,30 @@ fn renew(item: Item, kind: &str) -> Item {
     }
 }
 
-/// Put these on a gun that lies there bare, by the names of their places. If `is_old`, they are what
-/// they are called now, and get what they need. Returns what cannot be on it any more. A gun on which
+/// What is given to a gun from an old file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Gives {
+    Nothing,
+    /// Only the sections of rail that are needed on holes.
+    Rails,
+    /// Whatever is needed, and its parts are what they are called now.
+    All,
+}
+
+/// Put these on a gun that lies there bare, by the names of their places, with what they are given. Returns what cannot be on it any more. A gun on which
 /// everything fits stays as it is, so it does no harm to do this twice.
 pub(crate) fn take_over(
     stash: &mut Stash,
     id: Id,
     mut parts: Vec<(String, Item)>,
-    is_old: bool,
+    gives: Gives,
     catalogue: &Catalogue,
 ) -> Result<Vec<Item>> {
     let gun = stash.get(id).context("there is no such gun")?.item.clone();
-    if is_old {
+    if gives == Gives::All {
         parts = renamed(&gun.kind, parts, catalogue);
     }
-    let Built { mut on, mut off } = build(&gun, parts, is_old, catalogue)?;
+    let Built { mut on, mut off } = build(&gun, parts, gives, catalogue)?;
     put_on(stash, id, &mut on, catalogue);
     off.extend(on.into_iter().map(|(_, item)| item));
     Ok(off)
@@ -102,12 +112,12 @@ struct Built {
     off: Vec<Item>,
 }
 
-/// Put a gun together from these parts, by the names of their places. If it `gives`, parts that lack
+/// Put a gun together from these parts, by the names of their places. If it gives all, parts that lack
 /// something get it, and a place that is left empty gets something that goes there.
 fn build(
     gun: &Item,
     wanted: Vec<(String, Item)>,
-    gives: bool,
+    gives: Gives,
     catalogue: &Catalogue,
 ) -> Result<Built> {
     let mut bench = Stash::new(BENCH);
@@ -129,13 +139,24 @@ fn build(
     }
     let had: BTreeSet<u8> = left.iter().map(|(at, _)| *at).collect();
     put_on(&mut bench, id, &mut left, catalogue);
-    if gives {
+    if gives != Gives::Nothing {
         let usual = placeholders::comes_with(&gun.kind)?;
         let usual = |at: u8| usual.get(&mounts.get(usize::from(at))?.name).copied();
         // What needs the least first: a mount before the scope that goes on it.
         loop {
             let ways = left.iter().enumerate().filter_map(|(i, (at, item))| {
                 let (with, new) = with_what_it_needs(&bench, id, *at, item, usual, catalogue)?;
+                let is_rail = |at: u8| {
+                    let mount = mounts.get(usize::from(at));
+                    mount.is_some_and(|mount| bolted::carries(&mount.name).is_some())
+                };
+                let is_new = |on: u8| bench.fitted(id).all(|(there, ..)| there != on);
+                let more = with.fitted(id).map(|(on, ..)| on).filter(|on| is_new(*on));
+                let more: Vec<u8> = more.collect();
+                let only_rails = more.iter().all(|on| on == at || is_rail(*on));
+                if gives == Gives::Rails && !only_rails {
+                    return None;
+                }
                 Some((new, i, with))
             });
             let Some((_, i, with)) = ways.min_by_key(|(new, i, _)| (*new, *i)) else {
@@ -145,7 +166,7 @@ fn build(
             left.remove(i);
             put_on(&mut bench, id, &mut left, catalogue);
         }
-        for at in had {
+        for at in had.into_iter().filter(|_| gives == Gives::All) {
             let Some(mount) = mounts.get(usize::from(at)) else {
                 continue;
             };

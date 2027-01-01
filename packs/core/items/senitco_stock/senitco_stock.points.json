@@ -1,0 +1,15 @@
+{
+  "model": "senitco_stock.vox",
+  "size": [
+    14,
+    98,
+    47
+  ],
+  "points": {
+    "stock": [
+      8.0,
+      97.0,
+      36.0
+    ]
+  }
+}

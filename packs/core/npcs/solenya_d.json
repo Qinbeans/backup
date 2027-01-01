@@ -10,7 +10,7 @@
   "tint": [0.72, 0.74, 0.74],
   "wears": [
     {"item": "core:combat_helmet", "loot": 70, "part": "combat_helmet", "left": 90},
-    {"item": "core:plate_carrier", "loot": 70, "part": "plate_carrier", "left": 80},
+    {"item": "core:solenya_vest", "loot": 60, "part": "solenya_vest", "left": 70},
     {"item": "core:dark_gloves", "loot": 40, "part": "gloves"}
   ],
   "equipped": {"item": "core:shaft", "fitted": {"rail": "core:quiet_rail_cover"}, "loot": 55},

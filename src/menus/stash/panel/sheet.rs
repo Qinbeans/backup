@@ -310,6 +310,7 @@ impl Sheet {
             for (place, hosts) in fits.places() {
                 let words = match place.as_str() {
                     "" => "Fired by".into(),
+                    place if place.ends_with(" rail") => format!("Fits on {place}:"),
                     place => format!("Fits as {place}:"),
                 };
                 let words = listed(words, hosts, room);

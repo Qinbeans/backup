@@ -7,8 +7,8 @@ use backup_sim::utils::vec3::Vec3;
 use super::super::blend::Blend;
 use super::super::carry::{Carried, Moment, RING, SELECTOR, eased, in_hand};
 use super::super::plan::Plan;
-use super::reach::Side;
-use crate::content::models::Placed;
+use super::reach::{self, Side};
+use crate::content::models::{Placed, ZOOM};
 use crate::utils::rotation::Rotation;
 
 /// What a hand is shaped for.
@@ -108,6 +108,8 @@ const SWAPPED: [[f32; 2]; 2] = [[0.0, 0.40], [0.07, 0.46]];
 const BOLTS_UNTIL: f32 = 0.84;
 /// The part of setting a sight in which the other hand is at it.
 const SETS_UNTIL: f32 = 0.62;
+/// The same at the lever of a scope, which it stays at until the ring has turned.
+const ZOOMS_UNTIL: f32 = 0.82;
 /// The same for swinging a magnifier.
 const SWINGS_UNTIL: f32 = 0.9;
 /// The same for folding a stock.
@@ -142,6 +144,8 @@ enum At {
     Ring,
     /// The sight, to set it.
     Knob,
+    /// The lever of its ring, to zoom it.
+    Zoom,
     /// What enlarges that, to swing it.
     Magnifier,
     /// The stock, to fold it.
@@ -245,6 +249,22 @@ impl Grasp {
                 let (piece, at) = plan.knob.unwrap_or_default();
                 hand(Pose::Rack, piece, at)
             }
+            (At::Zoom, ..) => {
+                let piece = piece(ZOOM);
+                let on = in_hand(&plan.shape, carried.held, carried.placed[piece]);
+                let lever = plan.point(ZOOM).unwrap_or_default();
+                // It goes along with the lever, and the elbow bends so that the wrist does not.
+                let wrist = wrists[Pose::Rack as usize];
+                let at = on.put(lever);
+                let turn = reach::along(Side::Left, reach::DOWN, wrist, at, carried.held.turn);
+                Hand {
+                    pose: Pose::Rack,
+                    wrist: Placed {
+                        turn,
+                        by: at + turn.turn(wrist),
+                    },
+                }
+            }
             (At::Magnifier, ..) => {
                 let body = plan.magnifier.as_ref().map(|magnified| magnified.body);
                 let (piece, at) = body.unwrap_or_default();
@@ -279,7 +299,7 @@ impl Grasp {
             _ if plan.is_short() => hand(Pose::Cup, piece("grip"), Vec3::ZERO),
             _ => match plan.point("fore") {
                 // Around a grip that leans over to it.
-                Some(fore) => {
+                Some(fore) if plan.shape.leans() => {
                     let piece = piece("fore");
                     let on = in_hand(&plan.shape, carried.held, carried.placed[piece]);
                     let leans = Rotation::about(2, LEANS);
@@ -292,6 +312,8 @@ impl Grasp {
                         },
                     }
                 }
+                // Below one that stands in the middle, as below a handguard.
+                Some(fore) => hand(Pose::Guard, piece("fore"), fore),
                 None => hand(Pose::Guard, piece("support"), support),
             },
         };
@@ -359,7 +381,12 @@ fn at(plan: &Plan, now: &Moment) -> At {
             At::Slide
         }
         Some((Stage::Shell, _)) if plan.gate.is_some() => At::Shells,
-        Some((Stage::Adjust, part)) if plan.knob.is_some() && part < SETS_UNTIL => At::Knob,
+        Some((Stage::Adjust, part)) if plan.point(ZOOM).is_some() && part < ZOOMS_UNTIL => At::Zoom,
+        Some((Stage::Adjust, part))
+            if plan.point(ZOOM).is_none() && plan.knob.is_some() && part < SETS_UNTIL =>
+        {
+            At::Knob
+        }
         Some((Stage::Swing, part)) if plan.magnifier.is_some() && part < SWINGS_UNTIL => {
             At::Magnifier
         }

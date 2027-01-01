@@ -13,7 +13,7 @@
   ],
   "equipped": {
     "item": "core:mk7",
-    "fitted": {"sight": "core:spurr_mount", "scope": "core:maelstrom_rasor", "canted": "core:side_eye", "barrel": "core:mk7_long_barrel", "handguard": "core:mk7_long_handguard", "muzzle": "core:mk7_hider", "silencer": "core:slacks_can", "stock": "core:midwife_stock", "grip": "core:kung_foo_grip", "trigger": "core:dtt_mk7", "charging_handle": "core:mk7_backward_handle", "under": "core:slanted_foregrip", "right": "core:lazer_box"},
+    "fitted": {"sight": "core:spurr_mount", "scope": "core:maelstrom_rasor", "canted": "core:side_eye", "barrel": "core:mk7_long_barrel", "handguard": "core:mk7_long_handguard", "muzzle": "core:mk7_hider", "silencer": "core:slacks_can", "stock": "core:midwife_stock", "grip": "core:kung_foo_grip", "trigger": "core:dtt_mk7", "charging_handle": "core:mk7_backward_handle", "under_mount": "core:em_lock_long_rail", "under": "core:slanted_foregrip", "right_mount": "core:em_lock_long_rail", "right": "core:lazer_box"},
     "loot": 100
   },
   "inventory": [

@@ -10,6 +10,9 @@
   "gun_size": 1.9,
   "equipped": {"item": "core:mn40gl", "fitted": {"sight": "core:mn40gl_sight"}, "loot": 100},
   "inventory": [
+    {"item": "core:heavy_sleeves", "loot": 100},
+    {"item": "core:heavy_skirt", "loot": 100},
+    {"item": "core:soft_vest", "loot": 100},
     {"item": "core:steel_apron", "part": "apron", "loot": 100},
     {"item": "core:fur_hat", "part": "fur_hat", "loot": 100},
     {"item": "core:rucksack", "loot": 100},
@@ -35,8 +38,13 @@
     "left_leg": ["leg_left", "shin_left"],
     "right_leg": ["leg_right", "shin_right"]
   },
-  "shown": ["coat", "scarf", "beard", "tube", "grasp"],
+  "shown": ["sleeve_left", "sleeve_right", "skirt_left", "skirt_right", "coat", "scarf", "beard", "tube", "grasp"],
   "guards": {
+    "torso": {"level": "I", "stops": 20},
+    "arm_left": {"level": "IIIA", "stops": 40},
+    "arm_right": {"level": "IIIA", "stops": 40},
+    "leg_left": {"level": "IIIA", "stops": 40},
+    "leg_right": {"level": "IIIA", "stops": 40},
     "apron": {"level": "III+", "stops": 80}
   },
   "weak": {"rack": 2},

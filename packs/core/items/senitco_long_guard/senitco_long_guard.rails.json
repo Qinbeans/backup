@@ -1,0 +1,8 @@
+{
+  "rails": [
+    {"piece": "whole", "side": "top", "from": 10, "slots": 20},
+    {"piece": "whole", "side": "below", "from": 4, "slots": 24},
+    {"piece": "whole", "side": "right", "from": 4, "slots": 24},
+    {"piece": "whole", "side": "left", "from": 4, "slots": 24}
+  ]
+}

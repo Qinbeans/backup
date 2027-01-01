@@ -1,0 +1,9 @@
+{
+  "id": "senitco_guard",
+  "name": "Senitco guard",
+  "description": "Milled, in the place of the wood. Rails on both sides and below, for whoever owns too many torches.",
+  "price": 290,
+  "tags": ["attachment", "solenya"],
+  "model": "senitco_guard.vox",
+  "changes": {"hip": 0.96, "raise_ms": 1.02}
+}

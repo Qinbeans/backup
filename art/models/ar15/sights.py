@@ -1,6 +1,13 @@
 """Iron sights. Each is two pieces: the rear one, which has the hole to look through, and `front`, with the post.
-The game puts that one on whatever goes furthest ahead."""
+The game puts that one on whatever goes furthest ahead. What folds down is on them, `rear_leaf` and
+`front_leaf`, and the clip `flip` lays both flat, towards each other."""
+import sys
+from pathlib import Path
+
 from voxels import *
+
+sys.path.append(str(Path(__file__).resolve().parent.parent))
+from joints import turning
 
 WHITE = ink("#c9c9c0")
 REAR, FRONT = (0, 0, RAIL), (0, 60, RAIL)
@@ -53,7 +60,7 @@ def mk16_handle():
 
 
 def folding(color, edge, w):
-    """They can be laid flat. Nobody does."""
+    """They can be laid flat."""
     rear = clamp(Solid(), (-5, 8), STEEL_DARK, STEEL_EDGE)
     rear.put(side(3, (-1, 95), (4, 95), (3, 104), (0, 104)), color)
     hole(rear, 0, 2.4, color)
@@ -70,9 +77,24 @@ AIM = {"mk4_irons": -2, "mk16_handle": -21, "novacain_irons": -2, "giselle_irons
 NEARER = {"mk4_irons": 38, "mk16_handle": 14, "novacain_irons": 42, "giselle_irons": 42}
 
 
+# In degrees around x. Each goes down towards the other.
+DOWN = dict(rear_leaf=[(0, 0, 0), (-90, 0, 0)], front_leaf=[(0, 0, 0), (90, 0, 0)])
+
+
 def pieces(name):
     rear, front = SIGHTS[name]()
     # Nearer to each other than on a rifle, as that is how they lie on their tile.
     front.v = np.roll(front.v, -NEARER[name], 1)
-    foot = (0, FRONT[1] - NEARER[name], RAIL)
-    return {"rear": (rear, REAR, dict(sight=REAR, aim=(0, AIM[name], LINE))), "front": (front, foot, dict(front=foot))}
+    near = -NEARER[name]
+    foot = (0, FRONT[1] + near, RAIL)
+    made = {"rear": (rear, REAR, dict(sight=REAR)), "front": (front, foot, dict(front=foot))}
+    aim = dict(aim=(0, AIM[name], LINE))
+    if name == "mk16_handle":
+        made["rear"][2].update(aim)
+        return made, {}, None
+    if name == "mk4_irons":                                                         # its front one is fixed
+        made["rear_leaf"] = (cut_off(rear, (Z > 96) & (rear.v == STEEL_DARK)), (0, 1, 96), aim)
+        return made, {"rear_leaf": "rear"}, {"flip": turning(1, rear_leaf=DOWN["rear_leaf"])}
+    made["rear_leaf"] = (cut_off(rear, (Z > 95) & (rear.v != STEEL_DARK)), (0, 1.5, 96), aim)
+    made["front_leaf"] = (cut_off(front, (Z > 95) & (front.v != STEEL_DARK)), (0, 60 + near, 96), {})
+    return made, {"rear_leaf": "rear", "front_leaf": "front"}, {"flip": turning(1, **DOWN)}

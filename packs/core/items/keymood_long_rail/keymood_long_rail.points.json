@@ -1,0 +1,15 @@
+{
+  "model": "keymood_long_rail.vox",
+  "size": [
+    8,
+    42,
+    6
+  ],
+  "points": {
+    "under": [
+      4.0,
+      2.0,
+      4.0
+    ]
+  }
+}

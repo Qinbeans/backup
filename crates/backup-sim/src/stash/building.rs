@@ -145,7 +145,7 @@ impl Stash {
                     if !matches!(part.place, Place::Tiles { .. }) {
                         return Err(Refusal::Taken);
                     }
-                    part.place = place;
+                    (part.place, part.item.slot) = (place, None);
                 }
                 Source::New(item) => {
                     let id = after.next;

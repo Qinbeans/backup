@@ -152,6 +152,57 @@ parts = [
     Part("grasp", (12, 5, 39), (14, 7, 41), GUN, "gun", {"hand": GUN}).fill(core),
 ]
 
+def armour():
+    """What he has on over the coat: shields at the shoulders, painted like the helmet, pads on the thighs with rounds before
+    them, and a vest below it all, which shows at the throat and under the hem. Filled last, so that the dirt on the
+    others stays where it was. Not made for whoever only borrows from this file."""
+    pad, fold = [ink(66, 70, 54), ink(58, 62, 48), ink(74, 78, 60)], ink(40, 42, 34)
+    vest, seam = [ink(50, 54, 60), ink(44, 48, 54), ink(56, 60, 66)], ink(32, 34, 38)
+
+    def steel():
+        return SCRAPE if b.rng.random() < 0.05 else pick(HELMET)
+
+    def sleeve(off, out, y, z):
+        # One tall shield on the outside, bent around the arm, over a thick pad.
+        wide = 8.2 - max(0, 56 - z) * 0.8 - max(0, z - 70) * 1.1
+        if 2.2 < np.hypot(out, y * 0.72) - 5.4 <= 3.6 and out > 2 and 53 <= z < 75 and abs(y) < wide:
+            if abs(y) > wide - 1.3 or z in (53, 74):
+                return EDGE
+            if 60 <= z < 63:
+                return LABEL if (int(y + 20) + z) % 4 < 2 else DARK   # a warning, for whoever gets near the gun
+            return steel()
+        top = z < 70 or np.hypot(out, y) < 7.4 - (z - 69) * 1.3
+        if 52 <= z < 73 and off <= (1.9 if z < 69 else 5) and top:
+            return fold if z in (52, 57, 62, 67) else pick(pad)
+        return 0
+
+    def skirt(off, out, y, z):
+        around = np.degrees(np.arctan2(y, out))
+        low = 26 if y > -3 else 29
+        if z < low or z >= 41 or out < -3:
+            return 0
+        if off <= 1.8:
+            return pick(STRAP) if z >= 39 else fold if z in (low, 32) or int(around + 180) % 36 < 4 else pick(pad)
+        # A plate on the outside, and rounds in loops below it.
+        if off <= 2.9 and 33 <= z < 39 and -50 < around < 80:
+            return EDGE if z in (33, 38) or not -42 < around < 72 else steel()
+        if off <= 2.9 and 28 <= z < 32 and -20 < around < 100 and int(around + 180) % 12 < 7:
+            return TIP if z == 31 else pick(STRAP) if z == 29 else pick(BRASS)
+        return 0
+
+    def undervest(x, y, z):
+        side = abs(x + 0.5)
+        if 69 <= z < 73:                                              # a guard for the throat, inside the collar
+            ring = b.rounded(x, y, 0, 1, 5.8, 5.6, 2.4) and not b.rounded(x, y, 0, 1.5, 5.1, 5.0, 2)
+            return seam if ring and z == 72 else pick(vest) if ring else 0
+        if not 39 <= z < 44 or in_torso(x, y, z) <= 1 or in_torso(x, y, z, 1.1) > 1:
+            return 0
+        return seam if z == 39 or int(side) % 4 == 3 else pick(vest)
+
+    return [*him.sleeves(sleeve), *him.skirts(skirt),
+            Part("undervest", (-13, -11, 38), (13, 11, 75), (0, 0, 44), "torso").fill(undervest)]
+
+
 FORE = np.array((0, 14, 1.0))                                         # where his left hand has it, from the grip
 
 
@@ -301,10 +352,12 @@ def like_the_gun(x, y, z):
 
 
 if __name__ == "__main__":
-    posing.save(b, Path(sys.argv[1]) / "npcs/gunner", "gunner", "Gunner", parts, clips)
+    worn_over = armour()
+    posing.save(b, Path(sys.argv[1]) / "npcs/gunner", "gunner", "Gunner", parts + worn_over, clips)
     print(posing.lowest(parts, clips))
     if len(sys.argv) > 2:
         parts[-1] = Part("grasp", (8, -8, 30), (18, 34, 46), GUN, "gun").fill(like_the_gun)
+        parts += worn_over
         for own in clips.values():
             own["tracks"].pop()
         posing.sheet.palette = list(b.PALETTE)

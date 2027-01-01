@@ -109,6 +109,31 @@ class Giant:
                     b.Part(f"shin_{n}", (c - 6, -6, 0), (c + 6, 10, KNEE + 3), (c, 0, KNEE), f"leg_{n}").fill(shin)]
         return posing.with_feet(b, out, ANKLE) if self.ankles else out
 
+    def sleeves(self, paint):
+        """What armours the upper arms. paint(off, out, y, z): off is how far outside the arm a place is, out how far
+        from its middle away from the body. Nothing is on the inside, where the body is."""
+        def side(n, way):
+            c = SHOULDER[0] * way
+
+            def what(x, y, z):
+                out, r = (x + 0.5 - c) * way, by(UPPER, z)
+                off = np.hypot(out, (y + 0.5) / 1.08) - r
+                return paint(off, out, y + 0.5, z) if off > 0 and out > -3 else 0
+            return self.b.Part(f"sleeve_{n}", (c - 11, -11, ELBOW), (c + 11, 11, 78), (c, 0, SHOULDER[2]), f"arm_{n}").fill(what)
+        return [side("left", -1), side("right", 1)]
+
+    def skirts(self, paint):
+        """The same for the thighs, with sides from the middle of the body on."""
+        def side(n, way):
+            c = SIDE * way
+
+            def what(x, y, z):
+                out = (x + 0.5 - c) * way
+                off = np.hypot(out, (y + 0.5) / 1.1) - by(THIGH, z)
+                return paint(off, out, y + 0.5, z) if off > 0 and out > -5 else 0
+            return self.b.Part(f"skirt_{n}", (c - 12, -14, KNEE), (c + 12, 14, HIP + 3), (c, 0, HIP), f"leg_{n}").fill(what)
+        return [side("left", -1), side("right", 1)]
+
     def head(self, paint):
         """paint(side, y, z, x): side from his nose on, y from the middle of the head."""
         def what(x, y, z):

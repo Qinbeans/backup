@@ -17,6 +17,10 @@ pub struct Preset {
     /// in it.
     #[serde(default)]
     pub parts: BTreeMap<String, String>,
+    /// The slots of the rails that parts are in, by the names of the same places. Those of before there
+    /// were any have none, and then each is where it goes by itself.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub slots: BTreeMap<String, u8>,
 }
 
 /// Those of a file as they are kept: no more of them and no longer names than there can be.
@@ -36,6 +40,16 @@ mod tests {
     use super::super::stash::tests::new_file;
     use super::*;
 
+    #[test]
+    fn presets_from_before_there_were_slots_are_read() {
+        let old = r#"{"name": "Old", "gun": "placeholder:mk4",
+            "parts": {"sight": "placeholder:mk4_irons"}}"#;
+        let preset: Preset = serde_json::from_str(old).unwrap();
+        assert_eq!((preset.parts.len(), preset.slots.len()), (1, 0));
+        let again = serde_json::to_string(&preset).unwrap();
+        assert!(!again.contains("slots"), "{again}");
+    }
+
     /// Files from before there were any have none, and what nobody knows any more is kept as it is.
     #[test]
     fn presets_survive_a_restart_and_old_files_have_none() {
@@ -49,6 +63,7 @@ mod tests {
             name: "Night walk".into(),
             gun: "placeholder:no_such_gun".into(),
             parts: [("tail".into(), "placeholder:no_such_part".into())].into(),
+            slots: [("tail".into(), 7)].into(),
         };
         locker.presets.push(odd.clone());
         locker.save();

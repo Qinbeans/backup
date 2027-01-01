@@ -16,6 +16,8 @@ const GAP: f32 = 3.0;
 const ABOVE: f32 = 5.0;
 /// Where a name goes on in another line.
 const HANGS: &str = "  ";
+/// For guns that have holes.
+const ANY_HOLE: &str = "Drag a rail to any of its holes";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tone {
@@ -134,9 +136,12 @@ fn yours(plan: &Plan) -> Vec<Told> {
     let used = used.map(|line| (format!("+ {}", line.name), String::new(), Tone::Used));
     let off = plan.off.iter();
     let off = off.map(|off| (format!("- {off}"), String::new(), Tone::Off));
+    let slid = plan.slid.iter();
+    let slid = slid.map(|name| (name.clone(), String::new(), Tone::Used));
     let mut told = Vec::new();
     for (name, list) in [
         ("Yours", used.collect::<Vec<Told>>()),
+        ("To another slot", slid.collect()),
         ("To the stash", off.collect()),
     ] {
         if !list.is_empty() {
@@ -241,7 +246,14 @@ impl Gunbench {
             None => told.extend(yours),
         }
         if plan.is_done() {
-            for hint in ["Trying costs nothing", "Arrows and Enter work too"] {
+            let has_holes = self.rails.0.iter().any(|line| line.side.is_holes());
+            let hints = [
+                "Trying costs nothing",
+                "Arrows and Enter work too",
+                "Click a rail: smart placement",
+            ];
+            let more = has_holes.then_some(ANY_HOLE);
+            for hint in hints.into_iter().chain(more) {
                 told.push((hint.into(), String::new(), Tone::Hint));
             }
         }

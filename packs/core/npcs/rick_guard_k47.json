@@ -10,13 +10,13 @@
   "tint": [0.9, 0.82, 0.72],
   "wears": [
     {"item": "core:combat_helmet", "part": "combat_helmet", "loot": 100},
-    {"item": "core:plate_carrier", "part": "plate_carrier", "fitted": {"front": "core:level_iv_plate", "back": "core:level_iv_plate"}, "loot": 100},
+    {"item": "core:solenya_vest", "part": "solenya_vest", "fitted": {"front": "core:level_iv_plate", "back": "core:level_iv_plate", "arms": "core:heavy_sleeves", "legs": "core:heavy_skirt"}, "loot": 100},
     {"item": "core:backpack", "part": "backpack", "loot": 100},
     {"item": "core:dark_gloves", "part": "gloves", "loot": 100}
   ],
   "equipped": {
     "item": "core:k47",
-    "fitted": {"cover": "core:hind_leg_cover", "sight": "core:eyeotek_holo", "muzzle": "core:jaymack_brake_k47", "handguard": "core:midwife_guard", "stock": "core:marshall_stock", "grip": "core:hoagie_grip_saba", "trigger": "core:dtt_k47", "under": "core:slanted_foregrip"},
+    "fitted": {"cover": "core:hind_leg_cover", "sight": "core:eyeotek_holo", "muzzle": "core:jaymack_brake_k47", "handguard": "core:midwife_guard", "stock": "core:marshall_stock", "grip": "core:hoagie_grip_saba", "trigger": "core:dtt_k47", "under_mount": "core:em_lock_long_rail", "under": "core:slanted_foregrip"},
     "loot": 100
   },
   "inventory": [

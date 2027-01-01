@@ -17,6 +17,9 @@
   "check_ms": 2000,
   "handling": {"held": [0.125, -0.2, -0.33], "eye": 0.24, "raise_ms": 520, "draw_ms": 1050, "stow_ms": 800},
   "places": {
+    "scope": ["core:maelstrom_hit_eagle", "core:maelstrom_rasor", "core:nightfarce_attacker"],
+    "canted": ["core:side_eye", "core:plan_b_irons"],
+    "magnifier": ["core:eyeotek_g30", "core:apollo_micro_d3x"],
     "sight": [
       "core:mkgl_sight",
       "core:red_dot",
@@ -24,7 +27,8 @@
       "core:maelstrom_sparq",
       "core:maelstrom_venim",
       "core:maelstrom_hughie",
-      "core:scalawag_leap"
+      "core:scalawag_leap",
+      "core:bodger_mount", "core:nosebleed_mount", "core:spurr_mount", "core:tripecon_reaper", "core:dna_irons", "core:giselle_irons", "core:novacain_irons", "core:mk4_irons", "core:mk16_handle"
     ],
     "handguard": ["core:mkgl_grip", "core:mkgl_rails"],
     "adapter": ["core:mkgl_wire_stock", "core:mkgl_buffer_tube"],

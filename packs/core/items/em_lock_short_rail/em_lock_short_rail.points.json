@@ -1,0 +1,15 @@
+{
+  "model": "em_lock_short_rail.vox",
+  "size": [
+    8,
+    26,
+    6
+  ],
+  "points": {
+    "under": [
+      4.0,
+      -1.0,
+      4.0
+    ]
+  }
+}

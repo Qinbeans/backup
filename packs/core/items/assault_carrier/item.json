@@ -8,6 +8,8 @@
   "armour": {"limb": "torso", "level": "IIIA", "lasts": 16},
   "places": {
     "front": ["core:level_ii_insert", "core:level_iiia_insert", "core:level_iii_plate", "core:level_iii_plus_plate", "core:level_iv_plate"],
-    "back": ["core:level_ii_insert", "core:level_iiia_insert", "core:level_iii_plate", "core:level_iii_plus_plate", "core:level_iv_plate"]
+    "back": ["core:level_ii_insert", "core:level_iiia_insert", "core:level_iii_plate", "core:level_iii_plus_plate", "core:level_iv_plate"],
+    "arms": ["core:soft_sleeves", "core:heavy_sleeves"],
+    "legs": ["core:soft_skirt", "core:heavy_skirt"]
   }
 }

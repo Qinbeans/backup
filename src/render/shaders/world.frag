@@ -95,4 +95,8 @@ void main() {
     if (colDiffuse.a > 0.99 && colDiffuse.a < 0.998) {
         color.rgb = marked(color.rgb, (colDiffuse.a > 0.9942 ? 1.0 : 0.8) * (1.0 - fog));
     }
+    // A silencer after many shots, see silencer.rs: the redder, the hotter.
+    if (colDiffuse.a > 0.976 && colDiffuse.a < 0.985) {
+        color.rgb = glowingHot(color.rgb, smoothstep(0.04, 0.6, colDiffuse.r - colDiffuse.b) * (1.0 - fog));
+    }
 }

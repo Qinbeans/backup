@@ -11,7 +11,7 @@ use super::super::panel::{Sketch, small};
 use super::super::view::{WAITS, Words};
 use super::list::{self, From, Row};
 use super::{INSET, Parts, ROW, TITLE};
-use crate::menus::boxes::Boxes;
+use crate::menus::boxes::{Boxes, Fill};
 use crate::menus::{fits, needs};
 use crate::storage::stash::Locker;
 
@@ -19,6 +19,8 @@ const CHOSEN: Color = Color::rgb(255, 176, 72);
 const LIT: Color = Color::rgb(34, 44, 38);
 const BETTER: Color = Color::rgb(96, 196, 104);
 const WORSE: Color = Color::rgb(232, 96, 72);
+/// Behind what is wrong.
+const WARNS: Color = Color::rgb(150, 44, 30);
 const HOW: &str = "Click a part or a +";
 const NOWHERE: &str = "It does not go on this";
 const WAITS_FOR: &str = "Something else comes first";
@@ -200,7 +202,7 @@ impl Drawn {
             Some(_) => parts.dropped_on(pointer, |at| takes(at).is_some()),
             None => parts.pointed(pointer),
         };
-        let pointed = pointed.filter(|_| is_inside);
+        let pointed = pointed.filter(|_| is_inside && !parts.is_closely);
         // The colour of a place: of what is pointed at or chosen, or of those that what is held
         // goes to, now or once something else was done. Others have none.
         let color_of = |at: u8| {
@@ -232,6 +234,9 @@ impl Drawn {
         let (name, is_seen) =
             closeup.show_in(locker, parts.gun, &parts.turning, room, parts.width, shown);
         write(&name, x, area.y + 1.0, NAME);
+        if parts.is_closely {
+            return (on, is_seen);
+        }
         // Words are over the model, and boxes are not.
         for (at, (x, y)) in parts.marks() {
             let Some(spot) = parts.places.iter().find(|spot| spot.at == at) else {
@@ -301,6 +306,17 @@ impl Drawn {
             room -= wide + GAP;
         }
         small::write(&mut on, (x, below), &cut(&line, room), color);
+        if let Some(warns) = parts.warns.as_ref().filter(|_| held.is_none()) {
+            // Between the gun and the words under it.
+            let plate = Area {
+                x,
+                y: below - small::LINE - 4.0,
+                wide: small::width(warns) + 4.0,
+                high: small::LINE + 1.0,
+            };
+            on.fill(plate, WARNS);
+            small::write(&mut on, (x + 2.0, plate.y + 1.0), warns, NAME);
+        }
         if parts.has_list() {
             self.list(locker, parts, pointer, &mut on);
         }
