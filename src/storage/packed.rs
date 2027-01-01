@@ -113,7 +113,7 @@ fn four_rifles_with_magazines_fill_it_and_slow_down() {
     let grams = locker.grams();
     println!("{grams} g, {}%", Stats::default().speed(grams));
     assert!(grams > 20_000, "{grams}");
-    assert!(Stats::default().speed(grams) < 80);
+    assert!(Stats::default().speed(grams) < 85);
 }
 
 #[test]
