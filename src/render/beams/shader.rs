@@ -3,7 +3,7 @@ use backup_sim::utils::vec3::Vec3;
 use beam::Shader;
 
 use super::Picture;
-use crate::content::pack::{Air, Shines};
+use crate::content::pack::{Air, Shine, Shines};
 use crate::render::vision::{TUBES, ToldTubes};
 
 /// The two programs that draw light in the air. What they share is in `air.glsl`.
@@ -65,15 +65,16 @@ impl AirShader {
         } else {
             shines.light
         };
-        for (place, light) in [
-            (self.color, vision.light(shines.light)),
-            (self.beside, beside),
-        ] {
+        let light = match shines.kind {
+            Shine::Laser => vision.laser(shines.light),
+            Shine::Torch => vision.light(shines.light),
+        };
+        for (place, light) in [(self.color, light), (self.beside, beside)] {
             let [r, g, b] = light.map(|channel| f32::from(channel) / 255.0);
             self.shader.set_vec3(place, r, g, b);
         }
         self.shader
-            .set_float(self.bare, if vision.has_free_view() { 1.0 } else { 0.0 });
+            .set_float(self.bare, if vision.bare { 1.0 } else { 0.0 });
         self.tubes.tell(&self.shader, &vision.round);
         self.shader.set_float(self.time, picture.time);
         let [from, to] = picture.look.fog_range;

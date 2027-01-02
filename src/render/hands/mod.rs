@@ -3,15 +3,20 @@
 
 pub mod arms;
 mod blend;
-mod carry;
+pub(super) mod carry;
 mod casings;
 mod clear;
+pub mod dial;
 mod dot;
 pub mod flash;
+pub mod front;
+mod goggled;
 mod gun;
 mod motion;
 mod plan;
 pub mod scope;
+#[cfg(test)]
+mod sights;
 pub mod silencer;
 pub mod smoke;
 #[cfg(test)]
@@ -33,7 +38,9 @@ use crate::content::looks::Looks;
 use crate::content::pack::{Dot, Shines};
 use crate::render::vision::Vision;
 pub use carry::swung;
-pub use plan::{CANTED_BY, VOXEL};
+#[cfg(test)]
+pub use plan::tests as plan_tests;
+pub use plan::{CANTED_BY, LooksAt, Room, VOXEL, room};
 
 use arms::Arms;
 use carry::Moment;
@@ -91,6 +98,8 @@ pub struct Holding {
     pub crowded: f32,
     /// It is on its way up to the eye.
     pub aiming: bool,
+    /// How far goggles are down before the eyes, from 0 to 1.
+    pub goggled: f32,
     /// Metres walked in all, and how much the steps swing the gun, from 0 to 1.
     pub walked: f32,
     pub swing: f32,
@@ -252,6 +261,12 @@ impl Hands {
         self.dot(out)?.switches()
     }
 
+    /// Whether goggles can stay down while one looks through this sight of it.
+    pub fn has_room(&self, out: usize, looks: LooksAt) -> bool {
+        let gun = self.guns.get(out).and_then(Option::as_ref);
+        gun.is_none_or(|gun| gun.has_room(looks))
+    }
+
     /// Which way through its settings it gets closer or brighter: 1 on, or -1 back.
     pub fn up(&self, out: usize) -> i8 {
         self.dot(out).map_or(1, Dot::up)
@@ -272,7 +287,8 @@ impl Hands {
     }
 
     /// Draw them as they are seen through this. `time` is in seconds.
-    pub fn see(&self, vision: &Vision, time: f32) {
+    pub fn see(&mut self, vision: &Vision, time: f32) {
+        self.arms.are_warm = vision.sees.needs_warmth();
         self.shader.see(vision, time);
     }
 
@@ -365,7 +381,9 @@ fn moment(holding: &Holding) -> Moment {
         aimed,
         canted: holding.canted,
         aside: holding.aside,
+        setting: holding.setting,
         aiming: holding.aiming,
+        goggled: holding.goggled,
         moved: swing + Vec3::new(0.0, HEAVES * heaved, 0.0),
         off: [up + HEAVES_UP * heaved, right],
         raised: holding.raised,

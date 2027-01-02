@@ -1,6 +1,7 @@
 //! What an enemy does with what it knows.
 
-use super::{Attack, Enemy, Foe, Friends, Load, Night, Whom};
+use super::tactics::BELOW;
+use super::{Attack, Enemy, Foe, Friends, Load, Night, Tactics, Whom};
 use crate::STEP;
 use crate::explosives::Danger;
 use crate::health::{Limb, Region};
@@ -50,6 +51,8 @@ const WEAKENS: [u16; 3] = [100, 75, 50];
 /// How much further a blow lands than where it begins, in metres: stepping back in time
 /// helps, and one step does not.
 pub(super) const LUNGES: f32 = 0.35;
+/// So much less likely a shot hits somebody of whom there is no more to see than their head.
+const ONLY_HEAD: f32 = 0.25;
 /// It goes to the nearest to its player of so many places to look for them.
 const LOOKS_IN: u32 = 5;
 /// After so many footsteps whoever came with a wave has looked for long enough, and goes to the player.
@@ -108,6 +111,11 @@ pub enum Mood {
     Mending,
     /// About to ram whoever is close, for one that braces for something else.
     Lowering,
+    /// Running to where nobody sees it, and down behind something there.
+    Dashing,
+    Covering,
+    /// It has to get over something that went wrong.
+    Fumbling,
 }
 
 /// Where it is and what time it is.
@@ -200,44 +208,63 @@ impl Enemy {
             self.velocity = (self.position - before) * (1.0 / STEP);
             return None;
         }
+        let is_hit = self.struck_by.is_some();
         let whom = self.choose(around, &mut rng, events);
         if self.mends(around, &whom, &mut rng, events)
             || self.throws_at(around, &whom, &mut rng, events)
             || self.launches_at(around, &whom, events)
             || self.ducks(around, &whom)
+            || self.covers(around, &whom, is_hit, &mut rng, events)
         {
             self.velocity = (self.position - before) * (1.0 / STEP);
+            self.sets_posture(around, &whom);
             return None;
         }
         let blow = match self.kind.stalks {
             Some(stalks) => self.stalk_on(&stalks, around, &whom, events),
-            None => self.act(around, &whom, events),
+            None => self.act(around, &whom, is_hit, events),
         };
         self.velocity = (self.position - before) * (1.0 / STEP);
+        self.sets_posture(around, &whom);
         blow.map(|blow| (whom.foe, blow))
     }
 
     /// One step of whoever does not hunt.
-    fn act(&mut self, around: &mut Around, whom: &Whom, events: &mut Events) -> Option<Blow> {
+    fn act(
+        &mut self,
+        around: &mut Around,
+        whom: &Whom,
+        is_hit: bool,
+        events: &mut Events,
+    ) -> Option<Blow> {
         let at = self.position;
         let who = self.number;
         let did = |did| Event::Enemy { who, at, did };
+        let is_told = self.is_flood || self.kind.tracks && self.is_at_home(whom.position);
+        // Whoever is hit knows of it, however quiet the shot was.
+        let is_told =
+            !whom.is_dead && (whom.is_player() && is_told || is_hit || self.flinching > 0);
         let (sees, hears) = (
             self.sees(around, whom),
-            !whom.is_dead
-                // Whoever is hit knows of it, however quiet the shot was.
-                && (whom.is_player() && (self.is_flood || self.kind.tracks && self.is_at_home(whom.position))
-                    || self.flinching > 0
-                    || self.hears(whom, events)),
+            is_told || !whom.is_dead && self.hears(whom, events),
         );
         self.knows = match sees || hears {
             true => REMEMBERS,
             false => self.knows.saturating_sub(1),
         };
         let mut rng = self.chances(around);
+        let is_idle = !sees && !hears && matches!(self.mood, Mood::Standing | Mood::Roaming);
+        if is_idle && self.is_called_by_shots(around, &mut rng) {
+            return None;
+        }
         match self.mood {
             Mood::Standing | Mood::Roaming if sees || hears => {
-                self.goal = self.within_reach_of_home(whom.position);
+                self.drill.by_ear = !sees && !is_told && self.tactics() != Tactics::None;
+                let place = match self.drill.by_ear {
+                    true => self.by_ear(around, whom, events, &mut rng),
+                    false => whom.position,
+                };
+                self.goal = self.within_reach_of_home(place);
                 events.push(did(Did::Noticed));
                 self.become_(Mood::Startled);
             }
@@ -265,11 +292,25 @@ impl Enemy {
                 }
             }
             Mood::Hunting => {
-                if self.knows > 0 && self.is_elsewhere(whom) {
+                if sees || is_told {
+                    self.drill.by_ear = false;
+                } else if hears && self.tactics() != Tactics::None {
+                    let place = self.by_ear(around, whom, events, &mut rng);
+                    self.goal = self.within_reach_of_home(place);
+                    self.drill.by_ear = true;
+                } else if self.knows == 0 {
+                    // Somebody else has found somebody.
+                    if let Some(place) = self.joins(around, &mut rng) {
+                        self.goal = self.within_reach_of_home(place);
+                    }
+                }
+                if self.knows > 0 && !self.drill.by_ear && self.is_elsewhere(whom) {
                     self.goal = self.within_reach_of_home(whom.position);
                 }
                 let away = (whom.position - self.position).length();
-                let is_near = sees && away <= self.kind.attack.reach;
+                let is_near = sees
+                    && away <= self.kind.attack.reach
+                    && (self.kind.attack.hits.is_none() || self.aims_at(around, whom).is_some());
                 if self.stamps(around, whom) {
                     events.push(did(Did::Reared));
                     self.become_(Mood::Rearing);
@@ -290,7 +331,7 @@ impl Enemy {
                 } else if sees && !is_near && self.charges(around, whom) {
                     events.push(did(Did::Braced));
                     self.become_(Mood::Bracing);
-                } else if self.go(around, self.kind.hunts, events) && self.knows == 0 {
+                } else if self.go(around, self.nears(sees, whom), events) && self.knows == 0 {
                     // Whoever is where it cannot get to is waited for.
                     self.become_(Mood::Standing);
                 }
@@ -428,6 +469,10 @@ impl Enemy {
             | Mood::FallingBack
             | Mood::Mending
             | Mood::Lowering
+            // Before this.
+            | Mood::Dashing
+            | Mood::Covering
+            | Mood::Fumbling
             | Mood::Dead => {}
         }
         None
@@ -448,7 +493,7 @@ impl Enemy {
 
     /// Where its shots come from.
     pub(super) fn muzzle(&self) -> Vec3 {
-        self.position + Vec3::new(0.0, self.kind.eyes - 0.2, 0.0)
+        self.position + Vec3::new(0.0, self.kind.eyes * self.height() - BELOW, 0.0)
     }
 
     /// Whether a friend is between it and a player whom it would shoot at or burn.
@@ -468,6 +513,14 @@ impl Enemy {
         met.is_some_and(|(who, ..)| !whom.is_number(who) && !friends.is_against(self, who))
     }
 
+    /// What of somebody it can hit from where it holds its gun: their chest, or no more than their head.
+    fn aims_at(&self, around: &Around, whom: &Whom) -> Option<Vec3> {
+        let from = self.muzzle();
+        [whom.chest, whom.eye]
+            .into_iter()
+            .find(|at| around.level.is_seen_by_enemies(from, *at))
+    }
+
     /// Shoot at a player who can be seen.
     fn shoot(
         &self,
@@ -483,19 +536,31 @@ impl Enemy {
             }
         };
         let from = self.muzzle();
-        let to = whom.chest - from;
-        let mut chance = self.good(to.length(), whom);
+        let aim = self.aims_at(around, whom);
+        let to = aim.unwrap_or(whom.chest) - from;
+        let is_head = aim.is_some_and(|at| at != whom.chest);
+        let mut chance = match aim {
+            Some(_) => self.good(to.length(), whom),
+            None => 0.0,
+        };
+        if is_head {
+            chance *= ONLY_HEAD;
+        }
         if whom.velocity.length() > 1.0 {
             chance *= 0.5;
         }
         if (rng.below(100) as f32) < chance {
             // Somebody may have walked into it since.
             let is_caught = (around.friends).is_in_the_way(self, whom, from, to);
-            trace(events, from, whom.chest);
+            trace(events, from, from + to);
             if is_caught {
                 return None;
             }
-            return Some(self.wound(rng));
+            let mut blow = self.wound(rng);
+            if is_head {
+                blow.region = Region::Head;
+            }
+            return Some(blow);
         }
         let ahead = to.normalized();
         let stray = Stray {
@@ -642,12 +707,12 @@ impl Enemy {
     }
 
     /// The place that it does not leave, if it has one.
-    fn home(&self) -> Option<Vec3> {
+    pub(super) fn home(&self) -> Option<Vec3> {
         self.stalk.post.filter(|_| self.kind.keeps > 0)
     }
 
     /// Whether somebody there is near enough to its own place to go for.
-    fn is_at_home(&self, at: Vec3) -> bool {
+    pub(super) fn is_at_home(&self, at: Vec3) -> bool {
         let keeps = f32::from(self.kind.keeps);
         self.home().is_none_or(|home| (at - home).length() <= keeps)
     }
@@ -731,7 +796,10 @@ impl Enemy {
         let speed = speed * LIMPS[self.health.broken(Limb::LEGS)];
         let step = way.normalized() * (speed * STEP).min(way.length());
         let walks = self.mood == Mood::Roaming || self.mood == Mood::Stalking && self.lurks();
-        let stride = self.kind.strides[usize::from(!walks)];
+        let stride = match walks {
+            true => self.kind.strides[0],
+            false => self.strides_at(speed),
+        };
         self.walk(around, step, stride, events);
         false
     }
@@ -849,5 +917,8 @@ wire!(
         FallingBack,
         Mending,
         Lowering,
+        Dashing,
+        Covering,
+        Fumbling,
     }
 );

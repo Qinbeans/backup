@@ -5,7 +5,7 @@ use anyhow::{Context, Result, ensure};
 use backup_sim::STEP_RATE;
 use backup_sim::enemies::{
     self, Calls, Charge, Current, Faction, Flees, Guard, HitBox, HitBoxes, Kind, Load, Lobs, Mends,
-    PATTERN, Quake, Role, Serves, Spray, Stalks, Wits,
+    PATTERN, Quake, Role, Serves, Spray, Stalks, Tactics, Wits,
 };
 use backup_sim::health::Health;
 use backup_sim::level::collision::Body;
@@ -43,6 +43,14 @@ fn magazine(item: &str) -> Result<Option<player::Magazine>> {
 
 /// The part that stands for what is in its hand, where that is a model of its own.
 pub const HELD: &str = "held";
+/// How the parts of a model are called that sleeves and the skirt of a vest do not reach.
+const LOW_PARTS: [&str; 3] = ["forearm_", "hand_", "shin_"];
+
+/// The two parts of a model that show sleeves or a skirt, by the full id of those.
+fn pair(id: &str) -> [String; 2] {
+    let name = id.rsplit(':').next().unwrap_or(id);
+    ["left", "right"].map(|side| format!("{name}_{side}"))
+}
 
 /// `npcs/<id>.json`
 #[derive(Clone, Debug, Deserialize)]
@@ -115,10 +123,36 @@ pub struct Npc {
     mends: Option<Mending>,
     /// Whether it runs from a grenade that lies near it. Whoever is a machine or an animal does not.
     evades: Option<bool>,
+    /// How well it fights. Without it, by ways of its own.
+    #[serde(default)]
+    tactics: Skill,
     /// If it throws grenades at whoever stays hidden. How many it has is what its inventory says.
     throws: Option<Throwing>,
     /// If it fires a launcher.
     launches: Option<Launching>,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Skill {
+    #[default]
+    None,
+    Clumsy,
+    Trained,
+    Drilled,
+    Expert,
+}
+
+impl From<Skill> for Tactics {
+    fn from(skill: Skill) -> Self {
+        match skill {
+            Skill::None => Self::None,
+            Skill::Clumsy => Self::Clumsy,
+            Skill::Trained => Self::Trained,
+            Skill::Drilled => Self::Drilled,
+            Skill::Expert => Self::Expert,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -530,6 +564,18 @@ impl Carried {
         parts
     }
 
+    /// The sleeves and the skirt that are on a vest: what each covers, and its full id.
+    fn reaches(&self, item: &Item) -> Result<Vec<(Region, String)>> {
+        let mut all = Vec::new();
+        for id in self.parts(item).into_values() {
+            let armour = Item::load(&Item::folder(&id)?)?.armour;
+            if let Some(region) = armour.and_then(|armour| armour.limb) {
+                all.push((region, id));
+            }
+        }
+        Ok(all)
+    }
+
     /// How many there are, at most `most`, for this chance.
     pub fn count(&self, most: u16, chance: u64) -> u16 {
         let [least, up_to] = self.count.unwrap_or([most; 2]);
@@ -657,7 +703,7 @@ impl Npc {
                     stays == keeps.is_some(),
                     "hunts.keeps: for guards and leaders"
                 );
-                ensure!(keeps.is_none_or(|keeps| keeps >= 10), "hunts.keeps");
+                ensure!(keeps.is_none_or(|keeps| keeps >= 5), "hunts.keeps");
                 ensure!((1..=60_000).contains(&notices_ms), "hunts.notices_ms");
                 ensure!((0.1..=20.0).contains(&hears_shots), "hunts.hears_shots");
                 ensure!((1..=30).contains(&leaves_after), "hunts.leaves_after");
@@ -983,7 +1029,14 @@ impl Npc {
         let whole = shin.or(track);
         let part = whole.as_deref().unwrap_or(part);
         let mut limbs = self.limbs.0.iter().flatten().chain(&self.shown);
-        limbs.any(|limb| limb == part) || self.things().any(|t| t.part.as_deref() == Some(part))
+        // The sleeves and the skirt of its vest are two parts each.
+        let is_on_vest = || {
+            let covers = self.covers().unwrap_or_default();
+            covers.iter().any(|(_, own)| own == part)
+        };
+        limbs.any(|limb| limb == part)
+            || self.things().any(|t| t.part.as_deref() == Some(part))
+            || is_on_vest()
     }
 
     /// The model's folder in the core pack.
@@ -1090,13 +1143,20 @@ impl Npc {
     }
 
     /// What can break: what it covers, and its part of the model.
-    pub fn covers(&self) -> Result<Vec<(backup_sim::health::Region, &str)>> {
-        let worn = self.worn()?;
-        let covers = worn.iter().zip(&self.wears).filter_map(|(item, worn)| {
-            let region = item.armour?.limb?.rules();
-            Some((region, worn.part.as_deref()?))
-        });
-        Ok(covers.collect())
+    pub fn covers(&self) -> Result<Vec<(backup_sim::health::Region, String)>> {
+        let mut covers = Vec::new();
+        for (item, worn) in self.worn()?.iter().zip(&self.wears) {
+            let region = item.armour.and_then(|armour| armour.limb);
+            if let Some((region, part)) = region.zip(worn.part.clone()) {
+                covers.push((region.rules(), part));
+            }
+            for (region, id) in worn.reaches(item)? {
+                for part in pair(&id) {
+                    covers.push((region.rules(), part));
+                }
+            }
+        }
+        Ok(covers)
     }
 
     /// What the rules have to know. The boxes that can be hit are those of the model.
@@ -1125,6 +1185,7 @@ impl Npc {
                         Some([coils, _]) if coils == part => Serves::Coils,
                         _ => Serves::Nothing,
                     },
+                    bare: LOW_PARTS.iter().any(|low| part.starts_with(low)),
                     ..HitBox::new(limb, corner(piece.at), corner(high))
                 });
             }
@@ -1250,6 +1311,8 @@ impl Npc {
                     .map(|throws| throws.rules(self.grenades()))
                     .transpose()?,
                 launches,
+                tactics: self.tactics.into(),
+                kneels: shape.clip("duck").is_ok(),
             },
             flees: self.flees.map(|flees| Flees {
                 near: flees.near,
@@ -1325,6 +1388,31 @@ mod tests {
 
     use super::*;
 
+    /// Sleeves and the skirt of a vest protect an enemy as they do a player: not its forearms and shins.
+    #[test]
+    fn whoever_wears_sleeves_has_bare_forearms() {
+        for id in ["solenya_d", "rick_guard_k74"] {
+            let npc = Npc::load(id).unwrap();
+            let shape = npc.shape().unwrap();
+            let armour = npc.protection().unwrap().armour;
+            for region in [Region::Arms, Region::Legs] {
+                assert!(armour[region as usize].holds > 0, "{id} {region:?}");
+            }
+            let covers = npc.covers().unwrap();
+            assert!(covers.len() >= 5, "{id}: {covers:?}");
+            for (_, part) in &covers {
+                assert!(npc.shows(part), "{id}: {part}");
+                assert!(
+                    shape.pieces.iter().any(|piece| piece.name == *part),
+                    "{id}: {part}"
+                );
+            }
+            let rules = npc.rules(&shape).unwrap();
+            let bare = rules.boxes.iter().filter(|part| part.bare).count();
+            assert_eq!(bare, 6, "{id}");
+        }
+    }
+
     #[test]
     fn a_bandit_can_be_hit_where_it_is_seen() {
         let npc = Npc::load("bandit_a").unwrap();
@@ -1349,7 +1437,8 @@ mod tests {
         let head = kind.boxes.iter().find(|b| b.limb == Limb::Head).unwrap();
         assert!(-head.low.z > head.high.z, "{head:?}");
         let covered = npc.covers().unwrap();
-        assert_eq!(covered, [(Region::Head, "helmet"), (Region::Torso, "vest")]);
+        let worn = [(Region::Head, "helmet"), (Region::Torso, "vest")];
+        assert_eq!(covered, worn.map(|(region, part)| (region, part.into())));
         assert!(kind.health.armour(Limb::Torso).holds > 0);
     }
 

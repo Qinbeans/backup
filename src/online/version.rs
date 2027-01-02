@@ -1,6 +1,7 @@
 //! Which versions go together. Two of the same minor version do, whatever their patch: the
 //! rules, the numbers of the pack and the messages stay as they are in it, which
-//! `tests/version.rs` watches over.
+//! `tests/version.rs` watches over. A patch that could not wait can be an exception: see
+//! [`Version::SINCE`].
 //!
 //! Before a release there can be candidates, such as 0.6.0-rc1. Anything may still change between
 //! them, so each only goes with itself.
@@ -29,6 +30,15 @@ impl Version {
         candidate: FINAL,
     };
 
+    /// The last patch that changed the rules within its minor version. Those before it and those from
+    /// it on do not go together.
+    pub const SINCE: Self = Self {
+        major: 0,
+        minor: 8,
+        patch: 2,
+        candidate: FINAL,
+    };
+
     /// What this is.
     ///
     /// # Panics
@@ -41,7 +51,9 @@ impl Version {
 
     pub fn goes_with(self, other: Self) -> bool {
         let are_final = self.candidate == FINAL && other.candidate == FINAL;
-        self == other || are_final && (self.major, self.minor) == (other.major, other.minor)
+        let is_same = (self.major, self.minor) == (other.major, other.minor)
+            && (self >= Self::SINCE) == (other >= Self::SINCE);
+        self == other || are_final && is_same
     }
 }
 
@@ -99,6 +111,15 @@ mod tests {
             assert!(!ours.goes_with(version(other)), "{other}");
         }
         assert!(version("0.10.0") > version("0.9.9"), "they are numbers");
+    }
+
+    #[test]
+    fn a_patch_with_other_rules_does_not_go_with_those_before_it() {
+        let (before, since) = (version("0.8.1"), Version::SINCE);
+        assert_eq!(since.to_string(), "0.8.2");
+        assert!(!before.goes_with(since) && !since.goes_with(before));
+        assert!(since.goes_with(version("0.8.4")));
+        assert!(!since.goes_with(version("0.9.0")));
     }
 
     #[test]

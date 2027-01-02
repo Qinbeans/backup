@@ -1,5 +1,6 @@
 //! A raid: a level, who is in it, and time passing one step after another.
 
+mod bodies;
 mod bosses;
 mod changing;
 mod elites;
@@ -17,6 +18,7 @@ mod waves;
 
 use std::thread;
 
+use bodies::Bodies;
 use past::Past;
 
 use crate::enemies::{Enemy, Kind};
@@ -72,6 +74,7 @@ pub struct Raid {
     quiet: u32,
     /// How many have had each number so far.
     came: [u16; MOST_ENEMIES],
+    bodies: Bodies,
     /// How enemies were a moment ago, if somebody plays from far away.
     past: Option<Past>,
 }
@@ -113,6 +116,7 @@ impl Raid {
             boss: Boss::default(),
             quiet: 0,
             came: [0; MOST_ENEMIES],
+            bodies: Bodies::default(),
             past: None,
         }
     }
@@ -361,10 +365,13 @@ impl Raid {
     }
 
     /// Whoever comes in a wave looks for a player, or first goes for the nearest one of another
-    /// faction. Without that they would hardly meet, as they come from different sides.
-    fn sent(&self, one: Enemy) -> Enemy {
+    /// faction. Without that they would hardly meet, as they come from different sides. It is only
+    /// for somebody whom the player at this place can come upon as well.
+    fn sent(&self, one: Enemy, player: Vec3) -> Enemy {
         let all = self.state.enemies.iter().flatten();
         let others = all.filter(|other| !other.is_dead() && one.is_against(other));
+        let far = self.level.arrivals.far;
+        let others = others.filter(|other| (other.position - player).length() <= far);
         let away = |other: &&Enemy| (other.position - one.position).length();
         let nearest = others.min_by(|a, b| away(a).total_cmp(&away(b)));
         let own = u64::from(one.number()) << 40;
@@ -381,6 +388,9 @@ impl Raid {
         let came = &mut self.came[number];
         self.state.enemies[number] = enemy.map(|one| one.after(*came));
         *came = came.saturating_add(u16::from(enemy.is_some()));
+        if enemy.is_some() {
+            self.bodies.forget(number);
+        }
     }
 
     pub fn level(&self) -> &Level {
@@ -417,6 +427,7 @@ impl Raid {
         if self.is_over() {
             return;
         }
+        self.let_bodies_vanish();
         self.renew_roamers();
         self.send_elites();
         self.send_boss(events);
@@ -478,15 +489,15 @@ impl Raid {
         let new: Vec<_> = (first..).zip(wave.who[..come].iter().copied()).collect();
         let mut waits = false;
         for (i, kind) in new {
-            if self.state.enemies[i].is_none() {
+            if self.state.enemies[i].is_none() && self.came[i] == 0 {
                 if self.waits(&kind) {
                     waits = true;
                     continue;
                 }
                 let whom = self.whom_for(i);
                 let one = self.somewhere(kind, i, &whom);
-                let one = one.map(|one| self.sent(one));
-                self.put(i, one);
+                let from = whom.first().map(|(_, at)| *at);
+                self.put(i, one.zip(from).map(|(one, from)| self.sent(one, from)));
             }
         }
         // Also of the waves before it, if somebody is left of them.

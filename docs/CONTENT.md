@@ -151,6 +151,7 @@ An npc's body and how it moves:
 | `cover` | The part, one of its limbs, that it holds before the others. Nothing hits it while it braces or recovers, and only its lower half or so while it sticks in the ground |
 | `air` | For one with a `current`: the `part` that this comes out of, how much damage that `holds`, and the part `torn`, one of `shown`, that is seen once it is broken. Then there is no more current, its blows take 1.4 times as long, and it turns as much slower |
 | `faction` | `bandits`, `raiders`, `hunters` or `solenya`: they stand together, and fight the other factions. Without it one is only after the player |
+| `tactics` | How well it fights: `none`, `clumsy`, `trained`, `drilled` or `expert`. Left out it is `none`, for machines and whoever hunts by a plan of their own. A `clumsy` one fumbles, the others get behind something, run there and listen, each a little better than the one before |
 | `flinches`, `staggers` | How much one hit has to do before it interrupts them, a little or for longer |
 | `moves.half_width`, `moves.height` | The body, in metres. They only come from and go where it fits |
 | `moves.strides` | How far one round of the walk clip and of the run clip takes them, in metres. The clip follows the way, so feet do not slide |
@@ -173,7 +174,9 @@ And in its `attack`:
 
 - **Clips:** every rig has `stand`, `walk`, `run`, `startled`, `hurt` and `die`. One that hits has `wind_up` and
   `swing`, one that shoots `aim` and `shoot`, one that sprays all three of `wind_up`, `spray` and `swing`, one that charges also
-  `brace`, `charge` and `dazed`, one that lobs also `brace` and `lob`, one that quakes `brace` and `quake`, one that stamps `rear` and `stamp`, and one that `mends` the clip `mend` (`art/models/mending/mend.py`)
+  `brace`, `charge` and `dazed`, one that lobs also `brace` and `lob`, one that quakes `brace` and `quake`, one that stamps `rear` and `stamp`, and one that `mends` the clip `mend` (`art/models/mending/mend.py`).
+  Those with `tactics` can have `sprint`, `duck`, `kneel_aim`, `kneel_shoot` and `fumble` (`art/models/tactics/tactics.py`). With `duck` in its rig one
+  kneels, and is a fifth smaller then. Without the others it uses `run`, `aim`, `shoot` and `hurt`
   and the sound `mend`.
 
 **`mends`**, for one who falls back and treats itself once it is badly hurt. It runs to the nearest place where no player sees
@@ -316,7 +319,7 @@ The boss of a map, with those who guard them, is said by `boss`:
   them, or else come from elsewhere and go there. For that their own `hunts.as` has to be `leader`, or they have `moves.keeps`: so many
   metres from there they go for somebody, and then back. Those with them stand before one like that, do not get out of the way when hit, shoot past him,
   and all run at whoever has left him with less than a third. Without `place` they come for
-  the players.
+  the players. No way out opens within `keeps` and 10 metres of a `place` like that.
 - No wave waits for a boss who has a `place`, or is there from the beginning. For the others it does, as for everybody in it.
 - `with` can be left out. It is up to 8, as evenly from `of` as it goes, and all of these `hunts` as `guard`: they appear around
   the boss, stay as near as their `keeps`, are told where whoever the boss goes for is, and go round to the sides once the boss
@@ -486,7 +489,7 @@ it is fired or pumped, and any other throws brass.
 ### Rounds
 
 One folder in `ammo` for each kind. A gun with magazines takes every kind of its `calibre`, a
-shotgun those that its `tube` names, and there is room for five kinds. A magazine names the
+shotgun those that its `tube` names, and there is room for eight kinds. A magazine names the
 `calibres` of the rounds that go into it. It takes any mix of them, 60 at most.
 
 Every round needs a line for the loose ones in `src/content/placeholders/`, and one for each kind of magazine that it goes into, which
@@ -743,6 +746,22 @@ An attachment with a `dot` is a sight that one looks through:
 - A second sight that would be in its way goes to the point `canted_front`.
 - The test `a_magnifier_has_room_behind_the_sight_and_aside` finds what goes through it.
 
+**Rails, slots and what moves on a part:**
+
+- **`ID.rails.json` and `ID.slots.json`** are written by `art/models/rails.py PACK` off the voxels. Run it after any change to a model. The first has rows of
+  teeth, the second rows of slots that a short rail is screwed to, Em-lock or Keymood (`art/models/ar15/slots.py`). The game does not read the second yet.
+- **Short rails** (`art/models/rail_sections/make.py`) have a model for each side: `ID.vox` for below, `left/left.vox` and `right/right.vox`. The point `under`, `left`
+  or `right` goes to the rear end of the first slot that they take, on the surface. `takes` in their `slots.json` is how many they cover.
+- **A scope that zooms** has the pieces `body` and `zoom_ring`. The clip `zoom` turns the ring from the least to the most, and the point `zoom` is where a hand
+  takes its lever.
+- **Irons that fold** have the pieces `rear_leaf` on `rear` and `front_leaf` on `front`, and the clip `flip` lays them flat. Those of the SMG9 are in one, so both are on `body`.
+  Irons lie flat while the eye is at another sight on the same gun: canted ones until it is rolled over to them, and those on top while it is rolled over to a
+  sight at the side. With no second sight they stand.
+- **What is clamped to a rail** reaches around its teeth: 3 voxels deep, 4 to 5 from the middle, and under them from 3. Its bars lie in the gaps, 2 to 4 voxels
+  after the point and every 4 from there. So its point is on a tooth, a multiple of 4 from its rear end.
+- **A grip below the barrel** has the point `fore`, where the left hand is. Beside the middle it is a grip that leans over, and in the middle the palm lies below it.
+  A grip that no arm gets to is not held: the hand is then on the handguard, as it is without one, where no light, laser or rail is in its way.
+
 ### What a part needs, and what it cannot be with
 
 Any attachment can say what has to be on the gun before it, and what cannot be there with it:
@@ -870,13 +889,19 @@ all of the body.
 
 ### Armour
 
-An item with `armour` covers a `limb`, unless it is a plate: `head`, `torso`, `arms` or `legs`. What covers arms or legs
-covers both of them, and has one amount that hits on either wear. Its `level` is what it stops: `I`, `IIA`,
+An item with `armour` covers a `limb`, unless it is a plate or a mask: `head`, `torso`, `arms` or `legs`. What covers arms or legs
+covers both of them, and has one amount that hits on either wear. It ends at the elbows and above the knees: hits on the parts `forearm_`, `hand_`
+and `shin_` of a model go past it. Such things go on the places `arms` and `legs` of a vest, and each is seen as two parts of the model of whoever wears
+the vest, named like the item with `_left` and `_right`. Its `level` is what it stops: `I`, `IIA`,
 `II`, `IIIA`, `III`, `III+` or `IV`. `lasts` is how many points it has, and a hit that would do 60 damage
 takes 6 of them. See [GAME.md](GAME.md), "Rounds and armour", for how that meets `penetration`.
 
-Goggles are an item with `night`, whose `phosphor` is the colour of their picture, and `tubes` how many they have: 1, 2 or 4. They go to the place `goggles` of a helmet, which
-lists those that it takes as below. On a person they are a part of the model with the name of the item, and it turns about its joint when they
+A mask is an item with the tag `mask`. It has its own place on a person, whatever the helmet, and `armour` without a `limb` as a plate has, or none if it
+only is to be looked at. It stops what comes from the front and hits the head, before the helmet.
+
+Goggles are an item with `night`, whose `phosphor` is the colour of their picture, and `tubes` how many they have: 1, 2 or 4. What it `shows` is `light` if
+it is left out, or `warmth`, or `outlines`. They go to the place `goggles` of a helmet, which
+lists those that it takes as below. On a person goggles and masks are a part of the model with the name of the item, and goggles turn about their joint when they
 are flipped up.
 
 ```json

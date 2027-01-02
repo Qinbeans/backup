@@ -2,7 +2,7 @@
   "id": "threadcutter_magazine",
   "name": "Threadcutter magazine",
   "description": "Ten rounds, and short enough to lie flat with.",
-  "tags": ["magazine", "russian"],
+  "tags": ["magazine", "solenya"],
   "price": 70,
   "calibres": ["core:9x39"],
   "holds": 10,

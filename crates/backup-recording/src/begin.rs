@@ -21,6 +21,8 @@ pub struct Gun {
     pub name: String,
     /// What is at each named place.
     pub fitted: Vec<(String, String)>,
+    /// The slot of its rail that something is in, by its place.
+    pub slots: Vec<(String, u8)>,
 }
 
 /// Everything that a raid depends on before its first step.
@@ -168,6 +170,12 @@ pub fn gun(to: &mut Vec<u8>, gun: Option<&Gun>) {
             name(to, place);
             name(to, on);
         }
+        let slots = &gun.slots[..gun.slots.len().min(MOST_FITTED)];
+        number(to, slots.len() as u64);
+        for (place, slot) in slots {
+            name(to, place);
+            to.push(*slot);
+        }
     }
 }
 
@@ -178,7 +186,13 @@ pub fn read_gun(from: &mut Reader) -> Result<Option<Gun>, Wrong> {
     let name = from.name()?;
     let fitted = (0..from.count(MOST_FITTED)?).map(|_| Ok((from.name()?, from.name()?)));
     let fitted = fitted.collect::<Result<_, _>>()?;
-    Ok(Some(Gun { name, fitted }))
+    let slots = (0..from.count(MOST_FITTED)?).map(|_| Ok((from.name()?, from.byte()?)));
+    let slots = slots.collect::<Result<_, _>>()?;
+    Ok(Some(Gun {
+        name,
+        fitted,
+        slots,
+    }))
 }
 
 fn magazine(to: &mut Vec<u8>, magazine: Magazine) {
@@ -309,5 +323,19 @@ mod tests {
             let read = Begin::read(&mut Reader::new(&bytes));
             assert_eq!(read.err(), Some(Wrong::OtherVersion), "{format}");
         }
+    }
+
+    /// Also a section of rail, whose slot is a hole.
+    #[test]
+    fn what_is_on_a_gun_is_read_in_its_slots() {
+        let of = |place: &str, on: &str| (place.to_owned(), on.to_owned());
+        let carried = Gun {
+            name: "weapons/rifle".into(),
+            fitted: vec![of("left", "items/torch"), of("left_mount", "items/rail")],
+            slots: vec![("left".into(), 6), ("left_mount".into(), 3)],
+        };
+        let mut bytes = Vec::new();
+        gun(&mut bytes, Some(&carried));
+        assert_eq!(read_gun(&mut Reader::new(&bytes)).unwrap(), Some(carried));
     }
 }

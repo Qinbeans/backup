@@ -66,7 +66,7 @@ impl Enemy {
                     self.stalk.hides = false;
                     return false;
                 }
-                let is_there = self.go(around, self.kind.hunts, events);
+                let is_there = self.go(around, self.dash(), events);
                 if is_there || self.since > RUNS {
                     self.become_(Mood::Recovering);
                 }
@@ -78,12 +78,18 @@ impl Enemy {
                     true => stalks.reloads,
                     false => self.kind.attack.recover,
                 };
-                if self.since >= takes {
+                let is_time = !loads && self.hears_busy(whom);
+                if self.since >= takes || is_time {
                     if loads {
                         self.stalk.left = stalks.holds;
                     }
                     self.stalk.hides = false;
                     self.go_beside(around, whom, rng);
+                    // Straight there, before they are done with it.
+                    if is_time {
+                        self.goal = self.stalk.last;
+                        self.become_(Mood::Hunting);
+                    }
                 } else if knows && self.since > self.kind.startled {
                     // Somebody came around the corner.
                     self.stalk.hides = false;
@@ -105,7 +111,7 @@ impl Enemy {
             let at = around.paths.anywhere_near(self.position, AROUND, rng)?;
             // Not past them.
             let is_nearer = (at - last).length() < CORNERED;
-            (!is_nearer && !around.level.is_seen(eye(at), eye(last))).then_some(at)
+            (!is_nearer && !self.is_open_to(around, eye(last), at)).then_some(at)
         });
         let far = |at: &Vec3| (*at - self.position).length();
         let Some(at) = drawn.min_by(|a, b| far(a).total_cmp(&far(b))) else {

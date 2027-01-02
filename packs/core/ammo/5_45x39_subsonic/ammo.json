@@ -1,0 +1,18 @@
+{
+  "_": "After the 7U1, 5.2 grams at 303 m/s, made for the shortest of these rifles with a silencer.",
+  "id": "5_45x39_subsonic",
+  "name": "5.45x39 subsonic",
+  "description": "Slow and quiet, most of all with a silencer.",
+  "tags": ["ammo", "solenya"],
+  "price": 210,
+  "calibre": "core:5_45x39",
+  "pellets": 1,
+  "damage": 50,
+  "penetration": 18,
+  "speed": 303,
+  "slows": 1.5,
+  "pattern": 1.0,
+  "recoil": 0.6,
+  "loud": 0.95,
+  "stack": 40
+}

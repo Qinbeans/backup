@@ -33,7 +33,13 @@ impl Whose {
         };
         let is_at = |piece: &Piece, place: &str| {
             let folder = gun.fitted.get(place);
-            piece.name == place || folder.is_some_and(|folder| is_from(&piece.name, folder))
+            let by_name = || folder.is_some_and(|folder| is_from(&piece.name, folder));
+            // The same thing can be at two places.
+            let known = piece
+                .place
+                .as_deref()
+                .filter(|at| gun.fitted.contains_key(*at));
+            piece.name == place || known.map_or_else(by_name, |at| at == place)
         };
         let place_of = |piece: &Piece| {
             // What is on a part belongs to it, unless it is one itself.

@@ -30,7 +30,7 @@ impl Gunbench {
     /// Whether the arrows are for what is on the left now.
     fn walks(&self) -> bool {
         let parts = self.parts.as_ref();
-        parts.is_none_or(|parts| parts.chosen_place().is_none())
+        self.placing.is_none() && parts.is_none_or(|parts| parts.chosen_place().is_none())
     }
 
     /// What the arrows are on, if they are there now.

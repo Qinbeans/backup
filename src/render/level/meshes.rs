@@ -57,6 +57,15 @@ impl Meshes {
         &mut self.0[room].1
     }
 
+    /// The same once nothing more is added. See [`MeshArrays::joined`].
+    pub fn joined(self) -> Self {
+        let all = self.0.into_iter();
+        Self(
+            all.map(|(material, one)| (material, one.joined()))
+                .collect(),
+        )
+    }
+
     /// The lowest and the highest corner of all of them, in metres.
     pub fn bounds(&self) -> [[f32; 3]; 2] {
         let mut bounds = [[f32::INFINITY; 3], [f32::NEG_INFINITY; 3]];

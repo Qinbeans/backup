@@ -29,18 +29,27 @@ fn kind(id: &str) -> Kind {
 
 /// A raid with one of them somewhere, as they come into it.
 fn raid(map: &str, id: &str, chance: u64) -> Raid {
+    raid_with(map, kind(id), chance)
+}
+
+fn raid_with(map: &str, kind: Kind, chance: u64) -> Raid {
     let maps = maps::open().unwrap();
     let map = maps.get(maps::Id::of(map).unwrap().number()).unwrap();
     let level = map.build(chance).unwrap();
-    Raid::new(level, chance, &Kit::default().rules().unwrap()).with_enemy(kind(id))
+    Raid::new(level, chance, &Kit::default().rules().unwrap()).with_enemy(kind)
 }
 
+/// Also those who would have to find the player first know where they are here: it is about the way.
 #[test]
 fn each_of_them_gets_to_a_player() {
     for map in ["factory", "forest", "dam"] {
         for id in KINDS {
             for chance in 0..6 {
-                let mut raid = raid(map, id, chance);
+                let told = Kind {
+                    tracks: true,
+                    ..kind(id)
+                };
+                let mut raid = raid_with(map, told, chance);
                 let from = raid.state().enemies[0].unwrap().position;
                 let most = STEP_RATE * 90;
                 let hurt = (0..most).find(|_| {

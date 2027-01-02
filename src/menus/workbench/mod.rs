@@ -148,7 +148,7 @@ impl Bench {
         }));
         let said = match can {
             _ if self.refused.is_some() => self.refused.unwrap_or_default().into(),
-            Ok(()) if self.asked == Some(row) => "Again to use it all up".into(),
+            Ok(()) if self.asked == Some(row) => "Choose again to make it".into(),
             Ok(()) => "Choose it to make it".into(),
             Err(Unmade::Done) => "Made".into(),
             Err(Unmade::TooEarly) => {
@@ -253,7 +253,7 @@ mod tests {
         assert_eq!(sheet.state, State::Ready);
 
         assert_eq!(bench.choose(0, &mut locker, 4), None, "it asks first");
-        assert!(said(&bench, &locker, 0, 4).1.starts_with("Again"));
+        assert!(said(&bench, &locker, 0, 4).1.starts_with("Choose again"));
         bench.at(Some(1));
         bench.at(Some(0));
         assert_eq!(bench.choose(0, &mut locker, 4), None, "and again");

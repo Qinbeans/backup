@@ -25,6 +25,8 @@
   ],
   "health": {"head": 60, "torso": 220, "left_arm": 90, "right_arm": 90, "left_leg": 90, "right_leg": 90},
   "moves": {"hunts": 3.4},
+  "tactics": "expert",
+  "senses": {"sees": 20, "tracks": true},
   "attack": {
     "reach": 45,
     "wind_up_ms": 900,
@@ -34,5 +36,5 @@
     "shots": 4,
     "between_ms": 80
   },
-  "hunts": {"as": "guard", "notices_ms": 1700, "hears_shots": 4, "leaves_after": 6, "keeps": 26}
+  "hunts": {"as": "guard", "notices_ms": 1700, "hears_shots": 0.5, "leaves_after": 6, "keeps": 8}
 }

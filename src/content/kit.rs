@@ -35,6 +35,8 @@ pub struct Gun {
     pub folder: &'static str,
     /// The folder of what is fitted at each named place.
     pub fitted: BTreeMap<String, &'static str>,
+    /// In which slot of its rail something is, by its place. Without that it is where the place is.
+    pub slots: BTreeMap<String, u8>,
     /// Its stock is set the other way than it comes: folded, or open if it comes folded.
     pub flipped: bool,
 }
@@ -50,6 +52,7 @@ impl Gun {
         Self {
             folder,
             fitted: BTreeMap::new(),
+            slots: BTreeMap::new(),
             flipped: false,
         }
     }
@@ -62,6 +65,12 @@ impl Gun {
 
     pub fn with(mut self, place: &str, item: &'static str) -> Self {
         self.fitted.insert(place.into(), item);
+        self
+    }
+
+    /// With what is at this place in this slot of its rail.
+    pub fn in_slot(mut self, place: &str, slot: u8) -> Self {
+        self.slots.insert(place.into(), slot);
         self
     }
 
@@ -126,16 +135,21 @@ impl Gun {
         // It takes all of its models to know that, and it is asked for again and again.
         static KNOWN: Mutex<BTreeMap<Gun, f32>> = Mutex::new(BTreeMap::new());
         let known = || KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(long) = known().get(self) {
+        // Where things sit on its rails does not matter, and there are far too many ways to keep them all.
+        let gun = Gun {
+            slots: BTreeMap::new(),
+            ..self.clone()
+        };
+        if let Some(long) = known().get(&gun) {
             return Ok(*long);
         }
-        let shape = Shape::of_gun(self)?;
+        let shape = Shape::of_gun(&gun)?;
         let need = |name: &str| {
             let point = shape.point(name);
             point.with_context(|| format!("{} has no point {name}", self.folder))
         };
         let long = (need("grip")?[2] - need("muzzle")?[2]) * VOXEL;
-        known().insert(self.clone(), long);
+        known().insert(gun, long);
         Ok(long)
     }
 
@@ -216,7 +230,7 @@ mod tests {
         assert_eq!(holds, [40, 0, 0, 0], "on the head");
         assert_eq!(
             rules.plates.map(|plate| (plate.holds, plate.rating)),
-            [(0, 0), (300, 50)]
+            [(0, 0), (300, 50), (0, 0)]
         );
         assert_ne!(rules.magazines.iter().nth(1).unwrap().round, g9.round);
         let wrong = Kit {

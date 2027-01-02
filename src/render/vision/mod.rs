@@ -33,6 +33,9 @@ const DAY: (f32, f32) = (0.35, 0.9);
 const DAZED: f32 = 0.96;
 /// How warm the air looks through a thermal scope, as in vision.glsl.
 const AIR: f32 = 0.09;
+/// What a laser is drawn in for goggles that leave only edges. Nothing else is more green than red and blue
+/// there, and screen.frag makes it shine.
+const LASER: [u8; 3] = [0, 255, 0];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Sees {
@@ -42,9 +45,18 @@ pub enum Sees {
     Night {
         gain: f32,
         phosphor: [f32; 3],
-        tubes: Tubes,
+        /// Whether only the edges of everything are left of it, and those of what is warm shine.
+        outlines: bool,
     },
+    /// How warm everything is, through a scope or goggles.
     Heat,
+}
+
+impl Sees {
+    /// Whether bodies have to be marked as warm for it.
+    pub fn needs_warmth(self) -> bool {
+        matches!(self, Self::Heat | Self::Night { outlines: true, .. })
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -52,6 +64,8 @@ pub struct Vision {
     pub sees: Sees,
     /// The part of the picture in which that is so.
     pub round: Round,
+    /// Whether what is beside it is seen with the eye alone.
+    pub bare: bool,
     /// How much of it a light in the eyes takes, or the day, from 0 to 1.
     pub veil: f32,
     /// How far it is out of focus, from 0 to 1.
@@ -63,6 +77,7 @@ impl Default for Vision {
         Self {
             sees: Sees::Eye,
             round: Tubes::Two.round([1.0; 2]),
+            bare: false,
             veil: 0.0,
             blur: 0.0,
         }
@@ -112,18 +127,19 @@ impl Vision {
         }
     }
 
-    /// Whether it is with a single tube, and one eye sees by itself.
-    pub fn has_free_view(&self) -> bool {
-        // Or they are on their way up or down.
-        let is_moving = self.is_night() && self.round.raised > 0.0;
-        is_moving
-            || matches!(
-                self.sees,
-                Sees::Night {
-                    tubes: Tubes::One,
-                    ..
-                }
-            )
+    /// How a laser looks, and its dot.
+    pub fn laser(&self, light: [u8; 3]) -> [u8; 3] {
+        if self.marks_lasers() {
+            LASER
+        } else {
+            self.light(light)
+        }
+    }
+
+    /// Whether lasers are only marked, for screen.frag to make them shine. Beside a single tube the mark itself
+    /// would be seen.
+    pub fn marks_lasers(&self) -> bool {
+        matches!(self.sees, Sees::Night { outlines: true, .. }) && !self.bare
     }
 
     pub fn is_night(&self) -> bool {
@@ -172,12 +188,40 @@ mod tests {
             sees: Sees::Night {
                 gain: 4.0,
                 phosphor: [0.5, 1.0, 0.0],
-                tubes: Tubes::Two,
+                outlines: false,
             },
             ..Vision::default()
         };
         let [r, g, b] = night.light([255, 40, 26]);
         assert!(g > 100 && r.abs_diff(g / 2) <= 1 && b == 0);
         assert_eq!(Vision::default().light([255, 40, 26]), [255, 40, 26]);
+    }
+
+    /// Only goggles that leave edges mark it. Through all others it is a light like any other.
+    #[test]
+    fn a_laser_is_marked_where_only_edges_are_left() {
+        let through = |outlines, bare| Vision {
+            sees: Sees::Night {
+                gain: 4.0,
+                phosphor: [1.0, 0.69, 0.48],
+                outlines,
+            },
+            bare,
+            ..Vision::default()
+        };
+        let edges = through(true, false);
+        for light in [[70, 255, 80], [255; 3]] {
+            assert_eq!(edges.laser(light), LASER);
+            // Nothing else may look like the mark, such as a tracer.
+            let [r, g, b] = edges.light(light);
+            assert!(g <= r.max(b));
+            for other in [
+                through(false, false),
+                through(true, true),
+                Vision::default(),
+            ] {
+                assert_eq!(other.laser(light), other.light(light));
+            }
+        }
     }
 }

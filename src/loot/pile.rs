@@ -164,7 +164,7 @@ impl Pile {
         for (kind, thing) in loot {
             let part = thing.part.as_deref();
             let worn_by = of.filter(|(npc, _)| npc.wears(thing));
-            let covered = covers.iter().find(|(_, own)| Some(*own) == part);
+            let covered = covers.iter().find(|(_, own)| Some(own.as_str()) == part);
             let covered = covered.zip(of);
             let covered =
                 covered.map(|((region, _), (_, health))| health.armour[*region as usize].holds);
@@ -210,8 +210,11 @@ impl Pile {
                 let mut on = catalogue.new_item(on);
                 if catalogue.lasts(&on).is_some() {
                     let side = SIDES.iter().position(|side| side == place);
-                    let worn = side.zip(worn_by);
-                    let worn = worn.map(|(side, (_, health))| health.plates[side].holds);
+                    let limb = placeholders::armour(&on.kind).and_then(|armour| armour.limb);
+                    let worn = worn_by.and_then(|(_, health)| match limb {
+                        Some(limb) => Some(health.armour[limb.rules() as usize].holds),
+                        None => Some(health.plates[side?].holds),
+                    });
                     on.count = worn.unwrap_or(thing.left(on.count));
                     if on.count == 0 {
                         continue;
@@ -372,7 +375,6 @@ mod tests {
             "bandit_d",
             "bandit_e",
             "breaker_a",
-            "breaker_b",
             "dean",
             "elite_raider_giselle",
             "elite_raider_hyna",
@@ -622,7 +624,10 @@ mod tests {
             let gun = has(&there, gun).unwrap();
             let mut model = Locker::unsaved().unwrap();
             model.stash = there.things;
-            assert_eq!(model.gun(gun), npc.gun().unwrap());
+            // Once it lies there each part is in a slot, which is where it was before.
+            let mut there = model.gun(gun).unwrap();
+            there.slots.clear();
+            assert_eq!(there, npc.gun().unwrap().unwrap());
         }
     }
 

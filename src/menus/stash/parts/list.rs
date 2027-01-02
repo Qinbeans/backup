@@ -86,6 +86,9 @@ fn usual(name: &str, size: [i32; 3]) -> [f32; 3] {
     match name {
         "front" => [wide / 2.0, 0.0, 0.0],
         "back" => [-wide / 2.0, 0.0, 0.0],
+        // Sleeves begin at a shoulder, and a skirt below the belt.
+        "arms" => [0.0, high * 0.3, long / 2.0],
+        "legs" => [0.0, -high / 2.0, 0.0],
         "goggles" => [0.0, high * 0.2, -long / 2.0],
         _ => [0.0; 3],
     }

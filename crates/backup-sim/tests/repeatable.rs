@@ -87,7 +87,7 @@ fn loadout() -> Loadout {
             recover: 11,
         },
         spread: [400, 30],
-        rounds: [Some(BALL), None, None, None, None],
+        rounds: [Some(BALL), None, None, None, None, None, None, None],
         check: 60,
         settings: 2,
         ranges: 1,
@@ -141,6 +141,9 @@ fn loadout() -> Loadout {
                 pattern: [300; 2],
                 ..BALL
             }),
+            None,
+            None,
+            None,
             None,
             None,
             None,
@@ -333,7 +336,7 @@ fn is_the_same_in_every_build() {
     });
     assert_eq!(
         (sums.last(), hits),
-        (Some(&3_529_615_901_722_276_942), 9_209_078_842_859_970_861)
+        (Some(&279_026_245_541_896_334), 9_209_078_842_859_970_861)
     );
 }
 

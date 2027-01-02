@@ -40,6 +40,7 @@ impl Enemy {
         self.kind.attack.charge.is_some_and(|charge| {
             let away = (whom.position - self.position).length();
             self.rests == 0
+                && self.is_at_home(whom.position)
                 && (charge.from..=charge.to).contains(&away)
                 && self.is_facing(whom.position)
                 && around

@@ -1,6 +1,6 @@
 //! The order in which to buy and fit things, so that something can go on a gun in the end.
 
-use super::terms::{On, Whole};
+use super::terms::{Lack, On, Whole};
 use super::{Catalogue, Id, Kind, Stash};
 
 /// What it takes to have something on a gun that cannot go there yet.
@@ -64,15 +64,15 @@ impl<'a> Build<'a> {
             return None;
         }
         // What is there now stays until its turn, since what goes on first may not go with that.
-        if let Some(kinds) = self.whole.lacks(new).next() {
-            return self.with_one_of(kinds, new, deep);
+        if let Some(lack) = self.whole.lacks(new).next() {
+            return self.with_one_of(lack, new, deep);
         }
         let before = self.clone();
         self.whole.on.retain(|on| on.at != new.at);
         self.whole.on.push(new);
         if !self.suits(new.kind) {
             let barrels = self.barrels_for(new.kind);
-            return before.with_one_of(&barrels, new, deep);
+            return before.with_one_of((&barrels, &[]), new, deep);
         }
         let mut off: Vec<_> = self.whole.rivals(new).copied().collect();
         let others = self.whole.on.iter().filter(|on| on.at != new.at);
@@ -96,8 +96,9 @@ impl<'a> Build<'a> {
     }
 
     /// The same with one of these on it before that: the one with which it takes the least in the end.
-    fn with_one_of(&self, kinds: &[String], new: On<'a>, deep: usize) -> Option<Self> {
+    fn with_one_of(&self, (kinds, at): Lack<'_>, new: On<'a>, deep: usize) -> Option<Self> {
         let places = (0u8..).zip(self.whole.mounts);
+        let places = places.filter(|(_, mount)| at.is_empty() || at.contains(&mount.name));
         // What was put on once is not changed again, so that there is an end to it.
         let is_done = |at: u8| self.steps.first.iter().any(|(done, _)| *done == at);
         let places = places.filter(|(at, _)| *at != new.at && !is_done(*at));
@@ -175,6 +176,7 @@ mod tests {
         Terms {
             needs: needs.iter().map(|kinds| list(kinds)).collect(),
             not_with: list(not_with),
+            ..Terms::default()
         }
     }
 

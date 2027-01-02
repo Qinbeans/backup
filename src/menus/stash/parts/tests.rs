@@ -481,7 +481,8 @@ fn no_name_in_the_list_is_cut_off() {
 }
 
 /// With the mouse alone, on every gun: an empty place has a mark from the beginning, a part is large
-/// enough or has a mark once the pointer is on the gun, and what waits has one as soon as the place
+/// enough or has a mark once the pointer is on the gun, the second place of a rail has one once the
+/// first is taken, and what waits has one as soon as the place
 /// that it waits for was pointed at.
 #[test]
 fn every_place_of_every_gun_can_be_clicked() {
@@ -510,6 +511,19 @@ fn every_place_of_every_gun_can_be_clicked() {
             seen.sort_unstable();
             for spot in &parts.places {
                 let what = format!("{} of {kind}", spot.name);
+                if parts.marks_on.without.contains(&spot.at) {
+                    let all = &locker.catalogue;
+                    let mounts = &all.kind(&packed.item).unwrap().mounts;
+                    let first = spot.place.strip_suffix("_2").unwrap();
+                    let first = parts.places.iter().find(|one| one.place == first).unwrap();
+                    assert!(spot.part.is_none() && first.part.is_none(), "{what}");
+                    let [one, other] = [spot, first].map(|one| &mounts[usize::from(one.at)]);
+                    assert!(
+                        one.takes.iter().all(|kind| other.takes.contains(kind)),
+                        "{what}"
+                    );
+                    continue;
+                }
                 let point = way_to(&parts, spot.at).unwrap_or_else(|| panic!("{what}"));
                 parts.near = match &spot.waits {
                     None => None,
@@ -551,7 +565,15 @@ fn only_empty_places_are_marked_until_something_is_pointed_at() {
     }
     let names: Vec<_> = shown.iter().map(|(at, _)| parts.name_of(*at)).collect();
     println!("{names:?} of {}", parts.places.len());
-    assert!(shown.len() <= 5, "{names:?}");
+    // One for each rail, and more for what has a place of its own on one: two sights, and lights below.
+    assert!(shown.len() <= 7, "{names:?}");
+    // No heap of them in one column.
+    for (at, (x, _)) in &shown {
+        let above = shown
+            .iter()
+            .filter(|(_, (other, _))| (other - x).abs() < 2.0);
+        assert!(above.count() <= 2, "{}", parts.name_of(*at));
+    }
 }
 
 #[test]
@@ -639,7 +661,8 @@ fn points_stay_at_their_parts_when_a_gun_is_turned() {
             parts.turning = Turning::from_afar((yaw, 0.0), closeness);
             for (turned, from_side) in off(&parts).iter().zip(&side) {
                 let further = turned.abs() - from_side.abs();
-                assert!(further < 0.1, "{}, {yaw}: {turned}", packed.item.kind);
+                // One beside another is a little nearer to the eye or further away.
+                assert!(further < 0.5, "{}, {yaw}: {turned}", packed.item.kind);
             }
         }
     }
@@ -649,7 +672,12 @@ fn points_stay_at_their_parts_when_a_gun_is_turned() {
 /// what goes into its back are beside each other.
 #[test]
 fn the_two_plates_of_a_vest_are_apart() {
-    for kind in ["slick_carrier", "assault_carrier", "plate_carrier"] {
+    for kind in [
+        "slick_carrier",
+        "assault_carrier",
+        "plate_carrier",
+        "solenya_vest",
+    ] {
         let mut locker = Locker::unsaved().unwrap();
         let Locker {
             stash, catalogue, ..
@@ -674,6 +702,8 @@ fn what_is_on_a_helmet_or_in_a_carrier_comes_off_in_the_same_window() {
     for (kind, name, part) in [
         ("combat_helmet", "Goggles", "hoot_31"),
         ("plate_carrier", "Front plate", "level_iv_plate"),
+        ("plate_carrier", "Sleeves", "heavy_sleeves"),
+        ("assault_carrier", "Skirt", "soft_skirt"),
     ] {
         let mut locker = Locker::unsaved().unwrap();
         let Locker {
@@ -812,8 +842,14 @@ fn a_place_has_one_name_everywhere() {
             assert!(shown.is_none_or(|spot| spot.name == title), "{title}");
             for kind in &mount.takes {
                 let fits = Fits::of(&locker, &all.new_item(kind)).unwrap();
-                let name = format!("({})", places::called(&mount.name));
-                assert!(fits.hosts().contains(&name), "{kind}: {}", fits.hosts());
+                let name = places::called(&mount.name);
+                // A second place is on the same rail, and one card may name several rails.
+                let rail = name.trim_start_matches("second ").strip_suffix(" rail");
+                let is_said = fits.places().iter().any(|(said, hosts)| {
+                    let has = |rail| said == "any rail" || said.contains(rail);
+                    hosts.contains(&host) && (*said == name || rail.is_some_and(has))
+                });
+                assert!(is_said, "{kind} at {name}: {}", fits.hosts());
             }
         }
     }
@@ -857,7 +893,9 @@ fn a_click_on_a_part_chooses_its_place_and_a_pull_takes_the_part_along() {
         let parts = drag.parts.as_ref().unwrap();
         let at = mark(&drag, name);
         let place = parts.pointed(at).unwrap();
-        assert!(!parts.hidden.contains(&place), "{name} is large");
+        // Most of a handguard is under the marks of its rails, so it has one too.
+        let is_large = !parts.hidden.contains(&place);
+        assert!(is_large || name == "Handguard", "{name} is large");
         let part = parts
             .places
             .iter()

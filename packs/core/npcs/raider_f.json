@@ -15,7 +15,7 @@
   ],
   "equipped": {
     "item": "core:jukebox",
-    "fitted": {"sight": "core:maelstrom_sparq", "silencer": "core:pork_shop", "under": "core:finger_stop"},
+    "fitted": {"sight": "core:maelstrom_sparq", "silencer": "core:pork_shop", "under_mount": "core:em_lock_short_rail", "under": "core:finger_stop"},
     "loot": 45
   },
   "inventory": [
@@ -50,12 +50,12 @@
     "hunts": 2.7,
     "turns_per_second": 320
   },
+  "tactics": "trained",
   "senses": {
     "eyes": 1.65,
     "sees": 18,
     "hears": 10,
-    "startled_ms": 300,
-    "tracks": true
+    "startled_ms": 300
   },
   "attack": {
     "reach": 14,

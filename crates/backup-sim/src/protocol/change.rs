@@ -1,5 +1,5 @@
 use crate::explosives::GRENADES;
-use crate::health::{Armour, Medicine};
+use crate::health::{Armour, Medicine, PLATES};
 use crate::player::{KINDS, Loaded, Magazine, Weapon};
 
 /// What somebody does with their things, beside the commands of each step. The rules do not know
@@ -30,7 +30,7 @@ pub enum Change {
     /// They wear this armour, by limb, and these plates in front and behind.
     Wear {
         armour: [Armour; 4],
-        plates: [Armour; 2],
+        plates: [Armour; PLATES],
     },
     /// What everything they have with them weighs, in grams.
     Burden(u32),

@@ -15,8 +15,8 @@
       "trigger": "core:giselle_trigger",
       "bolt": "core:feather_bolt",
       "charging_handle": "core:giselle_handle",
-      "left": "core:shurfire_torch",
-      "under": "core:finger_stop"
+      "left_mount": "core:em_lock_long_rail", "left": "core:shurfire_torch",
+      "under_mount": "core:em_lock_short_rail", "under": "core:finger_stop"
     }
   },
   "shown": ["scarf_yellow"],
@@ -25,7 +25,8 @@
     {"item": "core:stanag_magazine_armour_piercing", "pattern": ["core:5_56_armour_piercing"], "loot": 25},
     {"item": "core:5_56_armour_piercing", "loot": 30, "count": [8, 20]},
     {"item": "core:medkit", "loot": 40},
-    {"item": "core:bandage", "loot": 60}
+    {"item": "core:bandage", "loot": 60},
+    {"item": "core:hoot_20", "loot": 5}
   ],
   "moves": {"hunts": 3.4},
   "attack": {

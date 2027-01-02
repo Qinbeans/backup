@@ -50,6 +50,21 @@ impl Model {
         self.size
     }
 
+    /// Whether the two share a voxel, when this one begins at `at` of the other.
+    pub fn meets(&self, other: &Self, at: Cell) -> bool {
+        // Only where both of them are at all.
+        let low = at.map(|by| (-by).max(0));
+        let high: Cell = std::array::from_fn(|i| self.size[i].min(other.size[i] - at[i]));
+        (low[0]..high[0]).any(|x| {
+            (low[1]..high[1]).any(|y| {
+                (low[2]..high[2]).any(|z| {
+                    let there = [x + at[0], y + at[1], z + at[2]];
+                    self.at([x, y, z]).is_some() && other.at(there).is_some()
+                })
+            })
+        })
+    }
+
     /// Read all the models in a file.
     pub fn read(file: &[u8]) -> Result<Vec<Self>> {
         ensure!(file.starts_with(b"VOX "), "not a .vox file");

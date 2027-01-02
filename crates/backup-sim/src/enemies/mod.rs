@@ -12,6 +12,7 @@ mod grenades;
 mod hit_boxes;
 mod kind;
 mod launchers;
+mod listening;
 mod mending;
 mod night;
 mod players;
@@ -19,6 +20,7 @@ mod quake;
 mod senses;
 mod spray;
 mod stalking;
+mod tactics;
 
 pub(crate) use arriving::nearest;
 pub(crate) use behaviour::Around;
@@ -40,11 +42,13 @@ pub(crate) use night::Night;
 pub use quake::Quake;
 pub use spray::Spray;
 pub use stalking::{Lobs, Role, Stalks, Trail};
+pub use tactics::{LOW, Tactics};
 
 use grenades::Wary;
 use launchers::Levels;
 use mending::Mending;
 use stalking::Stalk;
+use tactics::Drill;
 
 use crate::health::{Health, Limb, Wound};
 use crate::injuries::Injuries;
@@ -112,6 +116,9 @@ pub struct Enemy {
     wary: Wary,
     mending: Mending,
     levels: Levels,
+    /// Whether it is down on one knee, and what it thinks of that and of getting behind something.
+    kneels: bool,
+    drill: Drill,
     /// Only for whoever hunts.
     stalk: Stalk,
 }
@@ -149,6 +156,8 @@ impl Enemy {
             wary: Wary::default(),
             mending: Mending::default(),
             levels: Levels::default(),
+            kneels: false,
+            drill: Drill::default(),
             stalk: Stalk::new(0, kind.stalks.map_or(0, |stalks| stalks.holds)),
         }
         .at_post()
@@ -201,10 +210,33 @@ impl Enemy {
         self.is_dead() && self.since > LIES && !self.is_flood
     }
 
+    /// Whether there is anything on its body that somebody could take.
+    pub(crate) fn has_things(&self) -> bool {
+        !self.is_flood
+    }
+
     /// Whether it has noticed somebody and not forgotten yet, or is on its way.
     pub(crate) fn knows_of_somebody(&self) -> bool {
         let is_calm = matches!(self.mood, Mood::Standing | Mood::Roaming);
         self.knows > 0 || !is_calm
+    }
+
+    /// Whether it came for a player, has found nobody, and would go and look somewhere else. Whoever
+    /// has a place or a plan of their own does not, and who is told where to go does not have to.
+    pub(crate) fn looks_on(&self) -> bool {
+        let Kind {
+            stalks,
+            flees,
+            keeps,
+            tracks,
+            ..
+        } = self.kind;
+        let is_free = stalks.is_none_or(|stalks| stalks.role == Role::Elite)
+            && flees.is_none()
+            && keeps == 0
+            && !tracks;
+        let is_calm = matches!(self.mood, Mood::Standing | Mood::Roaming);
+        is_free && is_calm && self.knows == 0 && self.foe.is_player() && !self.is_flood
     }
 
     pub fn kind(&self) -> &Kind {
@@ -248,7 +280,7 @@ impl Enemy {
 
     /// The middle of its body.
     pub fn middle(&self) -> Vec3 {
-        self.feet() + Vec3::new(0.0, self.kind.body.height * 0.6, 0.0)
+        self.feet() + Vec3::new(0.0, self.kind.body.height * 0.6 * self.height(), 0.0)
     }
 
     pub fn is_flinching(&self) -> bool {
@@ -278,6 +310,9 @@ impl Enemy {
             return None;
         }
         let covered = self.covered();
+        // On one knee all of it is lower, and that is the same as if everything else was higher.
+        let higher = |v: Vec3| Vec3::new(v.x, v.y / self.height(), v.z);
+        let (from, direction) = (feet + higher(from - feet), higher(direction));
         (self.kind.boxes).first_of(feet, facing, from, direction, covered)
     }
 
@@ -379,6 +414,9 @@ impl Enemy {
             since_shot: self.since_shot,
             air: self.air,
             foe: self.foe,
+            kneels: self.kneels,
+            // How it goes shows by that, and is heard.
+            velocity: self.velocity.map(rounded),
             left: 0,
             stalk: Stalk::default(),
             ..unknown
@@ -425,6 +463,8 @@ impl Enemy {
             wary,
             mending,
             levels,
+            kneels,
+            drill,
             stalk,
         } = self;
         let floats = [position, goal, next, velocity].into_iter();
@@ -446,10 +486,12 @@ impl Enemy {
             .chain(wary.numbers())
             .chain(mending.numbers())
             .chain(levels.numbers())
+            .chain(kneels.then_some(1))
+            .chain(drill.numbers())
             .chain((self.kind.attack.holds > 0).then_some(u32::from(*left)))
             .chain((self.kind.air > 0).then_some(u32::from(*air)))
             .chain((*before > 0 && !is_flood).then_some(u32::from(*before)))
     }
 }
 
-wire!(struct Enemy { kind, number, before, is_flood, position, lifted, facing, steps, health, injuries, mood, since, goal, next, knows, flinching, fired, since_shot, rests, air, reeled, foe, held, struck_by, players, velocity } but { left, wary, mending, levels, stalk });
+wire!(struct Enemy { kind, number, before, is_flood, position, lifted, facing, steps, health, injuries, mood, since, goal, next, knows, flinching, fired, since_shot, rests, air, reeled, foe, held, struck_by, players, velocity, kneels } but { left, wary, mending, levels, drill, stalk });

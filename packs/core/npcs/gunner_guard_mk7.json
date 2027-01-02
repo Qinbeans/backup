@@ -13,7 +13,7 @@
   ],
   "equipped": {
     "item": "core:mk7",
-    "fitted": {"sight": "core:spurr_mount", "scope": "core:maelstrom_rasor", "canted": "core:side_eye", "barrel": "core:mk7_long_barrel", "handguard": "core:mk7_long_handguard", "muzzle": "core:mk7_hider", "silencer": "core:slacks_can", "stock": "core:midwife_stock", "grip": "core:kung_foo_grip", "trigger": "core:dtt_mk7", "charging_handle": "core:mk7_backward_handle", "under": "core:slanted_foregrip", "right": "core:lazer_box"},
+    "fitted": {"sight": "core:spurr_mount", "scope": "core:maelstrom_rasor", "canted": "core:side_eye", "barrel": "core:mk7_long_barrel", "handguard": "core:mk7_long_handguard", "muzzle": "core:mk7_hider", "silencer": "core:slacks_can", "stock": "core:midwife_stock", "grip": "core:kung_foo_grip", "trigger": "core:dtt_mk7", "charging_handle": "core:mk7_backward_handle", "under_mount": "core:em_lock_long_rail", "under": "core:slanted_foregrip", "right_mount": "core:em_lock_long_rail", "right": "core:lazer_box"},
     "loot": 100
   },
   "inventory": [
@@ -25,6 +25,8 @@
   ],
   "health": {"head": 60, "torso": 220, "left_arm": 90, "right_arm": 90, "left_leg": 90, "right_leg": 90},
   "moves": {"hunts": 3.4},
+  "tactics": "expert",
+  "senses": {"sees": 32, "tracks": true},
   "attack": {
     "reach": 60,
     "wind_up_ms": 900,
@@ -34,5 +36,5 @@
     "shots": 3,
     "between_ms": 130
   },
-  "hunts": {"as": "guard", "notices_ms": 1700, "hears_shots": 4, "leaves_after": 6, "keeps": 26}
+  "hunts": {"as": "guard", "notices_ms": 1700, "hears_shots": 1, "leaves_after": 6, "keeps": 10}
 }

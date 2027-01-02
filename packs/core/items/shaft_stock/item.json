@@ -3,7 +3,7 @@
   "name": "Shaft stock",
   "description": "Three tubes and a plate. Folds to the left, and rattles there.",
   "price": 210,
-  "tags": ["attachment", "russian"],
+  "tags": ["attachment", "solenya"],
   "part_of": {"gun": "core:shaft", "piece": "stock"},
   "folds": {
     "ms": 950,

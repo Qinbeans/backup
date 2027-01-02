@@ -43,8 +43,8 @@ pub struct Stats([u8; Stat::ALL.len()]);
 
 /// What somebody carries without being slowed down, in grams, at the start and with each
 /// point of strength.
-const CARRIES: u32 = 13_000;
-const MORE: u32 = 2_000;
+const CARRIES: u32 = 15_000;
+const MORE: u32 = 5_000;
 /// How much slower every kilogram above that makes them, and the least that is left, in
 /// percent.
 const KILOGRAM_SLOWS: u32 = 3;
@@ -177,8 +177,10 @@ mod tests {
     fn each_makes_something_better() {
         let (weak, strong) = (Stats::default(), with(Stat::Strength, Stats::MOST));
         let heavy = 23_000;
-        assert_eq!(weak.speed(heavy), 70);
+        assert_eq!(weak.speed(heavy), 76);
         assert_eq!(strong.speed(heavy), 100);
+        // The heaviest armour there is, with a rifle and all that goes with it, and room for loot.
+        assert_eq!((strong.carries(), strong.speed(36_000)), (50_000, 100));
         assert_eq!(weak.speed(u32::MAX / 4), 50, "never quite still");
         assert_eq!(with(Stat::Agility, Stats::MOST).speed(0), 121);
         assert_eq!(with(Stat::Dexterity, Stats::MOST).handling(), 72);

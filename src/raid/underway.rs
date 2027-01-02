@@ -4,7 +4,7 @@
 use std::ops::Deref;
 
 use backup_recording::{Ending, Recorded};
-use backup_sim::health::Armour;
+use backup_sim::health::{Armour, PLATES};
 use backup_sim::player::{KINDS, Magazine};
 use backup_sim::protocol::{Change, Commands, Told};
 use backup_sim::raid::Raid;
@@ -119,7 +119,7 @@ impl Underway {
         self.alone(|raid| raid.restock(magazines, shells, inside, chambers));
     }
 
-    pub fn wear(&mut self, armour: [Armour; 4], plates: [Armour; 2]) {
+    pub fn wear(&mut self, armour: [Armour; 4], plates: [Armour; PLATES]) {
         self.alone(|raid| raid.wear(armour, plates));
     }
 

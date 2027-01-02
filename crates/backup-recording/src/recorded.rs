@@ -2,7 +2,7 @@ use std::ops::Deref;
 
 use backup_sim::STEP_RATE;
 use backup_sim::explosives::GRENADES;
-use backup_sim::health::{Armour, Medicine};
+use backup_sim::health::{Armour, Medicine, PLATES};
 use backup_sim::party::Out;
 use backup_sim::player::{KINDS, Loaded, Magazine, Weapon};
 use backup_sim::protocol::{Change, Command, Commands, Event, Told};
@@ -222,7 +222,7 @@ impl Recorded {
         self.note(&Call::Carry { place, carried });
     }
 
-    pub fn wear(&mut self, armour: [Armour; 4], plates: [Armour; 2]) {
+    pub fn wear(&mut self, armour: [Armour; 4], plates: [Armour; PLATES]) {
         self.raid.wear(armour, plates);
         self.note(&Call::Wear { armour, plates });
     }
@@ -246,9 +246,12 @@ impl Recorded {
         begins
     }
 
-    /// The player begins to go through the things of an enemy, or through their own. The rules
-    /// do not know of it.
+    /// The player begins to go through the things of an enemy, or through their own. All that comes
+    /// of it in the rules is that a body does not lie there for as long.
     pub fn search(&mut self, who: Option<u8>) {
+        if let Some(who) = who {
+            self.raid.searched(who);
+        }
         self.note(&Call::Search(who));
     }
 

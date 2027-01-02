@@ -44,6 +44,26 @@ pub(super) const THINGS: &[Thing] = &[
         ..PLAIN
     },
     Thing {
+        id: "placeholder:hoot_20",
+        name: "Hoot 20 goggles",
+        short: "Heat",
+        grams: 900,
+        color: [92, 70, 112],
+        model: Some("items/hoot_20"),
+        size: Size::new(2, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:hoot_42",
+        name: "Hoot 42 goggles",
+        short: "NV",
+        grams: 1100,
+        color: [104, 72, 50],
+        model: Some("items/hoot_42"),
+        size: Size::new(2, 1),
+        ..PLAIN
+    },
+    Thing {
         id: "placeholder:tripecon_reaper",
         name: "Tripecon reaper",
         short: "Heat",

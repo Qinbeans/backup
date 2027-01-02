@@ -3,13 +3,15 @@
 
 mod keys;
 mod lists;
+mod placing;
 mod plan;
 mod view;
 
 use std::collections::BTreeSet;
 
-use backup_sim::stash::{Catalogue, Id, Place, Stash};
+use backup_sim::stash::{Catalogue, Id, Place, Side, Stash};
 
+use placing::{Placing, Rails};
 pub use plan::Plan;
 use plan::{Design, guns, there};
 pub use view::View;
@@ -23,6 +25,7 @@ use super::stash::parts::list::{From, Row};
 use super::stash::parts::{Parts, Wish};
 use crate::content::placeholders::looks;
 use crate::content::recipes;
+use crate::logging::events;
 use crate::loot::Deed;
 use crate::storage::presets::{MOST, NAME, Preset};
 use crate::storage::stash::Locker;
@@ -70,6 +73,8 @@ pub struct Gunbench {
     tops: (usize, usize),
     /// The name that is being typed for that preset.
     typed: Option<String>,
+    /// Whether that is still the name that it had: the first letter begins a new one.
+    is_old: bool,
     /// What of the preset there is no such thing of any more.
     lost: Vec<String>,
     /// What the arrows are on.
@@ -81,6 +86,15 @@ pub struct Gunbench {
     /// Delete was chosen once.
     deletes: bool,
     says: Option<&'static str>,
+    /// The rails of the gun as it would be, and the one that the wheel was last turned at.
+    rails: Rails,
+    near: Option<Side>,
+    /// A click on a mark brought the eye to its rail, so that one step back is away from it.
+    is_brought: bool,
+    /// Parts are moved along a rail.
+    placing: Option<Placing>,
+    /// The place of a part that was just tried with the mouse still down, and where that went down.
+    grabs: Option<((f32, f32), u8)>,
 }
 
 impl Gunbench {
@@ -98,8 +112,20 @@ impl Gunbench {
         self.typed.is_some()
     }
 
+    /// What the next click there is for: to delete or to build something, or neither.
+    pub fn asks(&self) -> (bool, bool) {
+        let parts = self.parts.as_ref();
+        let is_choosing = parts.is_some_and(|parts| parts.chosen_place().is_some());
+        (self.deletes, is_choosing)
+    }
+
     /// One step back. Returns whether there was one.
     pub fn back(&mut self) -> bool {
+        if self.placing.is_some() {
+            self.stop_placing();
+            return true;
+        }
+        self.go_back();
         let parts = self.parts.as_mut();
         parts.is_some_and(|parts| parts.chosen_place().is_some() && parts.back())
     }
@@ -140,13 +166,17 @@ impl Gunbench {
         if self.design.is_none() || !is_there {
             *self = Self::open(locker);
         }
-        let Some(design) = &self.design else { return };
+        let Some(design) = &mut self.design else {
+            return;
+        };
         let is_known = |(before, of): &(Locker, Design)| {
             let is_same = before.stash == locker.stash && before.money == locker.money;
-            is_same && before.charisma == locker.charisma && of == design
+            is_same && before.charisma == locker.charisma && *of == *design
         };
         if !self.known.as_ref().is_some_and(is_known) {
             let draft = Plan::draft(locker, self.gun, design);
+            // What is new goes somewhere by itself, and stays there from then on.
+            design.settle(&draft);
             let mut plan = Plan::of(locker, self.gun, design);
             let lost = self.lost.iter();
             let lost = lost.map(|name| format!("{name}: does not exist any more"));
@@ -154,6 +184,10 @@ impl Gunbench {
             (self.draft, self.plan) = (Some(draft), Some(plan));
             self.known = Some((locker.clone(), design.clone()));
             (self.scrolled, self.tried) = (0, None);
+            self.rails = self.draft.as_ref().map_or_else(Rails::default, rails);
+            if let Some(placing) = &mut self.placing {
+                placing.forget();
+            }
         }
         let Some(draft) = &self.draft else { return };
         let Some(gun) = draft.gun else {
@@ -163,9 +197,11 @@ impl Gunbench {
         if self.parts.as_ref().is_none_or(|parts| parts.gun != gun) {
             let beside = LEFT.x + LEFT.wide;
             self.parts = Some(Parts::on_the_bench(gun, beside, width));
+            (self.placing, self.near, self.is_brought) = (None, None, false);
         }
         if let Some(parts) = &mut self.parts {
-            let gun = self.gun;
+            parts.mark_on(&draft.after, &self.rails);
+            let (gun, design) = (self.gun, &*design);
             parts.look_with(&draft.after, |at| rows(locker, gun, design, draft, at));
         }
     }
@@ -200,34 +236,57 @@ impl Gunbench {
         if LEFT.holds(input.pointer) && input.wheel != 0.0 {
             self.wheel(input, locker);
         }
+        if self.placing.is_some() {
+            self.place(input, locker, delta);
+            return (None, None);
+        }
         self.scroll(input);
         if let Some(spot) = self.walk(input, locker) {
             let done = self.click(spot, locker, may);
             self.look(locker, input.width);
             return done;
         }
+        self.drag_on(input);
+        if self.placing.is_some() || self.begin(input) {
+            return (None, None);
+        }
+        let may_pull = self.offers().is_some();
         let (Some(parts), Some(draft)) = (&mut self.parts, &self.draft) else {
             return (None, None);
         };
+        let before = parts.chosen_place();
         let wish = parts.update(input, delta);
+        let chosen = parts
+            .chosen_place()
+            .filter(|at| input.click && before != Some(*at));
         let told = parts.row_at(input.pointer).or(parts.chosen_subject());
         parts.tell(told, input.pointer, delta);
         let told = parts.told();
-        let wanted = match wish {
-            Wish::Want(at, kind) => Some((at, kind)),
+        let wanted = match &wish {
+            Wish::Want(at, kind) => Some((*at, kind.clone())),
             // Something is taken off.
-            Wish::Do(Deed::Across(id)) => match draft.after.stash.get(id).map(|on| on.place) {
+            Wish::Do(Deed::Across(id)) => match draft.after.stash.get(*id).map(|on| on.place) {
                 Some(Place::Fitted { at, .. }) => Some((at, None)),
                 _ => None,
             },
             _ => None,
         };
-        if let Some((at, kind)) = wanted {
+        let pulled = match wish {
+            Wish::Pull(id) if may_pull => draft.after.stash.get(id).map(|on| on.place),
+            _ => None,
+        };
+        if let Some(Place::Fitted { at, .. }) = pulled {
+            self.take(at, Some(input.pointer));
+        } else if let Some((at, kind)) = wanted {
             parts.tried();
             self.try_out(at, kind.as_deref(), locker);
             self.look(locker, input.width);
+            self.grabs = (kind.is_some() && input.click).then_some((input.pointer, at));
         } else {
             self.try_on(told, locker);
+        }
+        if let Some(at) = chosen {
+            self.bring_to(at);
         }
         (None, None)
     }
@@ -285,6 +344,7 @@ impl Gunbench {
             (Spot::Save, _) => self.save(locker),
             (Spot::Rename, Some(i)) => {
                 self.typed = locker.presets.get(i).map(|preset| preset.name.clone());
+                self.is_old = true;
             }
             (Spot::Delete, Some(i)) if deletes && i < locker.presets.len() => {
                 locker.presets.remove(i);
@@ -306,6 +366,10 @@ impl Gunbench {
         locker: &mut Locker,
         may: Result<(), &'static str>,
     ) -> (Option<Deal>, Option<Heard>) {
+        if self.placing.is_some() {
+            self.stop_placing();
+            return (None, None);
+        }
         if let Some(parts) = self.parts.as_mut().filter(|p| p.chosen_place().is_some()) {
             parts.choose(None);
             return (None, None);
@@ -354,7 +418,7 @@ impl Gunbench {
         let last = locker.presets.len() - 1;
         self.preset = Some(last);
         self.tops.1 = (last + 1).saturating_sub(PRESETS);
-        self.typed = Some(name);
+        (self.typed, self.is_old) = (Some(name), true);
     }
 
     /// A name is typed. It stays as it was if nothing is left of it.
@@ -362,9 +426,13 @@ impl Gunbench {
         let Some(name) = &mut self.typed else { return };
         if typed.erase {
             name.pop();
+            self.is_old = false;
         }
         let letters = typed.letters.iter().filter(|one| !one.is_control());
         for letter in letters {
+            if std::mem::take(&mut self.is_old) {
+                name.clear();
+            }
             name.push(*letter);
             if !has_room(name) {
                 name.pop();
@@ -434,6 +502,18 @@ impl Gunbench {
         spots.push((Spot::Build, build));
         spots
     }
+}
+
+/// Where the rails are on the gun of a plan.
+fn rails(draft: &Plan) -> Rails {
+    let found = draft.gun.map(|gun| Rails::of(&draft.after, gun));
+    found
+        .unwrap_or_else(|| Ok(Rails::default()))
+        .unwrap_or_else(|error| {
+            let error = format!("{error:#}");
+            tracing::warn!(event = events::DETAILS_MISSING, error);
+            Rails::default()
+        })
 }
 
 /// What can be at a place now, with what is there first. What is locked or on other guns is not

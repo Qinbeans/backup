@@ -1,5 +1,6 @@
 """What the left hand holds. Each has places for a torch, for a grip under it, and for a front sight on its rail.
 They end a little before the ends of the real ones, so that no barrel ends inside of one."""
+from slots import slots
 from voxels import *
 
 A2, A2_DARK, A2_LIGHT = ink("#2a2a2b"), ink("#1c1c1d"), ink("#3d3d3f")
@@ -48,34 +49,33 @@ def mk16():
                                canted_front=(0, 172, RAIL))
 
 
-def slotted(end, main, edge, dark, is_round):
-    """Slim and long, held only at its rear end."""
+def slotted(end, kind, count, main, edge, dark, is_round):
+    """Slim and long, held only at its rear end, with so many slots of a kind in each row."""
     s = Solid()
     if is_round:
         s.put(tube(8.4, (79, end)) & (abs(X) < 7.4), main)
     else:
         s.put((abs(X) + abs(Z - BORE) < 11.4) & box(7.6, (79, end), (72, 88)), main)
     s.rail((79, end), main)
-    slots = (Y > 97) & ((Y - 97) % 17 < 12.5) & (Y < end - 6)
-    s.put(slots & (abs(X) > 5) & (abs(Z - BORE) < 1.7), 0)                          # to the sides, below, and slanted
-    s.put(slots & (abs(X) < 1.7) & (Z < 76), 0)
-    s.put(slots & (abs(abs(X) + Z - BORE) < 2) & (abs(X) > 3.4) & (Z < 77), 0)
-    hollow(s, end, 5.4).paint(slots & tube(6.4, (79, end)), GROOVE)
+    row = lambda off: slots(kind, 97, count, off)
+    s.put(row(Z - BORE) & (abs(X) > 5), 0).put(row(X) & (Z < 76), 0)                # to the sides, below, and slanted
+    s.put(row(abs(X) + Z - BORE) & (abs(X) > 3.4) & (Z < 77), 0)
+    hollow(s, end, 5.4).paint(tube(6.4, (97, end - 1)), GROOVE)
     s.paint(box(9, (79, 81), (60, 90)), dark).paint(box(9, (end - 1, end), (60, 90)), edge)
     for y in (84, 90):                                                              # the screws of its clamp
         s.paint(cross(1.2, (-9, 9), y, 74), STEEL_EDGE)
-    return s, dict(left=(-8, 142, 80), support=(0, 140, 72), under=(0, 140, 72), front_on_handguard=(0, end - 10, RAIL),
+    return s, dict(left=(-7 if is_round else -8, 142, 80), support=(0, 140, 72), under=(0, 140, 72), front_on_handguard=(0, end - 10, RAIL),
                    canted_front=(0, end - 23, RAIL))
 
 
 def novacain():
-    s, points = slotted(196, GREEN, GREEN_EDGE, GREEN_DARK, False)
+    s, points = slotted(196, "keymood", 11, GREEN, GREEN_EDGE, GREEN_DARK, False)
     s.put((Z < 78) & (Y > 188) & (Y - 188 > (Z - 68) * 0.8), 0)                      # cut back under the muzzle
     return s.wear([GREEN], GREEN_EDGE, 0.14, 71), points
 
 
 def giselle():
-    s, points = slotted(200, SAND, SAND_EDGE, SAND_DARK, True)
+    s, points = slotted(200, "em_lock", 6, SAND, SAND_EDGE, SAND_DARK, True)
     for way in (-1, 1):                                                             # ears that keep it from turning
         s.put(block(beside(way, 5, 8), (79, 86), (77, 83)), SAND)
     return s.wear([SAND], SAND_EDGE, 0.14, 91), points

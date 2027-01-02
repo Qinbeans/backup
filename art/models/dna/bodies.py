@@ -14,7 +14,7 @@ def hyna():
     s.put(side(4.6, (-4, 74), (52, 74), (52, 60), (6, 60), (-2, 66)), BLACK)
     s.put(side(5.6, (49, 74), (74, 74), (75, 48), (49, 48)), BLACK).put(side(4.6, (72, 74), (79, 74), (79, 69), (74, 64)), BLACK)
     s.paint(box(6, (-14, 79), (73, 74)), BLACK_DARK).paint((abs(X) > 4) & box(6, (49, 76), (48, 49)), BLACK_EDGE)
-    upper(s, HYNA_END, BROWN, BROWN_EDGE, BROWN_DARK)
+    upper(s, HYNA_END, (104, 3), (104, 3), BROWN, BROWN_EDGE, BROWN_DARK)
     pin(s, 4.5, 69, BLACK), pin(s, 76, 71, BLACK)
     for y in (28, 37):
         s.paint(cross(1.1, (-6, 6), y, 66) & (abs(X) > 4), STEEL_EDGE)
@@ -45,7 +45,8 @@ def canis():
     s.paint((abs(X) > 5) & outline((-22, 73), (138, 73), (138, 72), (-22, 72)), BLACK_DARK)
     s.put(box(4.7, (50, 75), (44, 72)), 0).put(box(4.7, (50, 75), (70, 72)), BLACK_DARK)
     s.paint((abs(X) > 5) & box(7, (45, 79), (46, 48)), BLACK_EDGE)
-    upper(s, CANIS_END, WOLF, WOLF_EDGE, WOLF_DARK)
+    # Below there is only room ahead of the black half.
+    upper(s, CANIS_END, (104, 4), (143, 2), WOLF, WOLF_EDGE, WOLF_DARK)
     # What closes it at the back, and the rubber for the shoulder.
     s.put(side(6.6, (-24, 94), (REAR, 94), (REAR, 70), (-24, 70)), BLACK)
     s.put(box(6.2, (-28, -24), (43, 97)), RUBBER).paint(box(7, (-28, -27), (43, 97)) & ((Z - 0.5) % 4 < 2), RUBBER_EDGE)

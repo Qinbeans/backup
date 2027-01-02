@@ -57,8 +57,9 @@ use crate::logging::context::{self, InRaid};
 use crate::logging::events;
 use crate::loot::{Answer, Answers, OPENED_FROM, SEARCHED_FROM, Store, Where};
 use crate::menus::input::Input;
-use crate::menus::pages::{Outcome, Pages};
+use crate::menus::pages::{Asks, Outcome, Pages};
 use crate::menus::screens::{Earned, Screen};
+use crate::menus::settling::Settling;
 use crate::menus::stash::Words;
 use crate::menus::{self, Boxes, Writing};
 use crate::online::live::{Live, Together};
@@ -69,7 +70,7 @@ use crate::render::beams::Beams;
 use crate::render::creature::{Behind, CLEAR, Creature, Distant, Flames, Place, Splashes};
 use crate::render::floor::Floor;
 use crate::render::friend::{Friend, Moment, Shining};
-use crate::render::hands::{Hands, Holding, Motion, Through, scope::Glass};
+use crate::render::hands::{Hands, Holding, LooksAt, Motion, Through, scope::Glass};
 use crate::render::level::{Building, Lights, Marks, SODIUM, Shown, Sight, Sky};
 use crate::render::portal::Gates;
 use crate::render::shaders::{Look, Reticle};
@@ -418,7 +419,7 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
     }
     // What is drawn can be made while the rules learn the ways. A copy shares what is in it.
     let drawn = {
-        let (level, air) = (room.clone(), air);
+        let (level, air) = (Arc::new(room.clone()), air);
         let work = thread::Builder::new().name("building".into());
         work.spawn(move || {
             let lights = Arc::new(Lights::of(&level, &air));
@@ -654,6 +655,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
             sounds,
             writing: None,
             menu: paused.then(|| Pages::new(&[Screen::Paused])),
+            settling: Settling::default(),
             range,
             time: 0.0,
         },
@@ -800,6 +802,8 @@ struct Playing {
     writing: Option<Writing>,
     /// What Escape opens. The raid goes on behind it.
     menu: Option<Pages>,
+    /// Neither they nor what is searched take a click that was meant for something else.
+    settling: Settling<(Option<Asks>, bool)>,
     /// What there is beside that on the range.
     range: Option<Range>,
     time: f32,
@@ -932,9 +936,7 @@ impl Playing {
             }
             Answer::Carries { place, gun } => self.carry(*place, gun.as_ref(), manager)?,
             Answer::Looks { who, looks } if *who == self.me => {
-                self.hands.wear(looks.worn.gloves, manager)?;
-                let night = looks.worn.goggles.and_then(placeholders::night);
-                self.goggles.wear(night);
+                self.dress(looks.worn.gloves, looks.worn.goggles, manager)?;
             }
             Answer::Looks { who, looks } => {
                 let mut friends = self.friends.iter_mut();
@@ -1027,6 +1029,18 @@ impl Playing {
         self.has_closed(manager);
     }
 
+    /// These are on the player's own hands and before their eyes from now on.
+    fn dress(
+        &mut self,
+        gloves: Option<&'static str>,
+        goggles: Option<&'static str>,
+        manager: &Manager,
+    ) -> Result<()> {
+        self.hands.wear(gloves, manager)?;
+        self.goggles.wear(goggles.and_then(placeholders::night));
+        Ok(())
+    }
+
     /// The weapon in one of the two places is another from now on.
     fn carry(&mut self, place: u8, gun: Option<&Gun>, manager: &Manager) -> Result<()> {
         self.hands.carry(place.into(), gun, manager)?;
@@ -1042,12 +1056,14 @@ impl Playing {
 
     /// Go through what is open.
     fn search(&mut self, delta: f32, manager: &Manager) {
-        let input = Input::read(manager, &self.stage.settings().keys);
+        let mut input = Input::read(manager, &self.stage.settings().keys);
         self.pointer = input.pointer;
         let held = self.player().grenades.held();
         let Some(search) = &mut self.search else {
             return;
         };
+        self.settling
+            .update((None, search.is_sure()), &mut input, delta);
         search.update(&input, held, delta);
         match search.swap() {
             Ok(Some((gun, sound))) => {
@@ -1211,9 +1227,18 @@ impl Playing {
         }
     }
 
+    /// There is a page now, and the pointer lies wherever it is put.
+    fn show_pointer(&mut self, manager: &Manager) {
+        manager.set_mouse_captured(false);
+        let pointer = (manager.get_mouse_x() as f32, manager.get_mouse_y() as f32);
+        self.settling.begin(pointer);
+    }
+
     fn input(&mut self, delta: f32, manager: &Manager) -> Keys {
         if let Some(pages) = &mut self.menu {
-            let input = Input::read(manager, &self.stage.settings().keys);
+            let mut input = Input::read(manager, &self.stage.settings().keys);
+            let there = (Some(pages.asks()), false);
+            self.settling.update(there, &mut input, delta);
             if let Some(range) = &self.range {
                 on_range::fill_in(range, pages, self.raid.state().players[self.me].hands.out());
             }
@@ -1237,7 +1262,7 @@ impl Playing {
                 lines.extend(self.earned.lines(&self.stage.character()));
                 pages.say(lines);
                 self.menu = Some(pages);
-                manager.set_mouse_captured(false);
+                self.show_pointer(manager);
             }
             return Keys::default();
         }
@@ -1270,7 +1295,7 @@ impl Playing {
         if manager.is_key_pressed(keys::ESCAPE) {
             self.menu = Some(Pages::new(&[Screen::Paused]));
             self.weapons.let_go();
-            manager.set_mouse_captured(false);
+            self.show_pointer(manager);
             return Keys::default();
         }
         self.weapons.read(bindings, manager, settings.aim_stays);
@@ -1305,14 +1330,25 @@ impl Playing {
         tracing::debug!(event = events::LIGHT_SWITCHED, on = self.weapons.light);
     }
 
-    /// No eye with goggles before it gets close to a scope or a magnifier. They are turned up first, then the gun
-    /// comes up, and they only come down again once it is down.
-    fn make_room(&mut self, command: &mut Command) {
+    /// Whether goggles can stay down behind the sight that is used now.
+    fn has_room(&self) -> bool {
         let hands = &self.player().hands;
         let magnified = hands.has_magnifier() && hands.aside() < 0.5;
-        let is_close = magnified || self.hands.has_scope(hands.out().into());
+        let looks = match magnified {
+            _ if hands.canted() >= 0.5 => LooksAt::Canted,
+            true => LooksAt::Magnified,
+            false => LooksAt::First,
+        };
+        self.hands.has_room(hands.out().into(), looks)
+    }
+
+    /// No eye with goggles gets close to a sight behind which they have no room, unless the other eye is free for it.
+    /// They are turned up first, then the gun comes up, and they only come down again once it is down.
+    fn make_room(&mut self, command: &mut Command) {
+        let hands = &self.player().hands;
+        let is_close = !self.goggles.leaves_an_eye() && !self.has_room();
         let aims = command.aiming || hands.aimed() > 0.0;
-        let lifts = command.goggles && is_close && hands.canted() < 0.5 && aims;
+        let lifts = command.goggles && is_close && aims;
         if lifts {
             command.goggles = false;
             command.aiming &= self.goggles.are_up();
@@ -1321,6 +1357,9 @@ impl Playing {
             let (_, volume) = self.stage.settings().volumes();
             self.sounds
                 .swap(Some(command.weapon.into()), "selector", volume);
+            if lifts {
+                self.effects.say("Sight too close for the goggles");
+            }
         }
         self.lifted = lifts;
     }
@@ -1342,17 +1381,22 @@ impl Playing {
         let light = [1.0, -1.0].map(|up| self.lights.at(eye, Vec3::new(0.0, up, 0.0)));
         // The moon is only on one side of everything, and what lies in shadow matters.
         let light = light.map(|light| light.iter().sum::<f32>() / 3.0);
-        let light = [light[0].min(light[1]), light[0]];
+        // The lamps of the range blind no goggles, so that one can try them there.
+        let open = if self.range.is_some() { 0.0 } else { light[0] };
+        let light = [light[0].min(light[1]), open];
         let is_down = self.player().goggles && !self.player().health.is_dead();
         self.goggles.follow(is_down, light, delta);
         let is_scoped = self.through.hides();
         let is_thermal = is_scoped && self.through.thermal;
-        // Whoever has a free eye takes that one for a scope.
+        let has_room = self.has_room();
+        // Whoever has a free eye takes that one for a scope that is too close for the other.
         let goggles = match self.goggles.sees() {
-            _ if is_thermal || is_scoped && self.goggles.leaves_an_eye() => Sees::Eye,
+            _ if is_thermal || is_scoped && !has_room && self.goggles.leaves_an_eye() => Sees::Eye,
             sees => sees,
         };
         let has_goggles = goggles != Sees::Eye;
+        // No light blinds what only sees warmth.
+        let is_night = matches!(goggles, Sees::Night { .. });
         // Of the finer picture, in which the world is drawn.
         let picture = &self.stage.manager;
         let shape = picture.get_screen_width() as f32 / picture.get_screen_height().max(1) as f32;
@@ -1368,13 +1412,18 @@ impl Playing {
         Vision {
             sees: goggles,
             round: self.goggles.round(pixels),
-            veil: if has_goggles {
+            bare: has_goggles && self.goggles.leave_a_view(),
+            veil: if is_night {
                 veil.max(self.goggles.glare())
             } else {
                 0.0
             },
             // Two pictures one behind the other, neither of which is where the eye wants it.
-            blur: if has_goggles && is_scoped { 1.0 } else { 0.0 },
+            blur: if has_goggles && is_scoped && !has_room {
+                1.0
+            } else {
+                0.0
+            },
         }
     }
 
@@ -1494,7 +1543,7 @@ impl Playing {
             holds: 9999,
             rating: 250,
         };
-        self.raid.wear([all; 4], [Armour::default(); 2]);
+        self.raid.wear([all; 4], Default::default());
         let hands = &self.player().hands;
         let inside = [0, 1].map(|place| {
             let magazine = hands.loaded(place)?.magazine?;
@@ -2281,6 +2330,7 @@ impl Playing {
             lowered: between(before.hands.lowered(), now.hands.lowered(), part),
             crowded: between(before.hands.crowded(), now.hands.crowded(), part).max(self.pressed),
             aiming: now.hands.aimed() > before.hands.aimed(),
+            goggled: self.goggles.lowered(),
             walked: between(before.walked, now.walked, part),
             swing: if now.stands {
                 (now.velocity.length() / WALK_SPEED).min(1.0) * settings.bob
@@ -2347,7 +2397,7 @@ impl Playing {
 
         if let Some(boxes) = &mut self.before_the_eyes {
             // An eye that looks through a scope sees nothing of them.
-            let is_in_the_way = vision.is_night() || !self.through.hides();
+            let is_in_the_way = vision.sees != Sees::Eye || !self.through.hides();
             vision::show(&self.goggles, boxes, width, is_in_the_way);
         }
         if let Some(red) = &mut self.red {
@@ -2593,7 +2643,8 @@ impl SceneBehavior for Playing {
 
     fn on_exit(&mut self, _: &Scene, manager: &Manager) {
         manager.set_mouse_captured(false);
-        if let Err(error) = self.floor.free_all(manager) {
+        let freed = self.floor.free_all(manager);
+        if let Err(error) = freed.and_then(|()| self.shown.free(manager)) {
             self.stage.fail(error);
         }
         // The menu is drawn with the same shader.

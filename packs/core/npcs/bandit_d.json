@@ -47,6 +47,7 @@
     "hunts": 2.0,
     "turns_per_second": 200
   },
+  "tactics": "clumsy",
   "senses": {
     "eyes": 1.65,
     "sees": 16,

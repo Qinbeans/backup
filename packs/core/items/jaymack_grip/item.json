@@ -1,0 +1,9 @@
+{
+  "id": "jaymack_grip",
+  "name": "Jaymack grip",
+  "description": "Mostly holes. What is left is strong enough.",
+  "price": 160,
+  "tags": ["attachment", "solenya"],
+  "model": "jaymack_grip.vox",
+  "changes": {"raise_ms": 0.96, "draw_ms": 0.92}
+}

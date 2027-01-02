@@ -125,7 +125,7 @@ fn one(car: &Car, model: &Model, lights: &Lights) -> Meshes {
         let painted = meshes.push(Material::Painted, &tile, at, [[0.0; 2]; 4], colors);
         painted.painted(lit.map(|light| light.lamps.map(to_color)));
     }
-    meshes
+    meshes.joined()
 }
 
 /// Those that throw a shadow on a part of a level.

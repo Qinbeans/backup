@@ -135,6 +135,7 @@ impl Enemy {
     pub(crate) fn sent_against(mut self, other: &Self) -> Self {
         (self.foe, self.held) = (other.as_foe(), 0);
         self.goal = other.position;
+        self.stalk = self.stalk.sent_to(other.position);
         self.mood = Mood::Hunting;
         self
     }
@@ -197,7 +198,7 @@ impl Enemy {
     }
 
     /// The one it is after, as they are now.
-    fn whom(&self, around: &Around) -> Whom {
+    pub(super) fn whom(&self, around: &Around) -> Whom {
         match self.foe {
             Foe::Player(who) => around.player(who),
             Foe::Enemy { .. } => {
@@ -246,6 +247,9 @@ impl Enemy {
                 | Mood::FallingBack
                 | Mood::Mending
                 | Mood::Lowering
+                | Mood::Dashing
+                | Mood::Covering
+                | Mood::Fumbling
         )
     }
 

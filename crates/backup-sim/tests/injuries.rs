@@ -129,7 +129,7 @@ fn loadout() -> Loadout {
             recover: 1,
         },
         spread: [0, 0],
-        rounds: [Some(round), None, None, None, None],
+        rounds: [Some(round), None, None, None, None, None, None, None],
         seen: 100,
         grip: 0,
         barrel: 0,

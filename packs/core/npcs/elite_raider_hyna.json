@@ -14,8 +14,8 @@
       "trigger": "core:dtt_hyna",
       "bolt": "core:second_cut_bolt",
       "charging_handle": "core:klaw_handle",
-      "right": "core:lazer_box",
-      "under": "core:slanted_foregrip"
+      "right_mount": "core:em_lock_long_rail", "right": "core:lazer_box",
+      "under_mount": "core:em_lock_long_rail", "under": "core:slanted_foregrip"
     }
   },
   "shown": ["scarf_green"],

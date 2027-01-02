@@ -4,6 +4,7 @@ mod close;
 mod clouds;
 mod flat;
 mod hazes;
+mod labels;
 mod picture;
 mod screen;
 
@@ -15,6 +16,7 @@ pub use close::CloseShader;
 pub use clouds::{Clouds, CloudsAt, with_clouds};
 pub use flat::flat;
 pub use hazes::{HAZES, Haze, Hazes};
+pub use labels::{LETTER, LETTERS};
 pub use picture::{PictureLook, PictureShader};
 pub use screen::{Double, Reticle, ScreenShader, WAVES, Wave, minute};
 

@@ -189,6 +189,45 @@ parts = [
     # A gun points down in a hand that hangs, so this is turned by a right angle in every clip.
     Part("grasp", (12, 5, 39), (14, 7, 41), TUBE, "tube", {"hand": TUBE}).fill(core),
 ]
+def armour():
+    """What belongs to the apron: plates one over the other at the shoulders, on wool, and down the outside of the thighs, over
+    the coat. Filled last, so that the dirt on the others stays where it was."""
+    def plates(z, low, high, edge, painted):
+        row, at = (z - low) // high, (z - low) % high
+        if at == 0 or edge:
+            return EDGE
+        if row == painted and at in (high // 2, high // 2 + 1):
+            return pick(GREEN)
+        return pick(RUST) if b.rng.random() < (0.3 if at == 1 else 0.1) else pick(PLATE)
+
+    def sleeve(off, out, y, z):
+        if 52 <= z < 55 and off <= 2.0:
+            return pick(WOOL)
+        if not 55 <= z < 76 or out < -2:
+            return 0
+        # Each plate is wider at its lower end, and the uppermost is round.
+        at = (z - 55) % 6
+        size = 8.6 - at * 0.28 - max(0, z - 69) ** 1.5 * 0.42
+        far = np.hypot(out, y)
+        if far > size or far <= size - 1.5 and z < 71 or off <= 0.5 and z < 70:
+            return pick(WOOL) if off <= 1.0 and z < 70 else 0
+        return RIVET if at == 3 and int(abs(y)) == 5 and z < 70 else plates(z, 55, 6, False, 1)
+
+    def skirt(off, out, y, z):
+        x = out + 7
+        low = (42 - z) * 0.12
+        coat = lambda more: (x / (13.0 + low + more)) ** 2.8 + (abs(y) / (9.4 + low + more)) ** 2.8
+        if not 25 <= z < 41 or x < 6.5 or not -7.5 < y or coat(0) <= 1:
+            return 0
+        at = (z - 25) % 5
+        if coat(2.2 - at * 0.3) > 1:
+            return 0
+        edge = x < 7.6 or y < -6.6
+        return RIVET if at == 2 and (int(y) in (-4, 5)) else plates(z, 25, 5, edge, 1)
+
+    return [*who.sleeves(sleeve), *who.skirts(skirt)]
+
+
 TOP = (0, 12, -1)                                                     # where the left hand has it, from the grip
 
 
@@ -368,10 +407,12 @@ def like_the_gun(x, y, z):
 
 
 if __name__ == "__main__":
-    posing.save(b, Path(sys.argv[1]) / "npcs/rick", "rick", "Rick", parts, clips)
+    worn_over = armour()
+    posing.save(b, Path(sys.argv[1]) / "npcs/rick", "rick", "Rick", parts + worn_over, clips)
     print(posing.lowest(parts, clips))
     if len(sys.argv) > 2:
         parts[-1] = Part("grasp", (8, 0, 34), (18, 30, 47), TUBE, "tube").fill(like_the_gun)
+        parts += worn_over
         for own in clips.values():
             own["tracks"].pop()
         posing.sheet.palette = list(b.PALETTE)

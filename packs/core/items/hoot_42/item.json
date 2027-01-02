@@ -1,0 +1,9 @@
+{
+  "id": "hoot_42",
+  "name": "Hoot 42 goggles",
+  "description": "Draws the edges of the night in copper, and those of whoever is alive in white.",
+  "price": 14800,
+  "tags": ["clothes"],
+  "model": "hoot_42.vox",
+  "night": {"phosphor": [255, 176, 122], "tubes": 2, "shows": "outlines"}
+}

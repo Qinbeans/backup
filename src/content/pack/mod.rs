@@ -33,8 +33,8 @@ pub use day::{Day, Skylight};
 pub use elite::{Elite, Type as EliteType};
 pub use grenade::{Bursts, Grenade};
 pub use item::{
-    Again, Armour, ByLimb, Canted, Changes, Dot, Folds, Item, LIMBS, Level, Magnifier, Mark,
-    Medicine, Night, POINT, Protection, Region, SIDES, Set, Shine, Shines,
+    Again, Armour, ByLimb, Canted, Changes, Dot, Folds, GOGGLES, Item, LIMBS, Level, MASK,
+    Magnifier, Mark, Medicine, Night, POINT, Protection, Region, SIDES, Set, Shine, Shines, Shows,
 };
 pub use magazine::{Handled, Magazine};
 pub use map::{Air, Fog, Lies, Map, Place, Sky};

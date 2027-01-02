@@ -16,6 +16,7 @@ use crate::content::models::{Placed, Shape};
 use crate::content::pack::Item;
 use crate::render::shaders::WorldShader;
 use crate::render::view::vector;
+use crate::render::vision::warmth;
 use crate::render::voxel::{MeshArrays, boxes};
 use crate::utils::rotation::Rotation;
 use grasp::{Grasp, Hand, Pose, Shown, Wrists};
@@ -52,6 +53,8 @@ pub struct Arms {
     pub hurt: [bool; 2],
     /// How much the left one is at the goggles, and how high those are.
     pub lifts: (f32, f32),
+    /// Whether they are marked as warm, for goggles that show that.
+    pub are_warm: bool,
 }
 
 impl Arms {
@@ -97,6 +100,7 @@ impl Arms {
             grasp: Grasp::default(),
             hurt: [false; 2],
             lifts: (0.0, 0.0),
+            are_warm: false,
         };
         arms.wear(gloves, camera, shader, manager)?;
         Ok(arms)
@@ -156,9 +160,15 @@ impl Arms {
 
     /// `rather` is which way each elbow would rather be.
     fn put(&self, hands: [Hand; 2], rather: [Vec3; 2], tint: Color) {
-        let own = |side: Side| match self.hurt[side as usize] {
-            true => bloody(tint),
-            false => tint,
+        let own = |side: Side| {
+            let own = match self.hurt[side as usize] {
+                true => bloody(tint),
+                false => tint,
+            };
+            match self.are_warm {
+                true => warmth("hand", None, own),
+                false => own,
+            }
         };
         for (pose, limb) in &self.hands {
             match hands.iter().zip(SIDES).find(|(hand, _)| hand.pose == *pose) {

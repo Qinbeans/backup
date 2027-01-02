@@ -86,7 +86,7 @@ impl Player {
         let loaded = self.raid.state().players[0].hands.loaded(0);
         let magazine = loaded.and_then(|loaded| loaded.magazine);
         if magazine.is_none_or(|magazine| magazine.rounds == 0) {
-            self.raid.wear(PROOF, [Armour::default(); 2]);
+            self.raid.wear(PROOF, [Armour::default(); 3]);
             let reload = step % 20 == 10;
             return self.raid.step(&Command {
                 reload,
@@ -94,7 +94,7 @@ impl Player {
             });
         }
         if let Some(at) = self.target(within) {
-            self.raid.wear(PROOF, [Armour::default(); 2]);
+            self.raid.wear(PROOF, [Armour::default(); 3]);
             let to = at - eye;
             let flat = Vec3::new(to.x, 0.0, to.z).length();
             return self.raid.step(&Command {
@@ -119,7 +119,7 @@ impl Player {
 
     /// One step on the way to somewhere, or of standing there.
     fn step(&mut self, to: Option<Vec3>, posture: Posture, runs: bool) -> Vec<Event> {
-        self.raid.wear(PROOF, [Armour::default(); 2]);
+        self.raid.wear(PROOF, [Armour::default(); 3]);
         self.go(to, posture, runs)
     }
 
@@ -150,7 +150,7 @@ impl Player {
 /// The raid at the moment when a way out opens, which is once the time of the wave is over.
 fn opened(map: &str, chance: u64) -> Player {
     let mut player = Player::new(map, chance, 0);
-    for _ in 0..STEP_RATE * 60 * 8 {
+    for _ in 0..STEP_RATE * 60 * 12 {
         if player
             .fight(60.0, ["moor", "carpathia"].contains(&map))
             .contains(&Event::PortalOpened)
@@ -471,7 +471,7 @@ fn how_the_hunt_goes() {
                         posture,
                         ..Command::default()
                     };
-                    player.raid.wear(PROOF, [Armour::default(); 2]);
+                    player.raid.wear(PROOF, [Armour::default(); 3]);
                     player.raid.step(&one)
                 } else {
                     player.step(goes.then_some(goal), posture, runs)

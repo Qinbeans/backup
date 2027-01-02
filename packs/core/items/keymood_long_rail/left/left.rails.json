@@ -1,0 +1,8 @@
+{
+  "rails": [
+    {"piece": "whole", "side": "left", "from": 0, "slots": 11}
+  ],
+  "reach": {
+    "left": {"clamp": [2, 40], "whole": [2, 40]}
+  }
+}

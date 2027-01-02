@@ -1,0 +1,17 @@
+{
+  "_": "Wild Load: a light bullet that comes apart at once. Nothing hits bare skin harder in 9 mm, and nearly any armour stops it.",
+  "id": "9mm_wl",
+  "name": "9 mm WL",
+  "description": "Wild Load. Comes apart in flesh, and on any vest.",
+  "tags": ["ammo"],
+  "price": 140,
+  "calibre": "core:9mm",
+  "pellets": 1,
+  "damage": 70,
+  "penetration": 5,
+  "speed": 410,
+  "pattern": 1.0,
+  "recoil": 1.0,
+  "loud": 1.0,
+  "stack": 50
+}

@@ -11,8 +11,12 @@ use super::boxes;
 /// again needs names that come again, or more and more memory. The nodes that had them before
 /// must be gone.
 pub fn node(name: &str, mesh: Mesh, manager: &Manager) -> Result<Mesh3D> {
-    let nothing = boxes::closed(&[([0; 3], [1; 3], [0; 3])], 0.001).upload()?;
-    let node = Mesh3D::new(manager, name, name, nothing, Vector3::default());
+    let node = Mesh3D::new(manager, name, name, nothing()?, Vector3::default());
     node.set_mesh(manager, name, mesh)?;
     Ok(node)
+}
+
+/// A mesh too small to be seen, for where there has to be one.
+pub fn nothing() -> Result<Mesh> {
+    boxes::closed(&[([0; 3], [1; 3], [0; 3])], 0.001).upload()
 }

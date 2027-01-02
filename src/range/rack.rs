@@ -35,7 +35,7 @@ const LENT: [&str; 4] = [
     "placeholder:c11",
 ];
 const TITLE_AT: (f32, f32) = (14.0, 34.0);
-const NAME_AT: (f32, f32) = (160.0, 34.0);
+const NAME_AT: (f32, f32) = (153.0, 34.0);
 
 /// A gun in the hands, and what is in it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -317,7 +317,7 @@ impl Rack {
         }
         let (stash, catalogue) = (&self.copy.stash, &self.copy.catalogue);
         let held = self.drag.held.map(|held| held.id);
-        let named = held.or_else(|| self.drag.under(pointer, stash, catalogue));
+        let named = held.or_else(|| self.drag.meant(pointer, stash, catalogue));
         let name = named.and_then(|id| Some(self.copy.named(&stash.get(id)?.item)));
         words.push(Words::plain("A copy: nothing is lost", TITLE_AT));
         let name = name.as_deref().unwrap_or("[Inventory]  Done");
@@ -367,7 +367,7 @@ mod tests {
     use backup_sim::level::rooms::test_room;
     use backup_sim::protocol::{Command, Commands, Event};
     use backup_sim::raid::{Flight, Raid, ZERO};
-    use backup_sim::stash::{Grid, Place, Stash};
+    use backup_sim::stash::{Grid, Place, Slot, Stash};
     use backup_sim::utils::angle::Turn;
     use backup_sim::utils::vec3::Vec3;
 
@@ -546,6 +546,31 @@ mod tests {
         assert_eq!(thrown, 10);
         assert_eq!(kinds.len(), placeholders::grenades().count());
         assert!(rack.close().unwrap().is_empty());
+    }
+
+    #[test]
+    fn goggles_that_are_changed_there_are_the_ones_that_are_worn() {
+        let mut rack = Rack::new(with_gun("placeholder:mk4"), Stats::default()).unwrap();
+        assert_eq!(rack.kit().goggles, None);
+        let place = Place::Worn(Slot::Helmet);
+        let Locker {
+            stash, catalogue, ..
+        } = &mut rack.copy;
+        let item = catalogue.new_item("placeholder:combat_helmet");
+        let helmet = stash.add(item, place, catalogue).unwrap();
+        for name in ["hoot_42", "hoot_15"] {
+            let Locker {
+                stash, catalogue, ..
+            } = &mut rack.copy;
+            let old = stash.fitted(helmet).map(|(_, id, _)| id).next();
+            if let Some(old) = old {
+                stash.throw_away(old, catalogue).unwrap();
+            }
+            let kind = format!("placeholder:{name}");
+            placeholders::fit(stash, helmet, "goggles", &kind, catalogue).unwrap();
+            assert!(rack.close().unwrap().is_empty(), "the guns are the same");
+            assert!(rack.kit().goggles.unwrap().ends_with(name));
+        }
     }
 
     #[test]

@@ -10,6 +10,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 import faces
+import limb_armour
 
 spec = importlib.util.spec_from_file_location("hunter", Path(__file__).parent.parent / "hunter/make.py")
 h = importlib.util.module_from_spec(spec)
@@ -130,6 +131,25 @@ def backpack(x, y, z):
     return worn(x, y, z, PACK_CLOTH, b.GRIME, 0.08)
 
 
+def solenya_vest(x, y, z):
+    """Over the smock, thick all around, with wide shoulders, a plate in front and behind, and three pouches."""
+    side = abs(x + 0.5)
+    smock = lambda more: rounded(x, y, 0, 0, 7.1 + max(0, 34 - z) * 0.16 + max(0, z - 34) * 0.08 - max(0, z - 45) * 0.8 + more,
+                                 4.9 + max(0, 34 - z) * 0.17 + more)
+    if smock(0):
+        return 0
+    cut = max(0, z - 42) * 0.4
+    if 46 <= z < 50 and 2 < side < 6.6 and -6 <= y < 6:
+        return VEST_EDGE if side > 5.6 else pick(VEST)
+    if 32 <= z < 38 and 7 <= y < 9 and side < 6 and int(x + 6) % 4:
+        return 0 if y == 8 and z == 32 else MASK[1] if z == 36 else pick(VEST_WEB if z > 36 else VEST)
+    if 32 <= z < 47 and (y == 6 or y == -7) and side < 5.8 - cut:
+        return VEST_EDGE if z in (32, 46) or side > 4.9 - cut else pick(VEST_WEB) if z in (39, 42) else pick(VEST)
+    if 31 <= z < 47 and smock(1.0) and (z < 42 or side < 6.8 - cut):
+        return VEST_EDGE if z in (31, 36, 40) and side > 5 else pick(VEST)
+    return 0
+
+
 parts = h.body(
     head,
     h.coat(SMOCK, SEAM, 20),
@@ -141,6 +161,12 @@ parts = h.body(
     Part("small_vest", (-10, -8, 31), (10, 8, 48), (0, 0, 31), "torso").fill(small_vest),
     Part("backpack", (-8, -14, 29), (8, -7, 52), (0, 0, 31), "torso").fill(backpack),
 )
+# Filled last, so that the dirt on the others stays where it was. In the colours of the things.
+VEST, VEST_WEB, VEST_EDGE = [ink(66, 86, 48), ink(59, 79, 42), ink(73, 93, 54)], [ink(52, 70, 36), ink(47, 64, 32)], ink(40, 54, 28)
+parts.append(Part("solenya_vest", (-10, -8, 31), (10, 9, 51), (0, 0, 31), "torso").fill(solenya_vest))
+limbs = limb_armour.LimbArmour(b, lambda z: (7.1 + max(0, 34 - z) * 0.16, 4.9 + max(0, 34 - z) * 0.17))
+for plates in (True, False):
+    parts += limbs.sleeves(plates) + limbs.skirt(plates)
 
 if __name__ == "__main__":
     h.write(Path(sys.argv[1]), "solenya", parts)
@@ -148,7 +174,9 @@ if __name__ == "__main__":
         sys.path.insert(0, str(Path(__file__).parent.parent))
         import posing
         posing.sheet.palette = list(b.PALETTE)
-        gear = {"a": {"wool_cap", "small_vest"}, "b": {"fur_hat", "plate_carrier"}, "c": {"wool_cap", "backpack"}, "d": {"combat_helmet", "plate_carrier"}}
+        gear = {"a": {"wool_cap", "small_vest"}, "b": {"fur_hat", "plate_carrier"}, "c": {"wool_cap", "backpack"}, "d": {"combat_helmet", "plate_carrier"},
+                "e": {"combat_helmet"} | {p.name for p in parts[-9:-4]},
+                "f": {"combat_helmet", "solenya_vest"} | {p.name for p in parts[-4:]}}
         clips = h.people.armed(b, h.people.CALM, r.arms, r.seen_from, b.die)
         for name, has in gear.items():
             for p in parts:

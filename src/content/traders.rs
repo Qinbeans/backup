@@ -227,12 +227,12 @@ mod tests {
                 assert!(catalogue.value(&catalogue.new_item(kind)) > 0, "{kind}");
             }
         }
-        // What is Russian is hers, and he has all else.
+        // What is Solenya is hers, and he has all else.
         let everything = placeholders::tagged().unwrap();
         let (foreman, babushka) = (named("foreman"), named("babushka"));
-        let is_russian = |kind: &str| babushka.takes.contains(kind);
-        assert!(foreman.sells.iter().all(|kind| !is_russian(kind)));
-        assert!(babushka.sells.iter().all(|kind| is_russian(kind)));
+        let is_solenya = |kind: &str| babushka.takes.contains(kind);
+        assert!(foreman.sells.iter().all(|kind| !is_solenya(kind)));
+        assert!(babushka.sells.iter().all(|kind| is_solenya(kind)));
         // Ammunition is what a beginner needs first.
         for (kind, _) in placeholders::loading() {
             let variant = kind.contains("magazine_");
@@ -248,7 +248,7 @@ mod tests {
             ]
             .contains(&kind.trim_start_matches("placeholder:"));
             let is_sold = is_filled || !variant && !is_found;
-            let seller = if is_russian(kind) { babushka } else { foreman };
+            let seller = if is_solenya(kind) { babushka } else { foreman };
             assert_eq!(seller.sells.contains(&kind), is_sold, "{kind}");
             assert!(foreman.takes.contains(kind), "{kind}");
         }

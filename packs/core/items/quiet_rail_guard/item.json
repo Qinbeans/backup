@@ -3,7 +3,7 @@
   "name": "Quiet rail guard",
   "description": "Square, with rails on three sides.",
   "price": 310,
-  "tags": ["attachment", "russian"],
+  "tags": ["attachment", "solenya"],
   "model": "quiet_rail_guard.vox",
   "changes": {"recoil": 0.96, "raise_ms": 1.04}
 }

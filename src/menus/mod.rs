@@ -18,6 +18,7 @@ mod refill;
 mod region;
 pub mod scene;
 pub mod screens;
+pub mod settling;
 pub mod shop;
 pub mod stash;
 mod terminal;

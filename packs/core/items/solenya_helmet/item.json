@@ -1,0 +1,12 @@
+{
+  "id": "solenya_helmet",
+  "name": "Solenya helmet",
+  "description": "Made for whole armies, with room for goggles and a mask. Stops pistols.",
+  "price": 680,
+  "tags": ["armour", "solenya"],
+  "model": "solenya_helmet.vox",
+  "armour": {"limb": "head", "level": "II", "lasts": 8},
+  "places": {
+    "goggles": ["core:hoot_14", "core:hoot_15", "core:hoot_31", "core:hoot_18", "core:hoot_20", "core:hoot_42"]
+  }
+}

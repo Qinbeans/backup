@@ -113,6 +113,13 @@ class Solid:
         return self.v[tuple(slice(a, b) for a, b in zip(low, high))], low + LOW
 
 
+def cut_off(solid, where):
+    """Takes what is there out of it, as a piece of its own."""
+    own, where = Solid(), np.broadcast_to(where, solid.v.shape)
+    own.v[where], solid.v[where] = solid.v[where], 0
+    return own
+
+
 def chunk(name, data):
     return name + struct.pack("<II", len(data), 0) + data
 

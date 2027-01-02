@@ -11,6 +11,8 @@ import posing
 
 HIP, KNEE, ANKLE, SIDE = 28, 14, 4, 4
 VOXEL = 0.03
+# How much longer the steps of a sprint are than those of a run, as in the rules (enemies/tactics.rs).
+LONGER = 1.35
 
 
 @dataclass
@@ -102,7 +104,7 @@ class People:
         return {"torso": poses, "move": moves, "head": heads, **self.feet()}
 
     def gaits(self, swings):
-        """swings: for walking and for running, a function that gives the arms by where the feet are."""
+        """swings: for walking, for running and for a sprint, a function that gives the arms by where the feet are."""
         def gait(told, lean, own, metres, carries, ahead, strikes, leaves, late):
             hip, bob, sway, roll, twist, lift, apart = told
 
@@ -111,8 +113,13 @@ class People:
                 return {"head": (-lean * 0.85 + 0.6 * beat, 0, twist * swing), **own(swing)}
             return self.walker.gait(metres / VOXEL, carries, ahead, lift, hip, bob, lean, sway, roll, twist, apart, rest, strikes, leaves, late)
         _, walks, runs = self.how.lean
+        metres, carries, ahead = self.how.far
+        hip, bob, sway, roll, twist, lift, apart = self.how.run
+        # Head down, lower, and with steps as much longer as the rules have it.
+        low = (hip - 0.9, bob, sway, roll, twist + 3, lift + 2, apart)
         return (gait(self.how.walk, walks, swings[0], 1.10, 0.60, 11.5, 18, 38, 0),
-                gait(self.how.run, runs, swings[1], *self.how.far, 6, 48, 0.13))
+                gait(self.how.run, runs, swings[1], *self.how.far, 6, 48, 0.13),
+                gait(low, runs - 13, swings[-1], metres * LONGER, carries * 0.78, ahead + 1.5, 2, 56, 0.13))
 
 
 def unarmed(b, die):
@@ -127,7 +134,7 @@ def unarmed(b, die):
                 out[f"forearm_{side}"] = (elbow + more * by, 0, 0)
             return out
         return rest
-    walk, run = he.gaits((swung((0, 21, 10, 18, 9), (4, 13, 9, 26, 6)), swung((8, 38, 11, 74, 16), (34, 24, 11, 76, 12))))
+    walk, run, _ = he.gaits((swung((0, 21, 10, 18, 9), (4, 13, 9, 26, 6)), swung((8, 38, 11, 74, 16), (34, 24, 11, 76, 12))))
     # What he holds lies on his shoulder. He takes it down once, weighs it in his hand, and puts it back.
     up, down = ((26, -9, 0), (128, 0, 0)), ((12, -9, 0), (38, 0, 0))
     raised = [(0, up), (0.30, up), (0.37, down), (0.44, ((18, -9, 0), (52, 0, 0))), (0.51, down), (0.57, up), (1, up)]
@@ -192,7 +199,19 @@ def unarmed(b, die):
         "arm_left": [(0, (22, 14, 0)), (0.5, (62, 4, 0)), (1, (56, 4, 0))], "forearm_left": [(0, (48, 0, 0)), (0.5, (104, 0, -24)), (1, (100, 0, -24))],
         "arm_right": [(0, (24, -10, 0)), (0.5, (62, -6, 0)), (1, (58, -6, 0))], "forearm_right": [(0, (40, 0, 0)), (0.5, (92, 0, 16)), (1, (90, 0, 16))],
     })
-    return dict(stand=stand, walk=walk, run=run, startled=startled, wind_up=wind_up, swing=swing, aim=aim, shoot=shoot, hurt=hurt, duck=duck, die=die)
+    # What he holds slips out of his hand, and he catches it before his belt with the other one.
+    fumble = he.posed(1.4, {
+        "torso": [(0, (-8, 0, 0)), (0.18, (-26, 0, -14)), (0.34, (-34, 0, 8)), (0.55, (-24, 0, -6)), (0.8, (-14, 0, 0)), (1, (-10, 0, 0))],
+        "move": [(0, (0, 0, -0.8)), (0.18, (1.2, 1.5, -3)), (0.34, (-1.4, 2.5, -4.5)), (0.55, (0.8, 1, -2.5)), (1, (0, 0, -0.8))],
+        "head": [(0, (4, 0, 0)), (0.18, (-22, 0, 12)), (0.34, (-26, 0, -6)), (0.6, (-20, 0, 4)), (0.85, (6, 0, 0)), (1, (8, 0, 0))],
+        "foot_left": [(0, (-5, 5, 0)), (0.3, (-6, 10, 0)), (1, (-5, 6, 0))], "foot_right": [(0, (5.4, -5, 0)), (0.5, (6, -3, 0)), (1, (5.4, -4, 0))],
+    }, {
+        "arm_right": [(0, (56, -10, 0)), (0.14, (74, 14, 0)), (0.26, (30, -20, 0)), (0.4, (52, 10, 0)), (0.55, (34, -4, 0)), (1, (56, -10, 0))],
+        "forearm_right": [(0, (52, 0, 0)), (0.14, (30, 0, 0)), (0.26, (86, 0, 0)), (0.4, (48, 0, 0)), (0.55, (84, 0, 0)), (1, (52, 0, 0))],
+        "arm_left": [(0, (22, 14, 0)), (0.2, (58, -10, 0)), (0.34, (26, 4, -20)), (0.55, (40, 0, -24)), (0.8, (40, 0, -24)), (1, (22, 14, 0))],
+        "forearm_left": [(0, (48, 0, 0)), (0.2, (22, 0, 0)), (0.34, (80, 0, -30)), (0.55, (88, 0, -34)), (0.8, (88, 0, -34)), (1, (48, 0, 0))],
+    })
+    return dict(stand=stand, walk=walk, run=run, startled=startled, wind_up=wind_up, swing=swing, aim=aim, shoot=shoot, hurt=hurt, duck=duck, fumble=fumble, die=die)
 
 
 def ducked(he):
@@ -227,7 +246,7 @@ def armed(b, bearing, arms, seen_from, die):
     if bearing.looks is CALM.looks:
         low = (1.5, 8.0, 36.5, -20.0, 44.0)
     gaits = []
-    for own, swing in zip(he.gaits((lambda _: {}, lambda _: {})), (1.2, 4)):
+    for own, swing in zip(he.gaits((lambda _: {}, lambda _: {})), (1.2, 4, 6)):
         keys = []
         for i in range(13):
             by = posing.np.sin(4 * posing.np.pi * i / 12)
@@ -236,7 +255,7 @@ def armed(b, bearing, arms, seen_from, die):
         moved = b.clip(1.0, arms(keys))["tracks"]
         kept = [t for t in own["tracks"] if "arm" not in t["part"]]
         gaits.append({**own, "tracks": sorted(kept + [t for t in moved if "arm" in t["part"] or "hand" in t["part"]], key=lambda t: t["part"])})
-    walk, run = gaits
+    walk, run, sprint = gaits
     # Once while he stands there he lifts it a little and looks down at it.
     near = (low[0], low[1], low[2] + 2.5, low[3] + 14, low[4] + 4)
     stand = he.posed(he.how.seconds, he.standing(), arms([(0, low), (0.40, low), (0.43, near), (0.50, near), (0.54, low), (1, low)], 2), True, 48)
@@ -270,4 +289,25 @@ def armed(b, bearing, arms, seen_from, die):
     hurt = he.posed(0.14, struck(he), arms([(0, (low[0], low[1] - 1, low[2], low[3] - 14, low[4] + 8)), (1, low)], 3))
     # The gun stays before him, as he carries it.
     duck = he.posed(0.35, ducked(he), arms([(0, low), (1, low)], 4))
-    return dict(stand=stand, walk=walk, run=run, startled=startled, wind_up=aim, swing=swing, aim=aim, shoot=shoot, search=search, hurt=hurt, duck=duck, die=die)
+    # Aiming from there: the body as when he stands, over the same knee. He is halfway down as it begins.
+    knee = ducked(he)
+    legs = {name: still(knee[name][-1][1]) for name in ("foot_left", "foot_right")}
+    kneel_aim = he.posed(0.7, {
+        "torso": [(0, (-14, 0, -12)), (0.35, leans), (1, leans)], "move": [(0, (0, -2.5, -9.5)), (0.25, (0, -2.5, -12.2)), (1, (0, -2.5, -12))],
+        "head": [(0, (8, 0, 10)), (0.35, head), (1, head)], **legs,
+    }, arms([(0, half), (0.35, eye), (1, eye)], 6))
+    kneel_shoot = he.posed(0.8, {
+        "torso": [(0, (-3, 0, -20)), (0.12, leans), (1, leans)], "move": [(0, (0, -3.2, -12)), (0.12, (0, -2.5, -12)), (1, (0, -2.5, -12))],
+        "head": [(0, (4, 7, 20)), (0.12, head), (1, head)], **legs,
+    }, arms([(0, kicked), (0.12, eye), (1, eye)], 4))
+    # It jams, or so he thinks: the muzzle drops, he looks down at it, and strikes it from below, twice.
+    down_at = (low[0] + 0.5, low[1] + 1, low[2] + 1.5, low[3] - 4, low[4] - 4)
+    struck_at = (*down_at[:2], down_at[2] + 1.6, down_at[3] + 9, down_at[4] - 8)
+    knocks = [(0, half), (0.16, down_at), (0.30, down_at), (0.34, struck_at), (0.42, down_at), (0.52, down_at), (0.56, struck_at), (0.66, down_at), (0.8, down_at), (1, half)]
+    fumble = he.posed(1.4, {
+        "torso": [(0, (-7, 0, -10)), (0.16, (-15, 0, -4)), (0.34, (-19, 0, -7)), (0.42, (-15, 0, -4)), (0.56, (-19, 0, -7)), (0.8, (-14, 0, -4)), (1, (-7, 0, -10))],
+        "move": [(0, (0, 0, -0.6)), (0.3, (0.8, 0, -1.6)), (0.7, (0.8, 0, -1.6)), (1, (0, 0, -0.6))],
+        "head": [(0, (5, 0, 10)), (0.18, (-24, 0, 4)), (0.68, (-26, 0, 2)), (0.86, (4, 0, 8)), (1, (5, 0, 10))], **he.feet(6.0),
+    }, arms(knocks, 6))
+    return dict(stand=stand, walk=walk, run=run, startled=startled, wind_up=aim, swing=swing, aim=aim, shoot=shoot, search=search, hurt=hurt, duck=duck,
+                sprint=sprint, kneel_aim=kneel_aim, kneel_shoot=kneel_shoot, fumble=fumble, die=die)

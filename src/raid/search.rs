@@ -326,6 +326,11 @@ impl Search {
         view.map_or(Ok(()), |view| view.refresh(&self.pack, manager))
     }
 
+    /// Whether the next click throws something away.
+    pub fn is_sure(&self) -> bool {
+        self.drag.is_sure()
+    }
+
     /// Close the list at the pointer. Returns whether there was one.
     pub fn close_list(&mut self) -> bool {
         self.drag.close()
@@ -415,7 +420,7 @@ impl Search {
         }
         let (stash, catalogue) = (&self.pack.stash, &self.pack.catalogue);
         let held = self.drag.held.map(|held| held.id);
-        let named = held.or_else(|| self.drag.under(pointer, stash, catalogue));
+        let named = held.or_else(|| self.drag.meant(pointer, stash, catalogue));
         let named = named.filter(|id| !self.pack.unknown.contains(id));
         let name = named.and_then(|id| Some(self.pack.named(&stash.get(id)?.item)));
         let searching = !self.pack.unknown.is_empty() || stash.closed().next().is_some();
@@ -427,7 +432,7 @@ impl Search {
         words.push(Words::plain(title, (14.0, 34.0)));
         words.push(Words::plain(
             name.as_deref().unwrap_or("[Inventory]  Done"),
-            (160.0, 34.0),
+            (153.0, 34.0),
         ));
         let treating = treating.map(|part| format!("Patching up... {:.0}%", part * 100.0));
         let on = self

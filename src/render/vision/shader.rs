@@ -25,6 +25,7 @@ pub struct Told {
     gain: i32,
     phosphor: i32,
     thermal: i32,
+    outlines: i32,
     grain: i32,
     noisy: i32,
     bare: i32,
@@ -38,6 +39,7 @@ impl Told {
             gain: of("gain"),
             phosphor: of("phosphor"),
             thermal: of("thermal"),
+            outlines: of("outlines"),
             grain: of("grain"),
             noisy: of("noisy"),
             bare: of("bare"),
@@ -47,18 +49,24 @@ impl Told {
 
     /// `time` is in seconds.
     pub fn tell(&self, shader: &Shader, vision: &Vision, time: f32) {
-        let (gain, phosphor, thermal) = match vision.sees {
-            Sees::Eye => (0.0, [0.0; 3], 0.0),
-            Sees::Night { gain, phosphor, .. } => (gain, phosphor, 0.0),
-            Sees::Heat => (0.0, [0.0; 3], 1.0),
+        let (gain, phosphor, thermal, outlines) = match vision.sees {
+            Sees::Eye => (0.0, [0.0; 3], 0.0, 0.0),
+            Sees::Night {
+                gain,
+                phosphor,
+                outlines: false,
+            } => (gain, phosphor, 0.0, 0.0),
+            // The colours come with the edges, in screen.frag.
+            Sees::Night { gain, .. } => (gain, [1.0; 3], 0.0, 1.0),
+            Sees::Heat => (0.0, [0.0; 3], 1.0, 0.0),
         };
         shader.set_float(self.gain, gain);
         let [r, g, b] = phosphor;
         shader.set_vec3(self.phosphor, r, g, b);
         shader.set_float(self.thermal, thermal);
-        let has_free_view = vision.has_free_view();
-        shader.set_float(self.noisy, if has_free_view { ONE_NOISY } else { 1.0 });
-        shader.set_float(self.bare, if has_free_view { 1.0 } else { 0.0 });
+        shader.set_float(self.outlines, outlines);
+        shader.set_float(self.noisy, if vision.bare { ONE_NOISY } else { 1.0 });
+        shader.set_float(self.bare, if vision.bare { 1.0 } else { 0.0 });
         self.tubes.tell(shader, &vision.round);
         shader.set_float(self.grain, (time * PICTURES).floor() % AGAIN);
     }

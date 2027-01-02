@@ -4,7 +4,7 @@
   "name": "Thunderstorm",
   "description": "An AK turned inside out. Short, with the magazine behind the hand.",
   "price": 1900,
-  "tags": ["rifle", "gun", "russian"],
+  "tags": ["rifle", "gun", "solenya"],
   "model": "thunderstorm.rig.json",
   "calibre": "core:9x39",
   "magazines": ["core:thunderstorm_magazine"],

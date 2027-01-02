@@ -9,6 +9,9 @@
   "gun_size": 1.5,
   "equipped": {"item": "core:breakers_hammer", "loot": 100},
   "inventory": [
+    {"item": "core:heavy_sleeves", "loot": 100},
+    {"item": "core:heavy_skirt", "loot": 100},
+    {"item": "core:soft_vest", "loot": 100},
     {"item": "core:breaker_plate", "part": "plate", "loot": 100},
     {"item": "core:expedition_pack", "loot": 100},
     {"item": "core:medkit", "loot": 100},
@@ -36,8 +39,13 @@
     "left_leg": ["leg_left", "shin_left"],
     "right_leg": ["leg_right", "shin_right"]
   },
-  "shown": ["hammer", "grasp"],
+  "shown": ["sleeve_left", "sleeve_right", "skirt_left", "skirt_right", "undervest", "hammer", "grasp"],
   "guards": {
+    "torso": {"level": "I", "stops": 20},
+    "arm_left": {"level": "IIIA", "stops": 40},
+    "arm_right": {"level": "IIIA", "stops": 40},
+    "leg_left": {"level": "IIIA", "stops": 40},
+    "leg_right": {"level": "IIIA", "stops": 40},
     "plate": {"level": "III", "stops": 70}
   },
   "flinches": 70,
@@ -49,8 +57,10 @@
     "roams": 1.0,
     "hunts": 2.1,
     "turns_per_second": 130,
-    "strides": [0.741, 0.941]
+    "strides": [0.741, 0.941],
+    "keeps": 10
   },
+  "tactics": "expert",
   "senses": {
     "eyes": 2.22,
     "sees": 26,

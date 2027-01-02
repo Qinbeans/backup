@@ -137,6 +137,17 @@ pub enum Act {
     Exit,
 }
 
+impl Act {
+    /// What the row says that has to be chosen once more, for what nobody should do by accident.
+    pub fn asks_again(self) -> Option<&'static str> {
+        match self {
+            Self::Exit => Some("Exit? Again to leave"),
+            Self::UsualKeys => Some("All keys? Again to reset"),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Row {
     Choice(&'static str, Act),
@@ -157,6 +168,10 @@ pub enum Row {
 pub struct Page {
     pub title: &'static str,
     pub lines: Vec<String>,
+    /// Whether those are below the rows, which stay in their place then however many there are.
+    pub lines_below: bool,
+    /// The first of them that is a warning, and so are all after it.
+    pub warns_from: usize,
     pub rows: Vec<Row>,
     /// Where the title starts, in pixels of the small picture.
     pub title_top: f32,
@@ -179,6 +194,8 @@ impl Default for Page {
         Self {
             title: "",
             lines: Vec::new(),
+            lines_below: false,
+            warns_from: usize::MAX,
             rows: Vec::new(),
             title_top: 24.0,
             body: (24.0, 60.0),

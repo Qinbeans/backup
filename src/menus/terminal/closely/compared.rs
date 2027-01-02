@@ -140,7 +140,7 @@ impl Compared {
         }
         if placeholders::is_gun(&offer.kind) {
             // There is only room for what a gun does by itself.
-            let of_sight = ["Dot", "Zooms", "Wheel sets"];
+            let of_sight = ["Dot", "Zooms", "Wheel sets", "Goggles"];
             compared.rows.retain(|row| !of_sight.contains(&row.what));
         }
         Ok(compared)

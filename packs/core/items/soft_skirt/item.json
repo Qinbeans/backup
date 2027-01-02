@@ -1,0 +1,9 @@
+{
+  "id": "soft_skirt",
+  "name": "Soft skirt",
+  "description": "A flap and two panels below a vest. Everything under them is yours to look after.",
+  "price": 500,
+  "tags": ["armour", "solenya"],
+  "model": "soft_skirt.vox",
+  "armour": {"limb": "legs", "level": "IIA", "lasts": 10}
+}

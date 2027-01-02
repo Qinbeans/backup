@@ -140,6 +140,7 @@ impl Playing {
             }
             if is_done {
                 manager.set_mouse_captured(true);
+                self.dress_anew(manager);
             }
             return true;
         }
@@ -152,13 +153,23 @@ impl Playing {
         if manager.is_key_pressed(keys::ESCAPE) {
             self.menu = Some(Pages::new(&[Screen::RangePaused]));
             self.weapons.let_go();
-            manager.set_mouse_captured(false);
+            self.show_pointer(manager);
             return true;
         }
         if sets_up || bindings.is_pressed(Action::Search, manager) {
             self.set_up();
         }
         false
+    }
+
+    /// Put on the gloves and goggles that are worn now, which may be others than one came with.
+    fn dress_anew(&mut self, manager: &Manager) {
+        let Some(kit) = self.range.as_ref().map(|range| range.rack.kit()) else {
+            return;
+        };
+        if let Err(error) = self.dress(kit.gloves, kit.goggles, manager) {
+            self.stage.fail(error);
+        }
     }
 
     /// Fire this one of the kinds that go into the gun in the hands.

@@ -1,5 +1,7 @@
 //! What others see of somebody in a raid: their looks, what they have on, and their two guns. It can be written down and sent, and whatever comes from elsewhere and is not known here is left out.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use super::kit::Gun;
@@ -39,6 +41,7 @@ struct Written {
     looks: [String; Kind::ALL.len()],
     helmet: Option<String>,
     goggles: Option<String>,
+    mask: Option<String>,
     gear: Vec<String>,
     gloves: Option<String>,
     guns: [Option<WrittenGun>; 2],
@@ -50,6 +53,8 @@ struct WrittenGun {
     #[serde(default)]
     fitted: Vec<(String, String)>,
     #[serde(default)]
+    slots: BTreeMap<String, u8>,
+    #[serde(default)]
     flipped: bool,
 }
 
@@ -59,6 +64,7 @@ impl From<Appearance> for Written {
             looks,
             helmet,
             goggles,
+            mask,
             gear,
             gloves,
             gun: _,
@@ -70,12 +76,14 @@ impl From<Appearance> for Written {
                 .into_iter()
                 .map(|(at, on)| (at, on.into()))
                 .collect(),
+            slots: gun.slots,
             flipped: gun.flipped,
         };
         Self {
             looks: looks.ids().map(String::from),
             helmet: helmet.map(String::from),
             goggles: goggles.map(String::from),
+            mask: mask.map(String::from),
             gear: gear.into_iter().map(String::from).collect(),
             gloves: gloves.map(String::from),
             guns: one.guns.map(|gun| gun.map(written)),
@@ -91,6 +99,7 @@ impl From<Written> for Appearance {
             looks: Looks::named(looks),
             helmet: known(one.helmet),
             goggles: known(one.goggles),
+            mask: known(one.mask),
             // A vest and a backpack.
             gear: one
                 .gear
@@ -103,7 +112,13 @@ impl From<Written> for Appearance {
         };
         let gun = |gun: WrittenGun| {
             let fitted = gun.fitted.iter().map(|(at, on)| (at.as_str(), on.as_str()));
-            placeholders::gun_with(&gun.folder, fitted, gun.flipped)
+            let with = placeholders::gun_with(&gun.folder, fitted, gun.flipped)?;
+            let slots = gun.slots.into_iter();
+            let slots = slots.filter(|(place, _)| with.fitted.contains_key(place));
+            Some(Gun {
+                slots: slots.collect(),
+                ..with
+            })
         };
         Self::new(worn, one.guns.map(|one| one.and_then(gun)))
     }
@@ -118,6 +133,7 @@ mod tests {
             looks: Looks::default().with(Kind::Hair, 1),
             helmet: Some("items/combat_helmet"),
             goggles: Some("items/hoot_15"),
+            mask: Some("items/jaw_guard"),
             gear: vec!["items/vest"],
             gloves: None,
             gun: Some(Gun::new("weapons/g9")),

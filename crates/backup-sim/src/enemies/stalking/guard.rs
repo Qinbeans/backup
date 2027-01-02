@@ -20,6 +20,9 @@ const SPREADS: f32 = 16.0;
 const APART: f32 = 4.5;
 /// How far they go for cover, in metres.
 const COVER: f32 = 12.0;
+/// For so many steps they do not think of shooting on the way there.
+const GETS_THERE: u16 = (STEP_RATE * 5 / 2) as u16;
+const GETS_AWAY: u32 = 50;
 /// So many places they think of.
 const THOUGHT: usize = 14;
 /// How long they stay behind cover, and how long they watch from a place, in steps.
@@ -93,6 +96,15 @@ impl Enemy {
             && around.friends.all.iter().flatten().any(is_one)
     }
 
+    /// Whether guards of this one are left, with nobody else to go with: they go by it being dead.
+    pub(crate) fn is_missed(&self, all: &[Option<Self>]) -> bool {
+        let others = all.iter().flatten();
+        let own = others.filter(|one| !one.is_dead() && one.stalk.is_with(&self.stalk));
+        let (guards, bosses): (Vec<&Self>, Vec<&Self>) =
+            own.partition(|one| one.kind.stalks.is_some());
+        self.kind.stalks.is_none() && bosses.is_empty() && !guards.is_empty()
+    }
+
     /// Whoever it goes with knows where somebody is, and says about where.
     fn hear_from_boss(&mut self, around: &Around, whom: &Whom, rng: &mut Rng) {
         if self.kind.tracks && !self.stalk.is_fresh(LOOKS_AFTER) && self.has_lost(around) {
@@ -142,14 +154,20 @@ impl Enemy {
         (last + to * OFF, OFF / 2.0)
     }
 
-    /// Whether it stands before somebody who keeps to a place.
+    /// Whether it stands before the one that it guards, and does not think of itself.
     fn shields(&self, around: &Around) -> bool {
-        self.boss(around).is_some_and(|boss| boss.kind.keeps > 0)
+        self.boss(around).is_some_and(Self::is_shielded)
+    }
+
+    /// Whoever sends current through the floor has people who would die for them. Those of the others get
+    /// behind something and go round to the sides.
+    pub(in crate::enemies) fn is_shielded(&self) -> bool {
+        self.kind.attack.current.is_some()
     }
 
     /// Whether whoever it stands before is badly hurt. Then nothing holds it back.
     fn avenges(&self, around: &Around) -> bool {
-        let boss = self.boss(around).filter(|boss| boss.kind.keeps > 0);
+        let boss = self.boss(around).filter(|boss| boss.is_shielded());
         boss.is_some_and(|boss| {
             let left = |health: &crate::health::Health| health.left(crate::health::Limb::Torso);
             left(&boss.health) < left(&boss.kind.health) / BADLY_HURT
@@ -166,7 +184,7 @@ impl Enemy {
         let boss = self.stalk.party != 0 && self.kind.tracks;
         boss && self.number % 2 == 0
             && whom.is_busy
-            && self.stalk.is_fresh(2)
+            && (self.stalk.is_fresh(2) || self.hears_busy(whom))
             && (BESIDE..PUSHES).contains(&away)
     }
 
@@ -221,12 +239,16 @@ impl Enemy {
                 }
             }
             Mood::Hunting | Mood::Stalking => {
-                let is_enough = away < CLOSE || is_time && rng.below(100) < ENOUGH;
+                // Whoever has been hit gets behind something first.
+                let is_enough =
+                    away < CLOSE && self.drill.waits == 0 || is_time && rng.below(100) < ENOUGH;
                 let is_enough = is_enough && !self.pushes(around, whom, away);
                 if is_in_reach && is_enough && !self.is_blocked(around, whom) {
                     return self.take_aim(events);
                 }
                 let speed = match self.mood {
+                    // Fast from one place to the next, but not at somebody.
+                    Mood::Hunting if !self.pushes(around, whom, away) => self.dash(),
                     Mood::Hunting => self.kind.hunts,
                     _ => self.kind.roams,
                 };
@@ -351,9 +373,17 @@ impl Enemy {
     fn duck(&mut self, around: &Around, rng: &mut Rng) {
         self.stalk.shots = 0;
         let near = (self.position, COVER);
-        match self.finds(around, rng, near, |at| !self.overlooks(around, at)) {
+        match self.finds(around, rng, near, |at| {
+            !self.is_open_to(around, eye(self.stalk.last), at)
+        }) {
             Some(at) => {
                 self.goal = at;
+                // Every other time they fire back from where they are as soon as they can.
+                self.drill.waits = if rng.below(100) < GETS_AWAY {
+                    GETS_THERE
+                } else {
+                    0
+                };
                 self.become_(Mood::Hunting);
             }
             None => self.spread(around, rng),

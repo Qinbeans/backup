@@ -258,6 +258,8 @@ pub enum Did {
     Knelt,
     /// It ran into somebody, who is dazed by it.
     Rammed,
+    /// Something went wrong with what is in its hands, or under its feet.
+    Fumbled,
 }
 
 /// How somebody is hurt.
@@ -333,7 +335,7 @@ wire!(
         Player(who),
     }
 );
-wire!(enum Did { Noticed, Stepped { surface }, WoundUp, Swung, Fired, Sprayed, Braced, Charged, Crashed, Died, Signalled, Called, Quaked, Reared, Stamped, Leaked, Pinned, Threw, Levelled, Launched, Scared, Knelt, Rammed });
+wire!(enum Did { Noticed, Stepped { surface }, WoundUp, Swung, Fired, Sprayed, Braced, Charged, Crashed, Died, Signalled, Called, Quaked, Reared, Stamped, Leaked, Pinned, Threw, Levelled, Launched, Scared, Knelt, Rammed, Fumbled });
 wire!(
     enum Harm {
         Blow,

@@ -1,0 +1,9 @@
+{
+  "id": "heavy_skirt",
+  "name": "Heavy skirt",
+  "description": "Thick panels for the thighs, and a plate where it matters. For a vest.",
+  "price": 1500,
+  "tags": ["armour", "solenya"],
+  "model": "heavy_skirt.vox",
+  "armour": {"limb": "legs", "level": "IIIA", "lasts": 16}
+}

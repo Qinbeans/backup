@@ -1,0 +1,8 @@
+{
+  "id": "familiar_face",
+  "name": "Familiar face",
+  "description": "You have seen this face somewhere. Stops nothing, and nobody asks who is below it.",
+  "price": 400,
+  "tags": ["clothes", "mask"],
+  "model": "familiar_face.vox"
+}

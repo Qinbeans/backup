@@ -180,7 +180,7 @@ pub(super) const THINGS: &[Thing] = &[
     ),
     round(
         "placeholder:40mm_buckshot",
-        ["40 mm buckshot", "Buck"],
+        ["40 mm buckshot", "Bck"],
         460,
         [60, 64, 70],
         "core:40mm_buckshot",

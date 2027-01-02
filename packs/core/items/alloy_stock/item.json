@@ -3,7 +3,7 @@
   "name": "Alloy stock",
   "description": "With a pad for the cheek and one for the shoulder.",
   "price": 420,
-  "tags": ["attachment", "russian"],
+  "tags": ["attachment", "solenya"],
   "model": "alloy_stock.vox",
   "changes": {"aimed": 0.88, "recoil": 0.94, "raise_ms": 1.05}
 }

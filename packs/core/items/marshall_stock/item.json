@@ -3,7 +3,7 @@
   "name": "Marshall stock",
   "description": "Hollow plastic that slides in and out, and folds to the right. No more wood.",
   "price": 230,
-  "tags": ["attachment", "russian"],
+  "tags": ["attachment", "solenya"],
   "model": "marshall_stock.vox",
   "changes": {"recoil": 0.96, "raise_ms": 0.94},
   "folds": {"ms": 1000, "longer": -1, "changes": {"recoil": 1.65, "hip": 1.1, "aimed": 2.0, "raise_ms": 0.8, "draw_ms": 0.77}}

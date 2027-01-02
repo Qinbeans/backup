@@ -31,7 +31,8 @@ impl Stash {
             let size = catalogue.size(&packed.item).unwrap_or_default();
             std::cmp::Reverse(u16::from(size.wide) * u16::from(size.high))
         });
-        for (id, Packed { item, .. }) in off {
+        for (id, Packed { mut item, .. }) in off {
+            item.slot = None;
             let mut places = self.places_near(near, catalogue);
             let free = places.find(|place| self.fits(&item, None, *place, catalogue).is_ok());
             drop(places);

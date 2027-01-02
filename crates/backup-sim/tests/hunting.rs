@@ -339,7 +339,7 @@ fn torch() -> Weapon {
             recover: 1,
         },
         spread: [0, 0],
-        rounds: [Some(round), None, None, None, None],
+        rounds: [Some(round), None, None, None, None, None, None, None],
         check: 60,
         settings: 1,
         ranges: 1,
@@ -457,7 +457,7 @@ fn a_hunt_is_the_same_everywhere() {
     );
     assert_eq!(
         now.checksum(),
-        0x658d_ae34_752e_3fd9,
+        0xfd39_d1a5_eb68_2a79,
         "{:#018x}",
         now.checksum()
     );

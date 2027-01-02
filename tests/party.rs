@@ -75,7 +75,7 @@ impl Friends {
                         chambers,
                     },
                 );
-                let (armour, plates) = (PROOF, [Armour::default(); 2]);
+                let (armour, plates) = (PROOF, [Armour::default(); 3]);
                 self.raid.change(who, &Change::Wear { armour, plates });
             }
         }

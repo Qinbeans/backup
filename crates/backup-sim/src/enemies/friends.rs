@@ -4,7 +4,7 @@
 use super::behaviour::Blow;
 use super::{Call, Enemy, Foe, HitBox, Whom};
 use crate::explosives::Live;
-use crate::health::{Limb, Side, Wound};
+use crate::health::{Health, Limb, Region, Side, Wound};
 use crate::party::Party;
 use crate::protocol::{By, Did, Event, Events, Harm};
 use crate::utils::vec3::Vec3;
@@ -136,7 +136,7 @@ impl Whom {
 
 impl Enemy {
     fn shoots_past(&self, other: &Self) -> bool {
-        self.stalk.is_with(&other.stalk) && (self.kind.keeps > 0 || other.kind.keeps > 0)
+        self.stalk.is_with(&other.stalk) && (self.is_shielded() || other.is_shielded())
     }
 
     /// A shell that burst there hits somebody else as hard as this.
@@ -230,13 +230,28 @@ impl Blow {
         let side = Side::hit(direction, enemy.facing);
         let limb = self.region.hit(direction, enemy.facing, self.chance);
         let before = enemy.health;
-        let wound = (enemy.health).hurt(limb, side, self.damage, self.penetration);
+        let wound = self.wounds(&mut enemy.health, limb, side);
         let wound = enemy.keeps_a_rest(&before, wound);
         enemy.is_hit_by(by, enemy.middle(), wound, events);
     }
 }
 
 impl Blow {
+    /// How many shots of a hundred at an arm or a leg meet its lower half, which sleeves and the skirt
+    /// of a vest leave bare.
+    const BELOW: u32 = 45;
+
+    /// What it does to somebody where it hits. Only a shot is aimed at a place so small.
+    fn wounds(&self, health: &mut Health, limb: Limb, side: Side) -> Wound {
+        // The same chance says left or right, so its digits are mixed first.
+        let is_below = (self.chance * 37 + 11) % 100 < Self::BELOW;
+        let is_long = matches!(limb.region(), Region::Arms | Region::Legs);
+        if self.how == Harm::Shot && is_long && is_below {
+            return health.bare(limb, self.damage);
+        }
+        health.hurt(limb, side, self.damage, self.penetration)
+    }
+
     /// Hit a player with it.
     pub fn land_on_player(self, by: &Enemy, who: u8, party: &mut Party, events: &mut Events) {
         let Some(member) = party.get_mut(who) else {
@@ -254,7 +269,7 @@ impl Blow {
             by: By::Enemy(by.number),
             from,
             how: self.how,
-            wound: health.hurt(limb, side, self.damage, self.penetration),
+            wound: self.wounds(health, limb, side),
         };
         events.tell(who, event);
     }

@@ -46,12 +46,12 @@
     "hunts": 2.1,
     "turns_per_second": 260
   },
+  "tactics": "trained",
   "senses": {
     "eyes": 1.65,
     "sees": 20,
     "hears": 10,
-    "startled_ms": 350,
-    "tracks": true
+    "startled_ms": 350
   },
   "throws": {
     "grenade": "core:g5",

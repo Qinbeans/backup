@@ -66,6 +66,7 @@
     "strides": [0.6125, 0.7105],
     "keeps": 24
   },
+  "tactics": "expert",
   "senses": {"eyes": 1.9, "sees": 40, "hears": 18, "startled_ms": 800, "tracks": true},
   "attack": {
     "reach": 24,

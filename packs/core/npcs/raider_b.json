@@ -66,12 +66,12 @@
     "hunts": 2.7,
     "turns_per_second": 320
   },
+  "tactics": "trained",
   "senses": {
     "eyes": 1.65,
     "sees": 18,
     "hears": 10,
-    "startled_ms": 300,
-    "tracks": true
+    "startled_ms": 300
   },
   "attack": {
     "reach": 7,

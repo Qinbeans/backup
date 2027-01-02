@@ -117,7 +117,7 @@ fn it_takes_a_few_to_kill_one() {
         rating: 40,
     };
     let plated = Kind {
-        health: plain().health.with_plates([plate; 2]),
+        health: plain().health.with_plates([plate; 3]),
         ..plain()
     };
     let counts = [

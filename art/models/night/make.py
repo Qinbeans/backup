@@ -1,12 +1,15 @@
 """What helps to see in the dark. Run from this folder: make.py ../../../packs/core
 
-Four kinds of goggles, a thermal scope and a laser that only goggles show. They are drawn on the SMG9, like the other
+Six kinds of goggles, a thermal scope and a laser that only goggles show. They are drawn on the SMG9, like the other
 parts, and as large as the real ones: see docs/research/2026-12-28-night-vision.md. What the goggles look like on a
 helmet is in the raider's own file."""
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "smg9_parts"))
+import make as shared
+
+shared.widen(36)
 from make import *
 
 DRAB, DRAB_DARK, DRAB_LIGHT = ink("#2f3a2c"), ink("#212a20"), ink("#435040")
@@ -53,6 +56,24 @@ for x in (-24, 24):
     hoot_18.put(tube(5.6, (32, 35), 50, x), 0).put(tube(5.6, (31, 32), 50, x), PALE_DARK).put(tube(3, (31, 32.1), 50, x), PALE)
 hoot_18.put(box(28, (10, 20), (56, 61)), GROOVE).put(box(5, (11, 20), (61, 72)), PART).paint(box(28, (10, 11), (56, 61)), EDGE)
 
+# Two thick tubes with a purple lens as large as they are, a box with the electronics on top, and a cable to it.
+hoot_20 = goggles("hoot_20", POLY, GROOVE, EDGE, 8.8, 42, ink("#8f6cb0"), AMBER, (-12.5, 12.5))
+for x in (-12.5, 12.5):
+    hoot_20.put(tube(7.2, (39, 40), 50, x), AMBER).put(tube(3.4, (39, 40.1), 52, x - 2), ink("#b490d6"))
+    hoot_20.paint(tube(10.8, (18, 20), 50, x) & ~tube(8.4, (0, 50), 50, x), EDGE)
+hoot_20.put(box(12, (4, 30), (57, 66)) & ~tube(6, (0, 50), 50, -12.5) & ~tube(6, (0, 50), 50, 12.5), TAN)
+hoot_20.paint(box(12, (29, 30), (57, 66)) | box(12, (4, 30), (65, 66)) & every(5, 2), TAN_DARK).paint(box(12, (4, 5), (57, 66)), TAN_LIGHT)
+hoot_20.put(box(4.5, (12, 21), (66, 76)), PART).paint(box(5, (12, 13), (66, 76)), EDGE)
+hoot_20.put(box(2, (30, 31), (60, 63)), RED).put(cross(2.4, (11, 15), 24, 61), RUBBER)
+
+# Two slim tubes, and a small eye for warmth between and above them, on a box with its battery.
+hoot_42 = goggles("hoot_42", POLY, PART, EDGE, 7.6, 44, ink("#f0a45c"), ink("#8a4a22"), (-12.5, 12.5))
+hoot_42.put(box(9, (4, 34), (56, 67)) & ~tube(6, (0, 50), 50, -12.5) & ~tube(6, (0, 50), 50, 12.5), GROOVE)
+hoot_42.put(tube(5, (30, 42), 62), PART).put(tube(3.8, (40, 43), 62), 0).put(tube(3.8, (39, 40), 62), AMBER)
+hoot_42.paint(tube(5.4, (39, 42), 62) & ~tube(4, (39, 43), 62), EDGE).paint(box(9, (4, 5), (56, 67)), EDGE)
+hoot_42.put(box(4.5, (10, 19), (67, 76)), PART).paint(box(5, (10, 11), (67, 76)), EDGE)
+hoot_42.put(cross(3, (8, 11), 24, 62), TAN).paint(cross(3, (10, 11), 24, 62), TAN_LIGHT)
+
 # As long as a hand: a low box with a lens as large as an egg, a stick on its left and a rubber eyecup.
 tripecon_reaper = Part("tripecon_reaper", "sight", SIGHT, aim=(0, 4, 84))
 tripecon_reaper.put(box(6, (20, 50), (63, 68)), PART).put(box(4, (20, 50), (62, 65)), 0)
@@ -71,14 +92,15 @@ r.put((X > 8) & (Y < 14) & (Z < 73), 0)
 r.paint((Y > 10) & (Y < 11) & (Z > 68), EDGE)
 
 # A flat tan box beside the rail, with three little windows in front.
-peck_15 = Part("peck_15", "right", (8, 112, 51))
-peck_15.put(block((8, 11), (100, 124), (47, 55)), PART).put(block((10, 24), (90, 134), (39, 63)), TAN)
+peck_15 = Part("peck_15", "right", (8, 110, 51))
+peck_15.put(block((8, 11), (100, 124), (46, 56)), PART).put(block((10, 24), (90, 134), (39, 63)), TAN)
 peck_15.paint((Z < 40) | (Z > 62) | (Y < 91), TAN_LIGHT).paint(block((23, 25), (94, 120), (44, 58)), TAN_DARK)
 peck_15.paint(block((23, 25), (98, 106), (47, 55)), WHITE).paint(block((23, 25), (100, 104), (49, 53)), RED)
 for z in (45, 57):
     peck_15.put(tube(3.6, (134, 138), z, 17), PART).put(tube(2.4, (136, 139), z, 17), 0).put(tube(2.4, (135, 136), z, 17), LENS_DARK)
 peck_15.put(tube(1.6, (134, 136), 51, 13), RED_DARK).put(cross(3, (20, 26), 126, 51), RUBBER_LIGHT)
+grips_a_rail(peck_15, [(101, 109), (113, 121)], [104, 116])
 
 if __name__ == "__main__":
-    for part in (hoot_15, hoot_31, hoot_14, hoot_18, tripecon_reaper, peck_15):
+    for part in (hoot_15, hoot_31, hoot_14, hoot_18, hoot_20, hoot_42, tripecon_reaper, peck_15):
         print(*part.save(sys.argv[1]))

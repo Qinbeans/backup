@@ -1,6 +1,7 @@
 """The Mk7: an AR-15 grown by a third. A tall upper with a rail as long as the gun, a lower for thick magazines, and at
 its back a short upright rail for the stock."""
 from shared import *
+from slots import slots
 
 REAR, END, LONG_END = -6, 192, 206
 HANDGUARD, STOCK = START, (0, -20, BORE)
@@ -119,16 +120,16 @@ def mk7_grip():
     return s.paint(side(5, (-4, 24), (17, 22), (16, 19), (-4, 21)), POLY_DARK)
 
 
-def handguard(end, main, edge, dark):
+def handguard(end, count, main, edge, dark):
+    """`count` slots in each of its rows, of which there are seven on the real one."""
     s = Solid()
     s.put((abs(X) + abs(Z - 81) < 14.4) & box(8, (86, end), (71, 92)), main)
     rail(s, (86, end), main, GROOVE)
     s.put(tube(6.2, (85, end + 1)), 0).put(box(3.6, (85, end + 1), (80, 91)), 0).paint(tube(7.2, (88, end - 1)), GROOVE)
-    slots = (Y > 106) & ((Y - 106) % 17 < 12.5) & (Y < end - 6)
-    s.put(slots & (abs(X) > 5) & (abs(Z - 80) < 1.7), 0).put(slots & (abs(X) < 1.7) & (Z < 75), 0)
-    s.put(slots & (abs(abs(X) - (81 - Z)) < 2) & (abs(X) > 3.4) & (Z < 77), 0)
-    s.put(slots & (abs(X) > 4) & (Z > 86) & (Z < 89), 0)
-    s.paint(slots & tube(7.2, (86, end - 1)), GROOVE)
+    row = lambda off: slots("em_lock", 106, count, off)
+    s.put(row(Z - 80) & (abs(X) > 5), 0).put(row(X) & (Z < 75), 0)
+    s.put(row(abs(X) - (81 - Z)) & (abs(X) > 3.4) & (Z < 77), 0).put(row(0) & (abs(X) > 4) & (Z > 86) & (Z < 89), 0)
+    s.paint(tube(7.2, (106, end - 1)), GROOVE)
     s.paint(box(9, (86, 88), (60, 94)), dark).paint(box(9, (end - 1, end), (60, 94)), edge)
     for y in (92, 99):                                                              # the screws of its clamp
         s.paint(cross(1.4, (-9, 9), y, 75), STEEL_EDGE)
@@ -138,12 +139,12 @@ def handguard(end, main, edge, dark):
 
 
 def mk7_handguard():
-    return handguard(END, COYOTE, COYOTE_EDGE, COYOTE_DARK)
+    return handguard(END, 5, COYOTE, COYOTE_EDGE, COYOTE_DARK)
 
 
 def mk7_long_handguard():
     """Nearly as long as the barrel, black, and lighter for all the holes in it."""
-    s, points = handguard(LONG_END, BLACK, BLACK_EDGE, BLACK_DARK)
+    s, points = handguard(LONG_END, 6, BLACK, BLACK_EDGE, BLACK_DARK)
     for y in range(110, LONG_END - 10, 12):
         s.put((abs(X) > 6) & (((Y - y) ** 2 + (Z - 86) ** 2) < 5), 0)
     return s, points

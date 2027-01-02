@@ -142,6 +142,11 @@ impl Stalk {
         Self { last, ..self }
     }
 
+    /// Whether they are behind something, or on their way there.
+    pub(super) fn hides(&self) -> bool {
+        self.hides
+    }
+
     pub(super) fn left(&self) -> u8 {
         self.left
     }
@@ -296,6 +301,7 @@ impl Enemy {
         self.stalk.age = self.stalk.age.saturating_add(1);
         let blow = self.arrives(around, whom, &mut rng, events);
         self.take_notice(stalks, around, whom, &mut rng, events);
+        self.hears_friends(around, &mut rng);
         if whom.is_dead && !matches!(self.mood, Mood::Standing | Mood::Roaming) {
             self.become_(Mood::Standing);
         }

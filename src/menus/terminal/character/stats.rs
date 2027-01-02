@@ -131,7 +131,7 @@ mod tests {
     fn says_what_a_point_is_good_for() {
         let mut character = Character::default();
         let does = |character: &Character, stat| effect(character, stat).1;
-        assert_eq!(does(&character, Stat::Strength), "13 kg, then 15 kg");
+        assert_eq!(does(&character, Stat::Strength), "15 kg, then 20 kg");
         assert_eq!(does(&character, Stat::Dexterity), "100%, then 96%");
         assert_eq!(does(&character, Stat::Agility), "100%, then 103%");
         assert_eq!(does(&character, Stat::Stamina), "9 s, then 10 s");

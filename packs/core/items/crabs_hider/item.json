@@ -1,0 +1,10 @@
+{
+  "id": "crabs_hider",
+  "name": "Crabs hider",
+  "description": "Three prongs for the thick thread of the K74 and K74U. Hides the flame, and does nothing for the kick.",
+  "price": 110,
+  "tags": ["attachment", "solenya"],
+  "model": "crabs_hider.vox",
+  "calibres": ["core:5_45x39"],
+  "changes": {"flash": 0.3}
+}

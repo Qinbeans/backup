@@ -1,0 +1,18 @@
+{
+  "_": "After the 8M3, 124 grains (8 g), whose jacket is scored inside so that it opens.",
+  "id": "7_62x39_hollow_point",
+  "name": "7.62x39 hollow point",
+  "description": "Opens up in flesh. Soft armour stops it.",
+  "tags": ["ammo", "solenya"],
+  "price": 240,
+  "calibre": "core:7_62x39",
+  "pellets": 1,
+  "damage": 86,
+  "penetration": 18,
+  "speed": 710,
+  "slows": 11.8,
+  "pattern": 1.0,
+  "recoil": 1.0,
+  "loud": 1.35,
+  "stack": 40
+}

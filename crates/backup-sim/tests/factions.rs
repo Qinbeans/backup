@@ -1,4 +1,5 @@
-//! Enemies of different factions: whom they go for, and what becomes of the player meanwhile.
+//! Enemies of different factions: whom they go for, what becomes of the player meanwhile, and how long
+//! those who lost lie there.
 
 use backup_sim::enemies::{Attack, Faction, Foe, HitBox, HitBoxes, Kind, Role, Stalks, Wits};
 use backup_sim::health::{Armour, Health, Limb};
@@ -280,4 +281,70 @@ fn a_fight_is_the_same_every_time() {
         raid.state().checksum()
     };
     assert_eq!(run(), run());
+}
+
+/// A bandit and a raider who fight until one of them is dead, in a raid with waves. Returns who that is.
+fn after_a_fight() -> (Raid, usize) {
+    let fight = face_to_face(bandit(), raider(), 8.0);
+    let mut raid = fight.with_waves(vec![Wave::at_once(Vec::new())]);
+    for _ in 0..60 * 60 {
+        raid.step(&Command::default());
+        let enemies = &raid.state().enemies;
+        let dead = (0..2).find(|i| enemies[*i].is_some_and(|one| one.is_dead()));
+        if let Some(who) = dead {
+            return (raid, who);
+        }
+    }
+    panic!("nobody dies");
+}
+
+/// The seconds after which a body is gone, if it is within ten minutes, with the player at this place.
+fn gone_after(player: Vec3, is_searched: bool) -> Option<u32> {
+    let (mut raid, who) = after_a_fight();
+    if is_searched {
+        raid.searched(who as u8);
+    }
+    raid.put_player(0, player);
+    let place = raid.state().enemies[who].unwrap().position;
+    for step in 0..60 * 600u32 {
+        // Whoever has won is somewhere else.
+        raid.put_enemy(1 - who, at(38.0, 2.0));
+        raid.step(&Command::default());
+        match &raid.state().enemies[who] {
+            Some(body) => assert_eq!(body.position, place),
+            None => return Some(step / 60),
+        }
+    }
+    None
+}
+
+#[test]
+fn a_body_is_gone_after_a_while_once_everybody_is_far_away() {
+    let behind_the_wall = at(2.0, 140.0);
+    let searched = gone_after(behind_the_wall, true).unwrap();
+    assert!((115..=125).contains(&searched), "{searched} s");
+    let untouched = gone_after(behind_the_wall, false).unwrap();
+    assert!((295..=305).contains(&untouched), "{untouched} s");
+    // Beside it, and where somebody would see it vanish, it stays.
+    assert_eq!(gone_after(at(12.0, 26.0), true), None);
+    assert_eq!(gone_after(at(20.0, 70.0), true), None);
+}
+
+#[test]
+fn whoever_comes_back_to_a_body_in_time_still_finds_it() {
+    let (mut raid, who) = after_a_fight();
+    let place = raid.state().enemies[who].unwrap().position;
+    let mut wait = |at_: Vec3, seconds: u32| {
+        raid.put_player(0, at_);
+        for _ in 0..60 * seconds {
+            raid.put_enemy(1 - who, at(38.0, 2.0));
+            raid.step(&Command::default());
+        }
+        raid.state().enemies[who].is_some()
+    };
+    let away = at(2.0, 140.0);
+    assert!(wait(away, 290));
+    assert!(wait(place + Vec3::new(3.0, 0.0, 0.0), 3));
+    assert!(wait(away, 290), "the time begins anew");
+    assert!(!wait(away, 20));
 }

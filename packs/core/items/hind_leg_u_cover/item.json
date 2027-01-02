@@ -4,8 +4,8 @@
   "name": "Hind Leg U cover",
   "description": "On the short one's own hinge. At last something to put a dot on.",
   "price": 270,
-  "tags": ["attachment", "russian"],
+  "tags": ["attachment", "solenya"],
   "model": "hind_leg_u_cover.vox",
-  "not_with": ["core:midwife_mount", "core:kobold_dot", "core:peso_scope"],
+  "not_with": ["core:midwife_mount", "core:kobold_dot", "core:peso_scope", "core:senitco_mount"],
   "changes": {"raise_ms": 1.03}
 }

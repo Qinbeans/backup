@@ -427,7 +427,9 @@ if __name__ == "__main__":
         folder = pack / "items" / name
         folder.mkdir(parents=True, exist_ok=True)
         # The stash shows things from the right, and these are only something from the front.
-        cells = np.rot90(part.cells, -1) if name in ("padded_jacket", "soft_vest") else part.cells
+        # A backpack is on somebody's back, so that its outside is on the other side.
+        turned = {"padded_jacket": -1, "soft_vest": -1, "vest": -1, "backpack": 1}
+        cells = np.rot90(part.cells, turned.get(name, 0))
         vox(folder / f"{name}.vox", [cells], WORN)
         (folder / f"{name}.points.json").write_text(json.dumps({"size": list(cells.shape), "points": {}}))
     print({p.name: int((p.cells > 0).sum()) for p in parts}, len(PALETTE), "colours")

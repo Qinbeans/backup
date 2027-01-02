@@ -10,6 +10,8 @@ use super::{Catalogue, Id, Item, Mount, Place, Refusal, Stash};
 pub struct Terms {
     /// Of each of these lists at least one kind has to be there.
     pub needs: Vec<Vec<String>>,
+    /// The names of the places that count for that. Without any, they all do.
+    pub at: Vec<String>,
     /// None of these can be there.
     pub not_with: Vec<String>,
 }
@@ -22,6 +24,10 @@ pub(super) struct On<'a> {
     pub(super) at: u8,
     pub(super) kind: &'a str,
 }
+
+/// Some kinds of which one is missing, and the names of the places where it would do. Without any, all
+/// would.
+pub(super) type Lack<'a> = (&'a [String], &'a [String]);
 
 /// All that is on one thing, and the places that it has.
 #[derive(Clone)]
@@ -42,17 +48,36 @@ impl<'a> Whole<'a> {
     }
 
     /// Whether one of these kinds is at another place than this.
-    fn has(&self, kinds: &[String], beside: u8) -> bool {
-        let mut others = self.others(beside);
+    fn has(&self, kinds: &[String], beside: u8, places: &[String]) -> bool {
+        let mut others = self
+            .others(beside)
+            .filter(|other| self.is_at(other, places));
         others.any(|other| kinds.iter().any(|kind| kind == other.kind))
     }
 
-    /// The lists of which nothing is there.
-    pub(super) fn lacks(&self, one: On<'_>) -> impl Iterator<Item = &'a [String]> {
-        let needs = self.terms(one).flat_map(|terms| &terms.needs);
+    /// Whether something is at one of the places with these names, or if there are none.
+    fn is_at(&self, one: &On<'_>, places: &[String]) -> bool {
+        let mount = self.mounts.get(usize::from(one.at));
+        places.is_empty() || mount.is_some_and(|mount| places.contains(&mount.name))
+    }
+
+    /// Whether all is there that something asks for which is at none of the places.
+    pub(super) fn meets(&self, terms: &Terms) -> bool {
+        let is_there = |kinds: &Vec<String>| {
+            let mut on = self.on.iter().filter(|on| self.is_at(on, &terms.at));
+            on.any(|on| kinds.iter().any(|kind| kind == on.kind))
+        };
+        terms.needs.iter().all(is_there)
+    }
+
+    /// The lists of which nothing is there, each with the places that count for it.
+    pub(super) fn lacks(&self, one: On<'_>) -> impl Iterator<Item = Lack<'a>> {
+        let needs = self
+            .terms(one)
+            .flat_map(|terms| terms.needs.iter().map(move |kinds| (kinds, &terms.at)));
         needs
-            .filter(move |kinds| !self.has(kinds, one.at))
-            .map(Vec::as_slice)
+            .filter(move |(kinds, places)| !self.has(kinds, one.at, places))
+            .map(|(kinds, places)| (kinds.as_slice(), places.as_slice()))
     }
 
     /// What cannot be together with this one, whichever of the two says so.
@@ -76,7 +101,7 @@ impl<'a> Whole<'a> {
 }
 
 impl Stash {
-    fn whole<'a>(&'a self, to: Id, catalogue: &'a Catalogue) -> Whole<'a> {
+    pub(super) fn whole<'a>(&'a self, to: Id, catalogue: &'a Catalogue) -> Whole<'a> {
         let kind = self.get(to).and_then(|host| catalogue.kind(&host.item));
         let on = self.fitted(to).map(|(at, id, packed)| On {
             id: Some(id),
@@ -135,7 +160,7 @@ impl Stash {
     ) -> Vec<&'a [String]> {
         let (mut whole, new) = self.whole_with(to, at, item, itself, catalogue);
         whole.drop_lost();
-        whole.lacks(new).collect()
+        whole.lacks(new).map(|(kinds, _)| kinds).collect()
     }
 
     /// What has to come off first, since it cannot be together with this, or is for another

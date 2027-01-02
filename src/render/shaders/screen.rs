@@ -2,8 +2,9 @@
 //! top of it, which is far finer than one of its pixels.
 
 use anyhow::{Context, Result};
-use beam::Shader;
+use beam::{Color, Shader};
 
+use super::labels;
 use crate::content::pack::{Mark, Set};
 use crate::render::vision::{Sees, TUBES, ToldTubes, Vision};
 
@@ -73,16 +74,24 @@ pub struct ScreenShader {
     veil: i32,
     blur: i32,
     coarse: i32,
+    outlines: i32,
     bare: i32,
     waves: i32,
     each_wave: [[i32; 2]; WAVES],
     doubled: i32,
     tubes: ToldTubes,
+    labels: labels::Told,
 }
 
 impl ScreenShader {
     pub fn new() -> Result<Self> {
-        let fragment = ["#version 330\n", TUBES, include_str!("screen.frag")].concat();
+        let fragment = [
+            "#version 330\n",
+            TUBES,
+            &labels::source(),
+            include_str!("screen.frag"),
+        ]
+        .concat();
         let shader = beam::load_shader_from_memory(None, Some(&fragment))
             .context("the screen shader did not compile")?;
         Ok(Self {
@@ -103,6 +112,7 @@ impl ScreenShader {
             veil: shader.get_location("veil"),
             blur: shader.get_location("blur"),
             coarse: shader.get_location("coarse"),
+            outlines: shader.get_location("outlines"),
             bare: shader.get_location("bare"),
             waves: shader.get_location("waves"),
             each_wave: std::array::from_fn(|i| {
@@ -110,16 +120,22 @@ impl ScreenShader {
             }),
             doubled: shader.get_location("doubled"),
             tubes: ToldTubes::of(&shader),
+            labels: labels::Told::of(&shader),
             shader,
         })
     }
 
     /// Show the world as it is seen through this from now on.
     pub fn see(&self, vision: &Vision) {
-        let (phosphor, bloom, coarse) = match vision.sees {
-            Sees::Eye => ([0.0; 3], 0.0, 0.0),
-            Sees::Night { phosphor, .. } => (phosphor, BLOOM, 0.0),
-            Sees::Heat => ([1.0; 3], 0.0, COARSE),
+        let (phosphor, bloom, coarse, outlines) = match vision.sees {
+            Sees::Eye => ([0.0; 3], 0.0, 0.0, 0.0),
+            Sees::Night {
+                phosphor,
+                outlines: false,
+                ..
+            } => (phosphor, BLOOM, 0.0, 0.0),
+            Sees::Night { phosphor, .. } => (phosphor, 0.0, 0.0, 1.0),
+            Sees::Heat => ([1.0; 3], 0.0, COARSE, 0.0),
         };
         let [r, g, b] = phosphor;
         let shader = &self.shader;
@@ -128,7 +144,8 @@ impl ScreenShader {
         shader.set_float(self.veil, vision.veil);
         shader.set_float(self.blur, vision.blur);
         shader.set_float(self.coarse, coarse);
-        shader.set_float(self.bare, if vision.has_free_view() { 1.0 } else { 0.0 });
+        shader.set_float(self.outlines, outlines);
+        shader.set_float(self.bare, if vision.bare { 1.0 } else { 0.0 });
         self.tubes.tell(shader, &vision.round);
     }
 
@@ -146,6 +163,16 @@ impl ScreenShader {
     pub fn double(&self, double: Option<Double>) {
         let Double { aside, seen } = double.unwrap_or_default();
         self.shader.set_vec3(self.doubled, aside[0], aside[1], seen);
+    }
+
+    /// Write a small label from a corner in the small picture on, wherever that has the colour that comes
+    /// back. There is none if there are too many already.
+    pub fn label(&self, at: (f32, f32), lines: [&str; 2]) -> Option<Color> {
+        self.labels.write(&self.shader, at, lines)
+    }
+
+    pub fn clear_labels(&self) {
+        self.labels.clear(&self.shader);
     }
 
     /// Show this from now on, or nothing.

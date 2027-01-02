@@ -1,4 +1,5 @@
-"""make.py PACK [NAME...]: plates, what carries them, a chest rig and bags, as they lie on their tiles.
+"""make.py PACK [NAME...]: plates, what carries them, what armours the limbs, a chest rig and bags, as they lie on their
+tiles.
 
 x is towards whoever looks at the tiles, y across and z up. Plates are the same shape at every
 level and tell them apart by colour and by the bars at the top."""
@@ -206,6 +207,94 @@ def box(color, size, deep, lock, bands=False):
     return cells
 
 
+def assault_vest(color):
+    """Thick all around, with wide shoulders, a collar, a plate in front and behind, and three pouches."""
+    cells = np.zeros((DEEP + 6, 46, 52), int)
+    shades, web, seam = cloth(*color), cloth(*(c - 18 for c in color)), ink(*(c - 32 for c in color))
+    for x, y, z in np.ndindex(*cells.shape):
+        side, is_front = abs(y + 0.5 - 23), x >= DEEP / 2
+        about = lambda more: ring(x, side, 20 + more, DEEP - 2 + 2 * more)
+        cut = max(0, z - 26) * 0.42
+        over = (abs(x + 0.5 - DEEP / 2) / (DEEP / 2)) ** 2.6 + (max(0, z - 30) / 14.5) ** 2.6
+        neck = np.hypot((x + 0.5 - DEEP / 2) / 8.4, side / 9.4)
+        if 2 <= z < 34 and about(0) <= 1 < about(-4) and side < (22 if z < 22 else 18 - cut):
+            cells[x, y, z] = seam if z in (2, 12, 21) and side > 15 or abs(side - 16 + cut) < 0.8 and z > 21 else pick(shades)
+        elif 5 <= z < 33 and about(0) > 1 and about(1.6) <= 1 and side < 14 - cut:
+            # The pockets that the plates are in.
+            edge = z in (5, 32) or side > 12.8 - cut
+            cells[x, y, z] = seam if edge else pick(web if z in (19, 20, 24, 25, 29) else shades)
+        elif is_front and 4 <= z < 18 and about(1.6) > 1 and ring(x - 4, side, 21, DEEP) <= 1 and side < 14 and (y - 9) % 10 < 8:
+            cells[x, y, z] = DARK if z == 13 else pick(web if z > 13 else shades)
+        elif 32 <= z < 46 and 5 < side < 15 and over <= 1 < over * 1.6:
+            cells[x, y, z] = seam if side > 13.8 else BUCKLE if is_front and z in (35, 36) and side < 12 else pick(shades)
+        elif (38 if is_front else 32) <= z < 50 and 0.78 < neck <= 1 and not (is_front and side < 4.5 + (z - 38) * 0.2):
+            cells[x, y, z] = seam if z in (40, 49) else pick(shades)
+    return cells
+
+
+# As what somebody wears of them, in ../limb_armour.py.
+PADDED, PADDED_SEAM, PADDED_WEB = (72, 76, 66), (47, 50, 43), (58, 60, 50)
+STIFF, STIFF_EDGE = (86, 90, 80), (56, 60, 52)
+
+
+def sleeves(plates):
+    """A pair, side by side: from the shoulder to above the elbow, closed by a strap."""
+    cells = np.zeros((18, 50, 34), int)
+    shades, web, stiff = cloth(*PADDED), cloth(*PADDED_WEB), cloth(*STIFF)
+    seam, edge = ink(*PADDED_SEAM), ink(*STIFF_EDGE)
+    for x, y, z in np.ndindex(*cells.shape):
+        out = abs(y + 0.5 - 25) - 13 - z * 0.06                       # from the middle of each, away from the other
+        wide = 8.0 + z * 0.06 - max(0, z - 25) ** 1.5 * (0.10 if out > 0 else 0.32)
+        if wide <= 0 or z >= 32:
+            continue
+        pad = (abs(out) / wide) ** 2.6 + (abs(x + 0.5 - 6) / 5.5) ** 2.6
+        if pad <= 1 and z < 30:
+            hollow = z < 3 and (abs(out) / (wide - 1.8)) ** 2.6 + (abs(x + 0.5 - 6) / 3.6) ** 2.6 <= 1
+            strap = 5 <= z < 9
+            cells[x, y, z] = 0 if hollow else pick(web) if strap else seam if z in (0, 13, 19, 25) else pick(shades)
+        elif 5 <= z < 9 and x > 6 and abs(out) < 2.6 and (abs(x + 0.5 - 6) / 6.8) <= 1:
+            cells[x, y, z] = BUCKLE
+        elif plates and x >= 6 and z >= 11:
+            # Two plates, the upper one over the lower one.
+            upper = z >= 20
+            more = 2.0 if upper else 0.9
+            if (abs(out) / (wide + 1.2)) ** 3 + ((x + 0.5 - 6) / (5.6 + more)) ** 3 <= 1:
+                rim = z in (11, 20, 31) or abs(out) > wide - 0.6
+                rivet = z in (14, 23) and 4.4 < abs(out) < 5.6
+                cells[x, y, z] = pick(STEEL) if rivet else edge if rim else pick(stiff)
+    return cells
+
+
+def skirt(plates):
+    """A belt, with a flap in the middle and a panel for each thigh, spread out flat."""
+    cells = np.zeros((12, 56, 40), int)
+    shades, web, stiff = cloth(*PADDED), cloth(*PADDED_WEB), cloth(*STIFF)
+    seam, edge = ink(*PADDED_SEAM), ink(*STIFF_EDGE)
+    thick = 5 if plates else 3
+    for x, y, z in np.ndindex(*cells.shape):
+        side = abs(y + 0.5 - 28)
+        if 33 <= z < 38 and side < 24 and 1 <= x < 4:
+            cells[x, y, z] = pick(web)
+            continue
+        if 32 <= z < 39 and side < 3.4 and 4 <= x < 6:
+            cells[x, y, z] = BUCKLE if side > 1.6 or z in (32, 38) else pick(web)
+            continue
+        # How far it is to the edge of the flap, and to that of the panel, which hangs outwards.
+        half = 8.2 - max(0, 11 - z) * 0.62
+        flap = min(half - side, z - 1.5)
+        off = side - 17.2 - (33 - z) * 0.10
+        panel = min(8.0 - abs(off), z - 6.5, 12.5 - abs(off) - max(0, 10 - z) * 1.2)
+        for inside, begins, low, high, middle in ((flap, 2, 2, 33, side), (panel, 1, 7, 33, abs(off))):
+            if inside <= 0 or not low <= z < high:
+                continue
+            if begins <= x < begins + thick:
+                cells[x, y, z] = seam if inside < 1 or z in (19, 26) and not plates or not plates and middle < 0.6 and z < 19 else pick(shades)
+            elif plates and begins + thick <= x < begins + thick + 2 and inside > 2 and z < 30:
+                rim = inside < 3 or z == 29 or low == 7 and z in (17, 18)
+                cells[x, y, z] = pick(STEEL) if z in (26, 12) and abs(middle - 3.5) < 0.6 else edge if rim else pick(stiff)
+    return cells
+
+
 THINGS = {
     "tin": box((150, 52, 44), (12, 20), 6, 1),
     "lockbox": box((70, 92, 120), (26, 24), 12, 3),
@@ -224,6 +313,11 @@ THINGS = {
     "rucksack": bag((84, 92, 60), (34, 42), 20, roll=(66, 70, 52), sides=True, lid=True),
     "small_vest": small_vest((104, 98, 78)),
     "expedition_pack": expedition_pack((112, 86, 40), (66, 62, 48), (74, 80, 68)),
+    "solenya_vest": assault_vest((66, 86, 48)),
+    "soft_sleeves": sleeves(False),
+    "heavy_sleeves": sleeves(True),
+    "soft_skirt": skirt(False),
+    "heavy_skirt": skirt(True),
 }
 
 

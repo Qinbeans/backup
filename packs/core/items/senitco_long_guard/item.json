@@ -1,0 +1,9 @@
+{
+  "id": "senitco_long_guard",
+  "name": "Senitco long guard",
+  "description": "Rails on all four sides, nearly up to the front sight. The one above is as high as that of a cover.",
+  "price": 420,
+  "tags": ["attachment", "solenya"],
+  "model": "senitco_long_guard.vox",
+  "changes": {"hip": 0.95, "raise_ms": 1.05}
+}

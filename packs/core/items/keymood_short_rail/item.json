@@ -1,0 +1,8 @@
+{
+  "id": "keymood_short_rail",
+  "name": "Keymood short rail",
+  "description": "Six slots of rail for a handguard with keyholes. Push it in, slide it ahead, and hope the screws stay tight.",
+  "price": 90,
+  "tags": ["attachment"],
+  "model": "keymood_short_rail.vox"
+}

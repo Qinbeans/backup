@@ -103,7 +103,7 @@ impl Player {
     }
 
     fn step(&mut self, leaves: bool) -> Vec<Event> {
-        self.raid.wear(PROOF, [Armour::default(); 2]);
+        self.raid.wear(PROOF, [Armour::default(); 3]);
         if self.raid.state().step % 600 == 1 {
             let new = self.kit.rules().unwrap();
             let now = self.raid.state().players[0].hands.loaded(0);
@@ -191,6 +191,86 @@ fn play(map: &str, chance: u64, leaves: bool) -> (Vec<Played>, Vec<Event>) {
     (all, told)
 }
 
+/// Asked for: whoever is killed by another faction is nobody's kill, and no wave gets any shorter by it.
+#[test]
+fn only_what_a_player_kills_counts_for_a_wave() {
+    let raids = ["factory", "forest", "dam", "moor", "carpathia", "quarry"].map(|map| {
+        std::thread::spawn(move || {
+            let mut raid = Player::new(map, 2).raid;
+            let (mut fell, mut first) = (0, None);
+            for _ in 0..STEP_RATE * 240 {
+                raid.wear(PROOF, [Armour::default(); 3]);
+                let events = raid.step(&Command::default());
+                let killed = |event: &&Event| matches!(event, Event::Crossfire { wound, .. } if wound.killed);
+                if let Some(left) = raid.state().kills_left {
+                    fell += events.iter().filter(killed).count();
+                    assert_eq!(*first.get_or_insert(left), left, "{map}");
+                }
+            }
+            assert_eq!(raid.state().wave, 0, "{map}");
+            println!("{map}: {fell} killed by others, {first:?} left");
+            (first.is_some(), fell)
+        })
+    });
+    let raids = raids.map(|raid| raid.join().unwrap());
+    assert!(raids.iter().all(|(begins, _)| *begins));
+    assert!(
+        raids.iter().map(|(_, fell)| fell).sum::<usize>() >= 6,
+        "{raids:?}"
+    );
+}
+
+/// So nobody has to beat them to get on, and whoever wants to knows where to look.
+#[test]
+fn the_boss_of_a_map_stays_around_their_own_place() {
+    let maps = maps::open().unwrap();
+    let all = [
+        ("factory", [44.0, 1.5, 12.0]),
+        ("forest", [64.0, 3.0, 57.0]),
+        ("quarry", [164.0, 12.0, 172.0]),
+    ];
+    for (map, [x, y, z]) in all {
+        let place = Vec3::new(x, y, z);
+        let map_of = maps.get(maps::Id::of(map).unwrap().number()).unwrap();
+        for chance in 0..3 {
+            let cast = Cast::of_raid(&map_of.raid().unwrap(), 4, chance).unwrap();
+            let kinds = cast.kinds().unwrap();
+            let level = map_of.build(chance).unwrap();
+            let raid = Raid::new(level, chance, &Kit::default().rules().unwrap());
+            let mut raid = cast.ends(raid.with_waves(cast.waves(&kinds)), &kinds);
+            let boss = cast.first_boss();
+            // No way out opens there, and nobody has to go past them.
+            assert!(raid.level().is_guarded(place), "{map}");
+            assert!(!raid.level().is_guarded(raid.level().spawn), "{map}");
+            let keeps = f32::from(kinds[boss].keeps);
+            let mut far = Vec::new();
+            for step in 0..STEP_RATE * 90 {
+                raid.wear(PROOF, [Armour::default(); 3]);
+                raid.step(&Command::default());
+                let one = raid.state().enemies[boss];
+                if let Some(one) = one.filter(|_| step % STEP_RATE == 0) {
+                    far.push((one.position - place).length());
+                }
+                let guards = raid.state().enemies.iter().skip(boss + 1).take(4).flatten();
+                for one in guards.filter(|one| !one.is_dead() && step % STEP_RATE == 0) {
+                    let away = (one.position - place).length();
+                    assert!(
+                        away < keeps + 26.0,
+                        "{map} {chance}: a guard is {away} m off"
+                    );
+                }
+            }
+            println!("{map} {chance}: {far:.0?}");
+            assert!(far.len() > 60, "{map} {chance}: nobody comes");
+            assert!(far[0] < 16.0, "{map} {chance}: {far:?}");
+            assert!(
+                far.iter().all(|far| *far < keeps + 12.0),
+                "{map} {chance}: {far:?}"
+            );
+        }
+    }
+}
+
 #[test]
 fn ten_waves_can_be_played_to_the_end() {
     // One raid in twelve or so ends before this player is at the way out: not these.
@@ -263,6 +343,105 @@ fn how_often_friends_are_hit() {
     }
 }
 
+/// How the waves feel to somebody who stays where they are: how many are after them at once, and what
+/// the others do. `cargo test --release --test raids -- --ignored --nocapture how_many_are_after`
+#[test]
+#[ignore = "takes long, and only prints"]
+fn how_many_are_after_the_player_at_once() {
+    const MAPS: [&str; 6] = ["factory", "forest", "dam", "quarry", "moor", "carpathia"];
+    const RAIDS: u64 = 4;
+    const LAST: usize = 6;
+    #[derive(Clone, Copy, Default)]
+    struct Felt {
+        steps: u32,
+        /// Added up over the steps: how many of those who are after the player see them, and who
+        /// of all is after somebody else.
+        on_you: u32,
+        elsewhere: u32,
+        /// Steps with three or more on the player, and with nobody.
+        crowded: u32,
+        calm: u32,
+        hurt: u32,
+        others: u32,
+    }
+    // Each raid by itself, as they take long.
+    let raids = MAPS
+        .into_iter()
+        .flat_map(|map| (0..RAIDS).map(move |chance| (map, chance)));
+    let raids = raids.map(|(map, chance)| {
+        std::thread::spawn(move || {
+            let mut all = [Felt::default(); LAST];
+            let mut player = Player::new(map, chance);
+            {
+                for _ in 0..STEP_RATE * 60 * 30 {
+                    let events = player.step(false);
+                    let now = player.raid.state();
+                    let number = usize::from(now.wave);
+                    if number >= LAST {
+                        break;
+                    }
+                    if now.is_open() || now.kills_left.is_none() {
+                        continue;
+                    }
+                    let eye = now.players[0].eye();
+                    let alive = now.enemies.iter().flatten().filter(|one| !one.is_dead());
+                    let (own, other): (Vec<_>, Vec<_>) = alive
+                        .filter(|one| !one.is_game())
+                        .partition(|one| one.foe().is_player());
+                    let sees = |one: &&&Enemy| {
+                        let head = one.feet() + Vec3::new(0.0, one.kind().eyes, 0.0);
+                        (head - eye).length() < 60.0 && player.raid.level().is_seen(head, eye)
+                    };
+                    let on_you = own.iter().filter(sees).count() as u32;
+                    let felt = &mut all[number];
+                    felt.steps += 1;
+                    felt.on_you += on_you;
+                    felt.elsewhere += other.len() as u32;
+                    felt.crowded += u32::from(on_you >= 3);
+                    felt.calm += u32::from(on_you == 0);
+                    for event in events {
+                        match event {
+                            Event::Hurt { .. } => felt.hurt += 1,
+                            Event::Crossfire { wound, .. } if wound.killed => felt.others += 1,
+                            _ => {}
+                        }
+                    }
+                }
+            }
+            (map, all)
+        })
+    });
+    let raids: Vec<_> = raids.collect();
+    let raids: Vec<_> = raids.into_iter().map(|raid| raid.join().unwrap()).collect();
+    for map in MAPS {
+        let mut all = [Felt::default(); LAST];
+        for (_, one) in raids.iter().filter(|(of, _)| *of == map) {
+            for (sum, felt) in all.iter_mut().zip(one) {
+                sum.steps += felt.steps;
+                sum.on_you += felt.on_you;
+                sum.elsewhere += felt.elsewhere;
+                sum.crowded += felt.crowded;
+                sum.calm += felt.calm;
+                sum.hurt += felt.hurt;
+                sum.others += felt.others;
+            }
+        }
+        for (number, felt) in (1..).zip(all) {
+            let of = |n: u32| n as f32 / felt.steps.max(1) as f32;
+            println!(
+                "{map:9} wave {number}: {:3.0} s, on the player {:.1}, busy elsewhere {:.1}, three or more {:2.0} %, nobody {:2.0} %, hit {:3.0} times a minute, {:.1} killed by others",
+                felt.steps as f32 / (RAIDS as u32 * STEP_RATE) as f32,
+                of(felt.on_you),
+                of(felt.elsewhere),
+                of(felt.crowded) * 100.0,
+                of(felt.calm) * 100.0,
+                of(felt.hurt) * (STEP_RATE * 60) as f32,
+                felt.others as f32 / RAIDS as f32,
+            );
+        }
+    }
+}
+
 /// Of the bandits in one wave with a UGV Mast, who comes after others: when each of them first attacked the
 /// player, in seconds, and how often they were called.
 fn found(
@@ -292,7 +471,7 @@ fn found(
         let events = match shoots {
             true => player.step(false),
             false => {
-                player.raid.wear(PROOF, [Armour::default(); 2]);
+                player.raid.wear(PROOF, [Armour::default(); 3]);
                 player.raid.step(&Command::default())
             }
         };

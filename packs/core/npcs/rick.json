@@ -10,6 +10,9 @@
   "gun_size": 1.9,
   "equipped": {"item": "core:mn40gl", "fitted": {"sight": "core:mn40gl_sight"}, "loot": 100},
   "inventory": [
+    {"item": "core:heavy_sleeves", "loot": 100},
+    {"item": "core:heavy_skirt", "loot": 100},
+    {"item": "core:soft_vest", "loot": 100},
     {"item": "core:steel_apron", "part": "apron", "loot": 100},
     {"item": "core:fur_hat", "part": "fur_hat", "loot": 100},
     {"item": "core:rucksack", "loot": 100},
@@ -35,8 +38,13 @@
     "left_leg": ["leg_left", "shin_left"],
     "right_leg": ["leg_right", "shin_right"]
   },
-  "shown": ["coat", "scarf", "beard", "tube", "grasp"],
+  "shown": ["sleeve_left", "sleeve_right", "skirt_left", "skirt_right", "coat", "scarf", "beard", "tube", "grasp"],
   "guards": {
+    "torso": {"level": "I", "stops": 20},
+    "arm_left": {"level": "IIIA", "stops": 40},
+    "arm_right": {"level": "IIIA", "stops": 40},
+    "leg_left": {"level": "IIIA", "stops": 40},
+    "leg_right": {"level": "IIIA", "stops": 40},
     "apron": {"level": "III+", "stops": 80}
   },
   "weak": {"rack": 2},
@@ -44,6 +52,7 @@
   "staggers": 250,
   "mends": {"below": 40, "times": 1, "takes_ms": 5000, "gets": 25, "spoils": 300, "speed": 3.4, "within": 24},
   "moves": {"half_width": 0.45, "height": 3.4, "roams": 0.9, "hunts": 1.7, "turns_per_second": 80, "strides": [0.95, 1.102]},
+  "tactics": "expert",
   "senses": {"eyes": 3.0, "sees": 90, "hears": 20, "startled_ms": 900},
   "attack": {
     "reach": 2.9,
@@ -53,7 +62,7 @@
     "limbs": {"torso": 3, "arms": 2, "head": 1},
     "penetration": 22,
     "charges": {"from": 0.5, "to": 8, "speed": 6.8, "stride": 1.596, "wind_up_ms": 850, "lasts_ms": 1500, "turns_per_second": 45, "damage": 38, "dazed_ms": 2600, "every_ms": 5000},
-    "lobs": {"from": 9, "to": 75, "wind_up_ms": 1600, "flies_ms": 2600, "every_ms": 2600, "wide": 5, "damage": 60, "aside": 1.5}
+    "lobs": {"from": 9, "to": 120, "wind_up_ms": 1600, "flies_ms": 2600, "every_ms": 2600, "wide": 5, "damage": 60, "aside": 1.5}
   },
   "hunts": {"as": "leader", "notices_ms": 2600, "hears_shots": 2.5, "keeps": 18}
 }

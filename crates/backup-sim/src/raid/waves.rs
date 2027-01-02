@@ -8,6 +8,7 @@ use crate::enemies::{Enemy, Kind, Role, nearest};
 use crate::level::Level;
 use crate::player::EYE_HEIGHT;
 use crate::protocol::{Event, Events};
+use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
 
 /// Enemies that belong together.
@@ -26,7 +27,8 @@ pub struct Wave {
 /// A wave of which not everybody has to be found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Hunt {
-    /// How many the players have to kill together. Whoever is not of the wave counts too.
+    /// How many the players have to kill together. Whoever is not of the wave counts too, but nobody whom
+    /// another enemy has killed.
     pub kills: u16,
     /// So many are alive at once at most, with those that are left of the waves before.
     pub most: usize,
@@ -41,6 +43,16 @@ pub struct Flood {
     /// Steps from one to the next.
     pub every: u32,
 }
+
+/// So many of a hundred who come for a player in a wave of kills know where that player is. The others
+/// look around somewhere near there, and have to find them.
+const TOLD: u32 = 35;
+/// That is so far from the player, as a part of how far off they appear at least.
+const LOOKS: [f32; 2] = [0.6, 1.6];
+const TRIES: u32 = 8;
+/// Whoever has found nobody looks on every so many steps, around where a player is by then, and nearer.
+const LOOKS_ON: u32 = STEP_RATE * 8;
+const NEARER: [f32; 2] = [0.3, 0.9];
 
 /// Whoever knows nothing of any player and is further than this from all, in metres, makes room for
 /// somebody nearer.
@@ -77,7 +89,7 @@ impl Wave {
 }
 
 /// Whether any of the players could see somebody of this kind who stands or lies there.
-fn is_seen(level: &Level, players: &[Vec3], enemy: &Enemy) -> bool {
+pub(super) fn is_seen(level: &Level, players: &[Vec3], enemy: &Enemy) -> bool {
     let up = |up| Vec3::new(0.0, up, 0.0);
     let parts = [enemy.kind().eyes, 0.3].map(|high| enemy.position + up(high));
     let mut eyes = players.iter().map(|player| *player + up(EYE_HEIGHT));
@@ -91,12 +103,14 @@ impl Raid {
             return false;
         };
         let Some(hunt) = wave.hunt else { return false };
+        let (together, every) = (wave.together as u32, wave.every.max(1));
         // Animals are nobody's enemies.
         let is_game = |who: u8| {
             let one = self.state.enemies[usize::from(who)].as_ref();
             one.is_some_and(Enemy::is_game)
         };
-        // It does not matter whose it is.
+        // It does not matter which of the players it was. Whoever is killed by another enemy dies in an
+        // [`Event::Crossfire`], and does not count.
         let is_kill = |event: &&Event| match event {
             Event::Wounded { who, wound, .. } => wound.killed && !is_game(*who),
             _ => false,
@@ -117,8 +131,9 @@ impl Raid {
             let mut dead = self.state.enemies.iter().flatten();
             return dead.all(|one| !one.is_dead() || one.since >= portal::OPENS);
         }
+        self.look_on();
         // The first of them one after the other, as each needs a place.
-        if since < wave.together as u32 || since % wave.every.max(1) == 0 {
+        if since < together || since % every == 0 {
             self.send_one(number, hunt.most);
         }
         false
@@ -152,31 +167,103 @@ impl Raid {
             there -= 1;
         }
         // First those who have not been there, and then the places of the dead.
-        let has_room = |enemy: &Enemy| {
+        let has_room = |i: usize, enemy: &Enemy| {
             let (far, since) = (away(enemy), enemy.since);
+            // Whom nobody has searched keeps their things a little longer, unless nobody else is there.
+            if there > 0 && since < LIES && !self.bodies.is_searched(i, enemy) {
+                return false;
+            }
             let is_hidden = far > ASIDE && !is_seen(&self.level, &players, enemy);
-            let is_only_one = enemy.kind().stalks.is_some_and(|s| s.role == Role::Elite);
             enemy.is_dead()
-                && !is_only_one
                 && (far > LEFT_ALONE && since >= LIES
                     || since >= LIES_HIDDEN && (is_hidden || there == 0 && far > BESIDE))
         };
         let own = || (first..last).zip(&self.state.enemies[first..last]);
         let comes = |i: usize| !self.waits(&self.waves[number].who[i - first]);
-        let new = own().find(|(i, one)| one.is_none() && comes(*i));
+        let vanished = |i: usize| self.bodies.vanished(i);
+        let new = own().find(|(i, one)| one.is_none() && vanished(*i).is_none() && comes(*i));
         let new = new.map(|(i, _)| i);
+        let is_only_one = |i: usize| {
+            let kind = &self.waves[number].who[i - first];
+            kind.stalks.is_some_and(|s| s.role == Role::Elite)
+        };
+        // Whoever has been dead for the longest. Best nobody loses anything by that.
         let oldest = || {
-            let dead = own().filter_map(|(i, one)| Some((i, one.as_ref()?)));
-            let dead = dead.filter(|(_, one)| has_room(one));
-            dead.max_by_key(|(i, one)| (one.since, last - i))
-                .map(|(i, _)| i)
+            let dead = own().filter_map(|(i, one)| match one {
+                Some(one) => {
+                    let died = self.state.step.saturating_sub(one.since.into());
+                    has_room(i, one).then_some((!self.bodies.is_searched(i, one), died, i))
+                }
+                None => Some((false, vanished(i)?, i)),
+            });
+            let dead = dead.filter(|(_, _, i)| !is_only_one(*i));
+            dead.min().map(|(_, _, i)| i)
         };
         if let Some(i) = new.or_else(oldest) {
             let kind = self.waves[number].who[i - first];
             let whom = self.whom_for(i);
             let one = self.somewhere(kind, i, &whom);
-            let goal = whom.first().map(|(_, at)| *at);
-            self.put(i, one.zip(goal).map(|(one, goal)| one.sent_to(goal)));
+            let from = whom.first().map(|(_, at)| *at);
+            self.put(i, one.zip(from).map(|(one, from)| self.sent_out(one, from)));
+        }
+    }
+
+    /// Where somebody new goes first: to one of another faction, to the player, or to some place
+    /// around there. If all of them came straight for the player, there would be no end to it.
+    fn sent_out(&self, one: Enemy, player: Vec3) -> Enemy {
+        let one = self.sent(one, player);
+        if !one.foe().is_player() {
+            return one;
+        }
+        let own = u64::from(one.number()) << 40;
+        let mut rng =
+            Rng::new(Rng::new(self.seed ^ 0x504c_4143_4553).next_u64() ^ self.state.step ^ own);
+        if rng.below(100) < TOLD {
+            return one.sent_to(player);
+        }
+        let place = self.place_around(&one, player, LOOKS, &mut rng);
+        one.sent_to(place.unwrap_or(player))
+    }
+
+    /// Some place in the surroundings of a player that somebody could look for them at.
+    fn place_around(
+        &self,
+        one: &Enemy,
+        player: Vec3,
+        far: [f32; 2],
+        rng: &mut Rng,
+    ) -> Option<Vec3> {
+        let [least, most] = far.map(|part| part * self.level.arrivals.near);
+        let mut all = self.paths.iter();
+        let (_, paths) = all.find(|(body, _)| *body == one.kind().body)?;
+        let mut places = (0..TRIES).filter_map(|_| paths.anywhere_near(player, most, rng));
+        places.find(|at| (*at - player).length() >= least)
+    }
+
+    /// Whoever came for a player and has found nobody does not stay behind when that player goes on.
+    /// They come along and look around there, still without knowing where it is.
+    fn look_on(&mut self) {
+        let players: Vec<Vec3> = self.whom_for(0).into_iter().map(|(_, at)| at).collect();
+        let far = NEARER[1] * self.level.arrivals.near;
+        for i in 0..self.state.enemies.len() {
+            // Not all of them in the same step.
+            if (self.state.step + i as u64 * 41) % u64::from(LOOKS_ON) != 0 {
+                continue;
+            }
+            let Some(one) = self.state.enemies[i].filter(Enemy::looks_on) else {
+                continue;
+            };
+            let away = |player: &Vec3| (*player - one.position).length();
+            let near = players.iter().min_by(|a, b| away(a).total_cmp(&away(b)));
+            let Some(player) = near.copied().filter(|player| away(player) > far) else {
+                continue;
+            };
+            let own = (i as u64) << 40;
+            let seed = Rng::new(self.seed ^ 0x4c4f_4f4b_4f4e).next_u64();
+            let mut rng = Rng::new(seed ^ self.state.step ^ own);
+            if let Some(place) = self.place_around(&one, player, NEARER, &mut rng) {
+                self.state.enemies[i] = Some(one.sent_to(place));
+            }
         }
     }
 }

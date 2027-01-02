@@ -27,8 +27,10 @@
     "muzzle": ["core:add_choke_adapter", "core:add_duck_bill"],
     "choke": ["core:choke_artist_add", "core:loose_cannon_add", "core:silentco_salvage"],
     "rail": ["core:bee_square_rail", "core:tall_order_rail"],
-    "sight": ["core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq", "core:maelstrom_venim", "core:maelstrom_hughie", "core:scalawag_leap", "core:bodger_mount", "core:nosebleed_mount"],
-    "scope": ["core:maelstrom_hit_eagle", "core:maelstrom_rasor"],
+    "canted": ["core:side_eye", "core:plan_b_irons"],
+    "magnifier": ["core:eyeotek_g30", "core:apollo_micro_d3x"],
+    "sight": ["core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq", "core:maelstrom_venim", "core:maelstrom_hughie", "core:scalawag_leap", "core:bodger_mount", "core:nosebleed_mount", "core:spurr_mount", "core:tripecon_reaper", "core:dna_irons", "core:giselle_irons", "core:novacain_irons", "core:mk4_irons", "core:mk16_handle"],
+    "scope": ["core:maelstrom_hit_eagle", "core:maelstrom_rasor", "core:nightfarce_attacker"],
     "left": ["core:shurfire_torch"],
     "right": ["core:lazer_box", "core:peck_15"],
     "under": ["core:slanted_foregrip", "core:finger_stop", "core:leaning_tower", "core:crooked_stub"]

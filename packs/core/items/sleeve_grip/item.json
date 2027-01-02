@@ -3,6 +3,6 @@
   "name": "Sleeve grip",
   "description": "A sleeve over the muzzle, and a grip below it to hold.",
   "price": 130,
-  "tags": ["attachment", "russian"],
+  "tags": ["attachment", "solenya"],
   "part_of": {"gun": "core:thunderstorm", "piece": "handguard"}
 }

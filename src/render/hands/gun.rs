@@ -9,7 +9,7 @@ use super::casings::Casings;
 use super::dot::{Dot, Eye, Through, scoped};
 use super::flash::{self, Flash};
 use super::motion::Belongs;
-use super::plan::{LAUNCHES, Plan, Planned, VOXEL, is_seen};
+use super::plan::{LAUNCHES, LooksAt, Plan, Planned, VOXEL, is_seen};
 use super::scope::{self, Lens};
 use super::silencer::Silencer;
 use super::smoke::Smoke;
@@ -64,7 +64,7 @@ impl Gun {
         let silencer = Silencer::new(&own, gun, &plan.shape, around)?;
         let is_quiet = silencer.is_some();
         let mut parts = Vec::new();
-        for planned in &plan.parts {
+        for (number, planned) in plan.parts.iter().enumerate() {
             // That is drawn by itself.
             if silencer
                 .as_ref()
@@ -74,7 +74,8 @@ impl Gun {
             }
             let arrays = planned.model.whole(VOXEL, planned.origin);
             for (i, arrays) in arrays.iter().enumerate() {
-                let name = format!("{} on {own} {i}", planned.name);
+                // The same part can be on two sides of a gun.
+                let name = format!("{} {number} on {own} {i}", planned.name);
                 let mesh = crate::render::voxel::node(&name, arrays.upload()?, manager)?;
                 mesh.set_shader(&shader.shader);
                 mesh.set_active(false);
@@ -247,6 +248,11 @@ impl Gun {
             };
         }
         dot.map_or_else(Through::default, |dot| dot.through(setting, aimed))
+    }
+
+    /// Whether goggles can stay down while one looks through this sight of it.
+    pub fn has_room(&self, looks: LooksAt) -> bool {
+        self.plan.has_room(looks)
     }
 
     /// What is seen in the glass of its sight, if there is any.

@@ -1,0 +1,10 @@
+{
+  "id": "bee_four_stock",
+  "name": "Bee Four stock",
+  "description": "Light plastic around a large window. Slides in and out, and folds to the left.",
+  "price": 220,
+  "tags": ["attachment", "solenya"],
+  "model": "bee_four_stock.vox",
+  "changes": {"recoil": 0.96, "raise_ms": 0.95},
+  "folds": {"ms": 1000, "longer": -1, "changes": {"recoil": 1.65, "hip": 1.1, "aimed": 2.0, "raise_ms": 0.8, "draw_ms": 0.77}}
+}

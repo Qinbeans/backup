@@ -1,0 +1,15 @@
+{
+  "model": "jaymack_grip.vox",
+  "size": [
+    8,
+    29,
+    39
+  ],
+  "points": {
+    "grip": [
+      4.0,
+      15.0,
+      20.0
+    ]
+  }
+}

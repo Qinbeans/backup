@@ -48,7 +48,7 @@ pub const PISTOL: Weapon = Weapon {
         recover: 10,
     },
     spread: [300, 20],
-    rounds: [Some(BALL), None, None, None, None],
+    rounds: [Some(BALL), None, None, None, None, None, None, None],
     check: 50,
     settings: 1,
     ranges: 1,
@@ -114,6 +114,9 @@ pub const PUMP: Weapon = Weapon {
             kick: 120,
             ..BALL
         }),
+        None,
+        None,
+        None,
         None,
         None,
         None,

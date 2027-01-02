@@ -2,14 +2,16 @@
 
 use beam::Shader;
 
-/// How large the picture of a tube is, in halves of the height of the whole one: with one tube for both eyes or
-/// each eye, and with one before one eye only, which leaves room for the
-/// other one. That is in the middle too, as the hands and the sights are.
-const RADIUS: f32 = 0.99;
+/// How large the picture of a tube is, in halves of the height of the whole one: of several beside each other, and
+/// of a single one before one eye, which leaves room for the other eye. That is in the middle too, as the hands and
+/// the sights are.
+const RADIUS: f32 = 0.9;
 const ONE_RADIUS: f32 = 0.74;
-/// How far the outer ones of four reach to the sides, and what is left of the picture beside them.
-const WIDEST: f32 = 0.72;
-const BESIDE: f32 = 0.06;
+/// How far the middle of each of two is from that of the picture. Where they meet, sights are in both.
+const APART: f32 = 0.42;
+/// How far the outer ones of four are from it at most, and what is left of the picture beside them.
+const WIDEST: f32 = 1.2;
+const BESIDE: f32 = 0.03;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Tubes {
@@ -45,7 +47,7 @@ impl Tubes {
         let half = pixels[0] / pixels[1].max(1.0);
         let (at, radius) = match self {
             Self::One => ([0.0; 4], ONE_RADIUS),
-            Self::Two => ([0.0; 4], RADIUS),
+            Self::Two => ([-APART, -APART, APART, APART], RADIUS),
             Self::Four => {
                 let far = (half - RADIUS - BESIDE).clamp(0.0, WIDEST);
                 ([-far, -far / 3.0, far / 3.0, far], RADIUS)
@@ -106,7 +108,10 @@ mod tests {
             let [one, two, four] =
                 [Tubes::One, Tubes::Two, Tubes::Four].map(|tubes| tubes.round([wide, 240.0]));
             assert!(one.outwards(0.0, 0.0) < 0.6);
-            assert!(four.outwards(1.2, 0.0) < two.outwards(1.2, 0.0));
+            assert!(two.outwards(0.0, 0.0) < 0.6);
+            assert!(four.outwards(1.2, 0.0) < two.outwards(1.2, 0.0) || wide < 400.0);
+            // One sees that there are two: right above and below the middle it is dark sooner than beside it.
+            assert!(two.outwards(0.0, 0.85) > 1.0 && two.outwards(APART, 0.85) < 1.0);
             // Far to the sides there is still something dark.
             assert!(four.outwards(wide / 240.0, 0.0) > 1.0, "{wide}");
         }

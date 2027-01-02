@@ -1,6 +1,9 @@
 //! Games and recordings of one minor version all go together. So what decides how a raid goes
 //! may only change along with it.
 //!
+//! Only a patch that cannot wait may change it, and then game and server have to be updated together:
+//! that is said in `Version::SINCE`, and games of before are told to update.
+//!
 //! When this fails: raise the minor version in `Cargo.toml`, unless that was done since the last
 //! release, and run `WRITE_VERSION=1 cargo test --test version`.
 

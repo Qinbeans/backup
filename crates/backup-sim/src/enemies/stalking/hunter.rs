@@ -188,7 +188,7 @@ impl Enemy {
             return;
         }
         let speed = match self.mood {
-            Mood::Hunting => self.kind.hunts,
+            Mood::Hunting => self.dash(),
             _ => (self.kind.roams + self.kind.hunts) / 2.0,
         };
         if !self.go(around, speed, events) && self.since < GIVES_UP {

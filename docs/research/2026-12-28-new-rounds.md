@@ -36,15 +36,15 @@ a level III plate stops 30, III+ stops 40 and IV stops 50. `slows` is how many p
 
 | Round | Damage | Penetration | Speed | Slows | Beside |
 | --- | --- | --- | --- | --- | --- |
-| 9x39 ball | 64 | 27 | 290 | 1.7 (estimate) | 58 and 23 until 0.8.0, which players found too weak. As much as 7.62x39, for whoever puts up with how it falls |
-| 9x39 heavy ball | 70 | 20 | 290 | 1.5 (estimate) | Below 8.6 BLK subsonic, 72 and 20, which has a quarter more energy |
-| 9x39 sniper | 62 | 34 | 290 | 1.7 (estimate) | Between the ball and the armour piercing one |
-| 9x39 armour piercing | 54 | 42 | 290 | 1.7 (estimate) | 50 and 38 until 0.8.0. Goes through III+, and is stopped by IV as the real one is |
-| 9x39 hardened | 60 | 45 | 290 | 1.7 (estimate) | The best there is, so it is only found |
-| 7.62x39 ball | 64 | 29 | 718 | 11.8 | 300 BLK ball, 60 and 28: 14% more energy |
-| 7.62x39 armour piercing | 56 | 43 | 718 (that of the ball) | 11.8 | 5.56 armour piercing, 38 and 49: steel and not tungsten |
-| 5.45x39 ball | 47 | 29 | 880 | 10.0 | 5.56 ball, 50 and 29: 10% less energy, flies better and kicks less |
-| 5.45x39 armour piercing | 40 | 42 | 890 | 9.3 | After the 7N22 |
+| 9x39 ball | 70 | 28 | 290 | 1.7 (estimate) | 58 and 23 until 0.8.0, which players found too weak. As much as 7.62x39, for whoever puts up with how it falls |
+| 9x39 heavy ball | 80 | 21 | 290 | 1.5 (estimate) | Below 8.6 BLK subsonic, 72 and 20, which has a quarter more energy |
+| 9x39 sniper | 68 | 36 | 290 | 1.7 (estimate) | Between the ball and the armour piercing one |
+| 9x39 armour piercing | 60 | 45 | 290 | 1.7 (estimate) | 50 and 38 until 0.8.0. Goes through III+, and is stopped by IV as the real one is |
+| 9x39 hardened | 66 | 49 | 290 | 1.7 (estimate) | The best there is, so it is only found |
+| 7.62x39 ball | 69 | 29 | 718 | 11.8 | 300 BLK ball, 60 and 28: 14% more energy |
+| 7.62x39 armour piercing | 62 | 45 | 718 (that of the ball) | 11.8 | 5.56 armour piercing, 38 and 49: steel and not tungsten |
+| 5.45x39 ball | 53 | 29 | 880 | 10.0 | 5.56 ball, 50 and 29: 10% less energy, flies better and kicks less |
+| 5.45x39 armour piercing | 45 | 44 | 890 | 9.3 | After the 7N22 |
 | 8.6 BLK subsonic | 72 | 20 | 320 | 1.2 (estimate) | 300 BLK subsonic with 40% more energy |
 | 8.6 BLK copper | 80 | 33 | 600 | 8.9 | 300 BLK copper, 55 and 34: as much energy for its width, and a third more in all |
 
@@ -66,3 +66,23 @@ a level III plate stops 30, III+ stops 40 and IV stops 50. `slows` is how many p
 - r7 https://old.weaponsystems.net, 5.45x39mm Soviet *(s)*
 - r8 https://en.wikipedia.org/wiki/8.6mm_Blackout
 - r9 https://www.shootingillustrated.com/content/ammo-8-6-blackout-review and https://gundigest.com *(s)*
+
+## Added on 2026-12-31
+
+All of the above got more damage, as players found them too weak: they are the only rounds of guns that are harder to come by.
+Eight more, with what search results say of the real ones:
+
+| Round | After | Weight | Speed |
+| --- | --- | --- | --- |
+| 5.45x39 hollow point | what shops sell | 60 grains (3.9 g) | 2,936 fps (895 m/s), from a longer barrel (https://www.luckygunner.com/5-45x39-60-grain-hp-tula-1000-rounds) |
+| 5.45x39 subsonic | 7U1 | 5.1 to 5.2 g | 303 m/s (https://en.wikipedia.com/wiki/5.45mm) |
+| 7.62x39 hollow point | 8M3 | 124 grains (8 g) | 2,330 fps (710 m/s) (https://www.luckygunner.com/7-62x39-124-grain-hp-8m3-wolf-performance-1000-rounds) |
+| 7.62x39 subsonic | 57-N-231U | 12.6 g, a hardened steel core | **not found**, so 300 m/s is an estimate |
+| 5.45x39 hardened | 7N24 | 4.15 g | 840 m/s, as above |
+| 7.62x39 hardened | nothing real | | made up |
+| 9 mm Solenya | 7N21 | 5.3 g | 460 m/s (https://modernfirearms.net/en/cartridge/9x19-luger-parabellum/) |
+| 9 mm Solenya light | 7N31 | 4.2 g | 600 m/s (the same) |
+
+A gun takes eight kinds at most now, and not five.
+
+Their damage and penetration are estimates, as is all of the 9 mm Wild Load.

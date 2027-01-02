@@ -5,6 +5,7 @@ use backup_sim::utils::vec3::Vec3;
 use beam::{Color, Manager, Mesh3D};
 
 use super::outdoors::land::Near;
+use crate::render::voxel::nothing;
 
 /// How often a dying lamp decides whether it is on, in a second.
 const TRIES: f32 = 14.0;
@@ -111,6 +112,22 @@ impl Shown {
                     .for_each(|node| node.set_active(is_shown));
             }
         }
+    }
+
+    /// Let go of all of its meshes. beam keeps one under every name for as long as the game runs, so those are
+    /// nothing then, until the next level takes their places.
+    pub fn free(&self, manager: &Manager) -> Result<()> {
+        let near = self.land.iter().flat_map(|(near, _)| near.nodes());
+        for node in self
+            .chunks
+            .iter()
+            .flat_map(|chunk| &chunk.nodes)
+            .chain(near)
+        {
+            node.set_active(false);
+            node.set_mesh(manager, &node.get_name(), nothing()?)?;
+        }
+        Ok(())
     }
 
     /// Leave the light on in a car that has been opened.

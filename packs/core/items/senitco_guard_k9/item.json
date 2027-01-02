@@ -1,0 +1,9 @@
+{
+  "id": "senitco_guard_k9",
+  "name": "Senitco guard K9",
+  "description": "It reaches well past the short barrel, so nearly half of the can goes inside. Rails at both sides and below.",
+  "price": 440,
+  "tags": ["attachment", "solenya"],
+  "model": "senitco_guard_k9.vox",
+  "changes": {"hip": 0.95, "raise_ms": 1.05}
+}

@@ -17,6 +17,13 @@ X, Y, Z = np.ogrid[tuple(slice(l + 0.5, l + s + 0.5) for l, s in zip(LOW, SIZE))
 PALETTE = {}
 
 
+def widen(half):
+    """For what is broader than a gun: so much to either side. To be called before anything is taken from here by name."""
+    global LOW, SIZE, X, Y, Z
+    LOW, SIZE = np.array([-half, *LOW[1:]]), np.array([2 * half, *SIZE[1:]])
+    X, Y, Z = np.ogrid[tuple(slice(l + 0.5, l + s + 0.5) for l, s in zip(LOW, SIZE))]
+
+
 def ink(text):
     return PALETTE.setdefault(text, len(PALETTE) + 1)
 
@@ -90,6 +97,20 @@ def cross(r, x, y, z):
 
 def every(n, much, start=0):
     return ((Y - 0.5 - start) % n) < much
+
+
+def grips_a_rail(p, feet, bars, x=8, z=51):
+    """What holds a box to the rail on its left, whose surface is at `x`, and its middle at `z`. Each of the `feet` reaches around the
+    teeth on both sides and behind them. In the gaps of the rail are the `bars`, 2 voxels long, each with a lever and a nut."""
+    off = Z - z
+    for y in feet:
+        along = (Y > y[0]) & (Y < y[1])
+        p.put(along & (X > x - 3) & (X < x) & (abs(off) > 4) & (abs(off) < 5), PART)
+        p.put(along & (X > x - 3) & (X < x - 2) & (abs(off) > 3) & (abs(off) < 5), EDGE)
+    for y in bars:
+        p.put(block((x - 1, x), (y, y + 2), (z - 4, z + 4)), STEEL).put(block((x - 2, x), (y, y + 2), (z + 4, z + 6)), STEEL)
+        p.put(block((x - 2, x), (y - 1, y + 3), (z - 6, z - 4)), STEEL).put(block((x - 3, x - 1), (y - 1, y + 5), (z - 7, z - 5)), STEEL)
+    return p
 
 
 SIGHT, GRIP, WELL, TRIGGER = (0, 36, 65), (0, 17, 12), (0, 73, 18), (0, 43, 30)
@@ -218,14 +239,14 @@ big_mouth_funnel.paint((Z < 10), GOLD).paint((Z > 17), BRONZE_LIGHT)
 for y in (62, 72, 82):
     big_mouth_funnel.paint((abs(X) > 7) & (Y > y) & (Y < y + 2) & (Z > 11) & (Z < 16), BRONZE_DARK)
 
-slanted_foregrip = Part("slanted_foregrip", "under", (0, 142, 36))
+slanted_foregrip = Part("slanted_foregrip", "under", (0, 142, 36), fore=(0, 138, 24))          # the palm lies along its slope
 slanted_foregrip.put(box(5, (124, 160), (33, 38)), POLY)
 slanted_foregrip.put((abs(X) < 4) & (Y > 124) & (Y < 156) & (Z < 34) & (Z > 34 - (Y - 122) * 0.62) & (Z > 34 - (160 - Y) * 2.6), TAN)
 slanted_foregrip.paint((abs(X) > 3) & ((Y + Z * 1.6) % 5 < 1.4) & (Z < 31), TAN_DARK).paint((Z > 32) & (Z < 33), GROOVE)
 slanted_foregrip.put(box(4, (124, 160), (36, 38)), 0)
 slanted_foregrip.put(cross(1.6, (-6, 6), 130, 35.5), STEEL).put(cross(1.6, (-6, 6), 154, 35.5), STEEL)
 
-finger_stop = Part("finger_stop", "under", (0, 109, 36))
+finger_stop = Part("finger_stop", "under", (0, 109, 36), fore=(0, 92, 36))                     # the hand is behind it, against it
 finger_stop.put(box(5, (102, 117), (34, 38)), BRONZE).put(box(4, (102, 117), (36, 38)), 0)
 finger_stop.put((abs(X) < 3) & (Y > 106) & (Y < 117) & (Z < 35) & (Z > 24) & (Y - 106 > (34 - Z) * 0.75), BRONZE)
 finger_stop.paint((abs(X) > 2) & ((Z - 0.5) % 3 < 1) & (Z < 33), BRONZE_DARK).put(cross(1.3, (-6, 6), 105, 35.5), GOLD)
@@ -237,11 +258,12 @@ shurfire_torch.paint(tube(6, (156, 172), 51, -15) & every(4, 1), GROOVE).paint(t
 shurfire_torch.put(tube(4.6, (170, 173), 51, -15), 0).put(tube(4.6, (169, 170), 51, -15), LENS).put(tube(1.7, (169, 170.6), 51, -15), LENS_DARK)
 shurfire_torch.put(tube(3.2, (117, 120), 51, -15), RUBBER_LIGHT)
 
-lazer_box = Part("lazer_box", "right", (8, 112, 51))
+lazer_box = Part("lazer_box", "right", (8, 110, 51))
 lazer_box.put(block((8, 16), (102, 122), (46, 57)), BRONZE).paint((Z > 55) | (Z < 47) | (X > 15) & (Y > 121), BRONZE_LIGHT)
 lazer_box.paint((X > 15) & (Y > 105) & (Y < 113) & (Z > 49) & (Z < 54), WHITE).paint((X > 15) & (Y > 107) & (Y < 111) & (Z > 51) & (Z < 52), RED)
 lazer_box.put(tube(2.4, (122, 124), 53, 12), PART).put(tube(1.3, (122.9, 124), 53, 12), GREEN).put(tube(1.5, (121, 124), 48.5, 12), LENS_DARK)
 lazer_box.put(((X - 12) ** 2 + (Y - 107) ** 2 < 6) & (Z > 57) & (Z < 58), RED)
+grips_a_rail(lazer_box, [(103, 121)], [112])
 
 eyeotek_holo = Part("eyeotek_holo", "sight", SIGHT, aim=(0, 34, 84))
 eyeotek_holo.put(box(6, (18, 58), (63, 66)), PART).put(box(4, (18, 58), (62, 65)), 0)

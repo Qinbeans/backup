@@ -1,0 +1,6 @@
+{
+  "rails": [
+    {"piece": "pump", "side": "right", "from": 14, "slots": 9},
+    {"piece": "pump", "side": "left", "from": 14, "slots": 9}
+  ]
+}

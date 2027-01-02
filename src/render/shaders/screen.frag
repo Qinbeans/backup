@@ -27,6 +27,7 @@ uniform float veil;    // how much of it a light in the eyes takes
 uniform float blur;    // from 0, sharp, to 1
 uniform float bare;    // 1 if what is beside it is seen with the eye alone
 uniform float coarse;  // how many lines the picture of the thermal scope has; 0 is without it
+uniform float outlines; // 1 if only the edges of it are left, and those of what is warm shine
 // The round part in which that is so is in tubes.glsl, which goes before this.
 
 // Waves of blasts, which bend the world like hot air. Places are those of the light in a sight.
@@ -108,12 +109,89 @@ vec3 bent(vec2 size) {
     return vec3(all.xy / wide * 0.5, all.z);
 }
 
+// How much of a laser is in a colour. It is drawn in green, and nothing else is more green than red and blue.
+float lasers(vec3 there) {
+    return clamp(there.g - max(there.r, there.b), 0.0, 1.0);
+}
+
+// How much metal glows there, as vision.glsl marks it.
+float glows(ivec2 at, ivec2 size) {
+    vec3 there = texelFetch(fine, clamp(at, ivec2(0), size - 1), 0).rgb;
+    return clamp(min(there.r, there.b) - there.g, 0.0, 1.0);
+}
+
+// How bright it is there, and whether that is warm, as vision.glsl marks it. A laser has no edges.
+vec2 marks(ivec2 at, ivec2 size) {
+    vec3 there = texelFetch(fine, clamp(at, ivec2(0), size - 1), 0).rgb;
+    float laser = lasers(there);
+    return vec2((there.g - laser) / max(1.0 - laser, 0.1), smoothstep(0.2, 0.5, there.b - there.r));
+}
+
+const vec3 GROUND = vec3(0.10, 0.17, 0.19); // what is between the edges, which are of copper, and white hot
+const vec3 COPPER = vec3(0.86, 0.45, 0.26);
+const vec3 HOT = vec3(1.0, 0.93, 0.76);
+const vec3 EMBER = vec3(1.0, 0.36, 0.14); // metal that just begins to glow
+const vec3 SHINE = vec3(1.0, 0.66, 0.30); // around a laser, which is white itself
+const vec3 LASER = vec3(1.0, 0.97, 0.88);
+
+// A laser and what shines around it, over what else is seen there.
+vec3 shining(vec3 seen, ivec2 at, ivec2 size) {
+    float line = float(size.y) / 240.0;
+    float halo = 0.0;
+    for (int i = 0; i < 28; i++) {
+        float turn = float(i) * 2.39996;
+        float far = (0.8 + 0.22 * float(i)) * line;
+        ivec2 to = clamp(at + ivec2(round(vec2(cos(turn), sin(turn)) * far)), ivec2(0), size - 1);
+        halo += lasers(texelFetch(fine, to, 0).rgb) * (1.0 - float(i) / 32.0);
+    }
+    seen = mix(seen, SHINE, 1.0 - exp(-halo * 0.4));
+    return mix(seen, LASER, smoothstep(0.1, 0.6, lasers(texelFetch(fine, at, 0).rgb)));
+}
+
+// Only the edges of everything.
+vec3 outlined(ivec2 at, ivec2 size) {
+    int line = max(int(round(float(size.y) / 480.0)), 1);
+    vec2 own = marks(at, size);
+    vec2 across = vec2(0.0), down = vec2(0.0);
+    for (int i = -1; i <= 1; i++) {
+        float much = i == 0 ? 2.0 : 1.0;
+        across += much * (marks(at + ivec2(1, i) * line, size) - marks(at + ivec2(-1, i) * line, size));
+        down += much * (marks(at + ivec2(i, 1) * line, size) - marks(at + ivec2(i, -1) * line, size));
+    }
+    vec2 edge = sqrt(across * across + down * down);
+    // How much of what is around it is warm says how near the edge of that is.
+    float around = 0.0;
+    for (int i = 0; i < 12; i++) {
+        float turn = float(i) * 2.39996;
+        float far = (i < 5 ? 2.5 : 5.5) * float(line);
+        around += marks(at + ivec2(round(vec2(cos(turn), sin(turn)) * far)), size).y;
+    }
+    around /= 12.0;
+    float glow = 4.0 * around * (1.0 - around);
+    float lines = smoothstep(0.25, 1.1, edge.x) * mix(0.55, 1.0, own.y);
+    vec3 seen = GROUND * (0.35 + 1.1 * own.x) * mix(1.0, 0.7, own.y);
+    seen += COPPER * (lines + glow * 0.5);
+    seen = mix(seen, HOT, clamp(edge.y * 0.4, 0.0, 1.0));
+    // Metal that glows is bright all over, and a little around it.
+    float shines = 0.0;
+    for (int i = 0; i < 12; i++) {
+        float turn = float(i) * 2.39996;
+        float far = (i < 5 ? 2.0 : 5.0) * float(line);
+        shines += glows(at + ivec2(round(vec2(cos(turn), sin(turn)) * far)), size) / 12.0;
+    }
+    float hot = glows(at, size);
+    seen = mix(seen, SHINE, 0.6 * shines * (1.0 - hot));
+    seen = mix(seen, mix(EMBER, HOT, hot), smoothstep(0.0, 0.5, hot));
+    return shining(seen, at, size);
+}
+
 // The world in night vision or in a thermal scope: coarse, out of focus, or with halos around lights.
 vec3 through(ivec2 at, ivec2 size) {
     vec3 seen = texelFetch(fine, at, 0).rgb;
     vec2 here = (vec2(at) + 0.5) / vec2(size) * 2.0 - 1.0;
     float inside = step(outwards(here * vec2(float(size.x) / float(size.y), 1.0)), 1.0);
     if (bare > 0.0 && inside <= 0.0) return seen;
+    if (outlines > 0.0 && inside > 0.0) seen = outlined(at, size);
     if (coarse > 0.0 && inside > 0.0) {
         float cell = max(float(size.y) / coarse, 1.0);
         ivec2 there = ivec2((floor(vec2(at) / cell) + 0.5) * cell);
@@ -137,6 +215,8 @@ vec3 through(ivec2 at, ivec2 size) {
         much += halo * bloom * (1.0 - much);
         seen = phosphor * much;
     }
+    // Too much light takes the picture, but not what is found by its warmth.
+    if (outlines > 0.0) return mix(seen, max(seen, COPPER * 0.6), veil * inside * (1.0 - smoothstep(0.3, 0.9, seen.g)));
     return mix(seen, phosphor, veil * inside);
 }
 
@@ -149,6 +229,9 @@ void main() {
     // By the pixels of the pictures and not the window's, or the pattern is too fine.
     ivec2 at = pixel(fragTexCoord, size);
     vec4 near = texelFetch(texture0, at, 0);
+    // From one pixel of the window to the next, in those of the small picture.
+    vec2 finer = vec2(size) * vec2(abs(dFdx(fragTexCoord.x)), abs(dFdy(fragTexCoord.y)));
+    int label = labels > 0.0 ? unmarked(texture0, at, size, near) : -1;
     if (fineDrawn > 0.5 && near.a < 1.0) {
         // Its colours are multiplied by its alpha already.
         ivec2 lines = textureSize(fine, 0);
@@ -168,6 +251,10 @@ void main() {
     ivec3 full = ivec3(near.rgb * 255.0 + 0.5);
     ivec3 five = clamp(full + DITHER[(at.y & 3) * 4 + (at.x & 3)], 0, 255) >> 3;
     vec3 seen = vec3(five) / 31.0;
+    if (label >= 0) {
+        vec2 there = vec2(fragTexCoord.x, 1.0 - fragTexCoord.y) * vec2(size);
+        seen = written(label, there, finer, seen);
+    }
     if (strength > 0.0) {
         seen = mix(seen, vec3(0.02), black(vec2(size)));
         seen = mix(seen, light, lit(vec2(size)));

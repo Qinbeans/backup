@@ -3,7 +3,7 @@
   "name": "K47 slant",
   "description": "A pipe with one side cut off. The gas pushes the muzzle down where it wants to climb.",
   "price": 40,
-  "tags": ["attachment", "russian"],
+  "tags": ["attachment", "solenya"],
   "model": "k47_slant.vox",
   "calibres": ["core:7_62x39"],
   "changes": {"recoil": 0.92}

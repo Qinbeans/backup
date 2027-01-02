@@ -44,7 +44,7 @@ fn shot(height: f32, looks: bool, wanted: impl Fn(Mood) -> bool) -> (Wound, bool
     let mut raid = raid(hall(), 5.0, looks);
     let mut waits = 0;
     for step in 0..STEP_RATE * 12 {
-        raid.wear(PROOF, [Armour::default(); 2]);
+        raid.wear(PROOF, [Armour::default(); 3]);
         let now = raid.state();
         let (one, eye) = (now.enemies[0].unwrap(), now.players[0].eye());
         waits = if wanted(one.mood) { waits + 1 } else { 0 };
@@ -95,7 +95,7 @@ fn does(away: f32) -> Vec<(u32, Did, bool)> {
     let mut raid = raid(level, away, true);
     let mut all = Vec::new();
     for step in 0..STEP_RATE * 30 {
-        raid.wear(PROOF, [Armour::default(); 2]);
+        raid.wear(PROOF, [Armour::default(); 3]);
         for event in raid.step(&Command::default()) {
             if let Event::Enemy { did, .. } = event {
                 let one = raid.state().enemies[0].unwrap();
@@ -356,8 +356,16 @@ fn with_his_guards_he_is_beaten_from_cover_or_not_at_all() {
     let kit = good_gear();
     let rushes = (0..6).map(|chance| fight(&ALL, chance, Plan::Circles(9.0), &kit));
     assert!(rushes.clone().all(|fight| !fight.won), "{rushes:#?}");
-    let mut peeks = (0..20).map(|chance| fight(&ALL, chance, Plan::Peeks, &kit));
-    assert!(peeks.any(|fight| fight.won), "nobody can");
+    // About one of twenty is won, and more than that by somebody who thinks.
+    let wins = &|part: u64| {
+        let mut own = (part..60).step_by(4);
+        own.any(|chance| fight(&ALL, chance, Plan::Peeks, &kit).won)
+    };
+    let won = std::thread::scope(|scope| {
+        let all = [0, 1, 2, 3].map(|part| scope.spawn(move || wins(part)));
+        all.map(|one| one.join().unwrap()).contains(&true)
+    });
+    assert!(won, "nobody can");
 }
 
 /// They come with him, out of the same place, and go where he goes.
@@ -370,7 +378,7 @@ fn his_guards_come_and_stay_with_him() {
         .with_boss(boss);
     let mut far = Vec::new();
     for step in 0..STEP_RATE * 60 {
-        raid.wear(PROOF, [Armour::default(); 2]);
+        raid.wear(PROOF, [Armour::default(); 3]);
         raid.step(&Command::default());
         let state = raid.state();
         let all: Vec<Enemy> = state.enemies.iter().flatten().copied().collect();

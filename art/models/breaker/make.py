@@ -149,6 +149,58 @@ parts = [
     Part("grasp", (16, -1, GRIP - 1), (18, 1, GRIP + 1), HAFT, "hammer", {"hand": HAFT}).fill(core),
 ]
 
+def armour():
+    """What he has on against rounds, all of it made by himself: iron over the shoulders, straps of leather with studs down
+    the thighs, and a quilted vest below the plate. Filled last, so that the dirt on the others stays where it was."""
+    hide, stitch = [ink(78, 52, 34), ink(68, 45, 30), ink(88, 60, 40)], ink(40, 27, 20)
+    quilt, fold = [ink(66, 64, 66), ink(58, 57, 60), ink(74, 71, 72)], ink(40, 39, 42)
+    chest = next(part for part in parts if part.name == "plate")
+
+    def iron(rust):
+        return pick(RUST) if b.rng.random() < rust else pick(PLATE)
+
+    def sleeve(off, out, y, z):
+        # Three plates of iron, each over the one below it, and leather down to the elbow.
+        dome = (out / 9.2) ** 2 + (y / 9.0) ** 2 + ((z - 62) / 11.5) ** 2
+        row = (z - 57) // 5
+        if 57 <= z and out > -2 and dome <= 1 + 0.10 * (z % 5 == 2) and (off > 1 or z > 70):
+            if dome < 0.62:
+                return 0
+            if (z - 57) % 5 == 0:
+                return EDGE
+            return RIVET if (z - 57) % 5 == 2 and int(abs(y)) == 4 and row < 3 else iron(0.12 + 0.3 * ((z - 57) % 5 == 1))
+        if 52 <= z < 62 and off <= 1.1:
+            return pick(STRAP) if z in (54, 55) else stitch if z == 52 or int(y + 20) % 4 == 0 else pick(hide)
+        return 0
+
+    def skirt(off, out, y, z):
+        # Leather in strips, and iron before them, where his hands do not hang.
+        around = np.degrees(np.arctan2(y, out))
+        if z >= 39:
+            return pick(STRAP) if off <= 1.2 and z < 41 else 0
+        gap = int(around + 180) % 30 < 4
+        low = 25 + (int(around + 180) // 30) % 2
+        if 1.1 < off <= 2.3 and 28 <= z < 37 and 14 < around < 96:
+            return EDGE if z in (28, 36) or not 21 < around < 89 else RIVET if z in (30, 34) and not 32 < around < 78 and 24 < around < 86 else iron(0.2)
+        if z < low or off > 1.1 or gap:
+            return 0
+        return RIVET if z in (27, 32, 37) and 14 <= int(around + 180) % 30 < 21 else stitch if z == low else pick(hide)
+
+    def undervest(x, y, z):
+        side = abs(x + 0.5)
+        if not 45 <= z < 68 or in_torso(x, y, z) <= 1 or in_torso(x, y, z, 1.0) > 1 or z >= 62 and side > 11:
+            return 0
+        if y >= 2 and chest.cells[tuple(np.array((x, y, z)) - chest.low)]:
+            return 0
+        # The straps of the plate are over it.
+        if y < 0 and abs(side - (z - 50) * 0.72) < 1.5 or y >= 0 and z >= 66 and 6 < side < 9:
+            return pick(STRAP)
+        return fold if z in (45, 67) or int(side) % 5 == 4 or z % 6 == 0 else pick(quilt)
+
+    return [*him.sleeves(sleeve), *him.skirts(skirt),
+            Part("undervest", (-14, -12, 44), (14, 12, 69), (0, 0, 44), "torso").fill(undervest)]
+
+
 LEFT = 15                                                             # so far along the haft his left hand is
 
 
@@ -319,10 +371,12 @@ for own in clips.values():
     own["tracks"].append({"part": "grasp", "keys": [[0, [90, 0, 0]]]})
 
 if __name__ == "__main__":
-    posing.save(b, Path(sys.argv[1]) / "npcs/breaker", "breaker", "Breaker", parts, clips)
+    worn_over = armour()
+    posing.save(b, Path(sys.argv[1]) / "npcs/breaker", "breaker", "Breaker", parts + worn_over, clips)
     print(posing.lowest(parts, clips))
     if len(sys.argv) > 2:
         parts[-1] = Part("grasp", (11, -9, GRIP - 9), (23, 50, GRIP + 9), HAFT, "hammer").fill(like_the_hammer)
+        parts += worn_over
         for own in clips.values():
             own["tracks"].pop()
         posing.sheet.palette = list(b.PALETTE)

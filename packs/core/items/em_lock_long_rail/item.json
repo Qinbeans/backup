@@ -1,0 +1,8 @@
+{
+  "id": "em_lock_long_rail",
+  "name": "Em-lock long rail",
+  "description": "Thirteen slots of rail for a handguard with long holes. Room for a light and a grip in one row.",
+  "price": 160,
+  "tags": ["attachment"],
+  "model": "em_lock_long_rail.vox"
+}

@@ -29,11 +29,16 @@ fn kind(id: &str) -> Kind {
     Cast::new(1, &[id.into()]).unwrap().kinds().unwrap()[0]
 }
 
+/// Without a place to stay at, so that he goes wherever he can.
 fn raid(map: &str, id: &str, chance: u64) -> Raid {
     let maps = maps::open().unwrap();
     let map = maps.get(maps::Id::of(map).unwrap().number()).unwrap();
     let level = map.build(chance).unwrap();
-    Raid::new(level, chance, &Kit::default().rules().unwrap()).with_enemy(kind(id))
+    let free = Kind {
+        keeps: 0,
+        ..kind(id)
+    };
+    Raid::new(level, chance, &Kit::default().rules().unwrap()).with_enemy(free)
 }
 
 /// Somebody who runs from one end of the map to the other, and cannot be hurt.
@@ -65,7 +70,7 @@ fn he_comes_to_a_player_who_runs_about_and_is_never_stuck() {
                 (150, 20)
             };
             for step in 0..STEP_RATE * lasts {
-                raid.wear(PROOF, [Armour::default(); 2]);
+                raid.wear(PROOF, [Armour::default(); 3]);
                 // Every so often to somewhere else, and there they wait for him.
                 let to = places[(step / (STEP_RATE * stays)) as usize * 7919 % places.len()];
                 let is_there = (to - raid.state().players[0].position).length() < 1.0;

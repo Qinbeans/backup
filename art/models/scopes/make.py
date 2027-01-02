@@ -1,12 +1,18 @@
 """Scopes, and the mounts that hold them. Run from this folder: make.py ../../../packs/core
 
 They are drawn on the SMG9, like the other sights. A mount goes where those go, and has a place `scope` in the middle
-of its rings. That is where a scope has the same point: in the middle of its tube, which is as thick on all of them."""
+of its rings. That is where a scope has the same point: in the middle of its tube, which is as thick on all of them.
+
+Each scope has a piece `zoom_ring`, with its lever. The clip `zoom` turns it from the least to the most, and the point `zoom` is
+where a hand takes it. It ends behind the rings of every mount, so that the lever can go around."""
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "smg9_parts"))
 from make import *
+
+sys.path.append(str(Path(__file__).resolve().parents[1]))
+import joints
 
 THICK = 6                                                             # half of what is between two halves of a ring
 SCREWS = every(4, 2)
@@ -94,22 +100,22 @@ def open_ends(p, front, back):
 
 
 maelstrom_hit_eagle = scope("maelstrom_hit_eagle")
-maelstrom_hit_eagle.put(tube(THICK, (8, 106), 86), POLY).put(tube(8.6, (0, 20), 86), POLY).put(tube(9, (0, 4), 86), RUBBER)
-maelstrom_hit_eagle.put(tube(7.4, (92, 107), 86), POLY).put(tube(8.4, (20, 27), 86), RUBBER_LIGHT)                         # the zoom ring
-maelstrom_hit_eagle.paint(tube(9, (20, 27), 86) & (np.sin(12 * np.arctan2(Z - 86, X + 0.0)) > 0.3), GROOVE)
-maelstrom_hit_eagle.put(block((-15, -7), (21, 25), (84, 88)), PART).paint((X < -13) & (Z > 80), RED)                        # its lever
+maelstrom_hit_eagle.put(tube(THICK, (8, 106), 86), POLY).put(tube(8.6, (0, 16), 86), POLY).put(tube(9, (0, 4), 86), RUBBER)
+maelstrom_hit_eagle.put(tube(7.4, (92, 107), 86), POLY).put(tube(8.4, (16, 23), 86), RUBBER_LIGHT)                         # the zoom ring
+maelstrom_hit_eagle.paint(tube(9, (16, 23), 86) & (np.sin(12 * np.arctan2(Z - 86, X + 0.0)) > 0.3), GROOVE)
+maelstrom_hit_eagle.put(block((-15, -7), (17, 21), (84, 88)), PART).paint((X < -13) & (Z > 80), RED)                        # its lever
 turrets(maelstrom_hit_eagle, 5.8, PART, GOLD)
 maelstrom_hit_eagle.paint((X ** 2 + (Y - 50) ** 2 > 22) & (Z > 94), EDGE)
 open_ends(maelstrom_hit_eagle, 6.6, 7)
 
 # Brown, thicker behind and with large caps on its turrets.
 maelstrom_rasor = scope("maelstrom_rasor")
-maelstrom_rasor.put(tube(THICK, (8, 106), 86), BRONZE_DARK).put(tube(9.2, (0, 19), 86), BRONZE_DARK)
-maelstrom_rasor.put(tube(9.4, (0, 4), 86), RUBBER).put(tube(9.4, (19, 28), 86), RUBBER)
-maelstrom_rasor.paint(tube(10, (19, 28), 86) & (np.sin(16 * np.arctan2(Z - 86, X + 0.0)) > 0.2), GROOVE)
-maelstrom_rasor.paint(tube(10, (28, 29), 86) | tube(10, (13, 14), 86), BRONZE_LIGHT)
+maelstrom_rasor.put(tube(THICK, (8, 106), 86), BRONZE_DARK).put(tube(9.2, (0, 14), 86), BRONZE_DARK)
+maelstrom_rasor.put(tube(9.4, (0, 4), 86), RUBBER).put(tube(9.4, (14, 23), 86), RUBBER)
+maelstrom_rasor.paint(tube(10, (14, 23), 86) & (np.sin(16 * np.arctan2(Z - 86, X + 0.0)) > 0.2), GROOVE)
+maelstrom_rasor.paint(tube(10, (23, 24), 86) | tube(10, (11, 12), 86), BRONZE_LIGHT)
 maelstrom_rasor.put(tube(7.6, (90, 107), 86), BRONZE_DARK).paint(tube(8, (90, 91), 86), BRONZE_LIGHT)
-maelstrom_rasor.put(block((-3, 3), (21, 26), (94, 102)), RUBBER).paint((Z > 100) & (Y < 27), GOLD)                          # its lever
+maelstrom_rasor.put(block((-3, 3), (16, 21), (94, 102)), RUBBER).paint((Z > 100) & (Y < 27), GOLD)                          # its lever
 maelstrom_rasor.put(box(7, (43, 57), (80, 92)), BRONZE_DARK)
 turrets(maelstrom_rasor, 6.4, BRONZE, RED, 100)
 maelstrom_rasor.paint((X ** 2 + (Y - 50) ** 2 > 28) & (Z > 92) & (np.sin(14 * np.arctan2(Y - 50.0, X + 0.0)) > 0), BRONZE_DARK)
@@ -130,6 +136,25 @@ nightfarce_attacker.paint((X ** 2 + (Y - 50) ** 2 > 36) & (Z > 93) & (Z < 94), G
 nightfarce_attacker.put(tube(9.8, (134, 139), 86), 0).put(tube(9.8, (133, 134), 86), LENS_DARK)
 nightfarce_attacker.put(tube(7.4, (-13, -8), 86), 0).put(tube(7.4, (-9, -8), 86), GROOVE)
 
+
+# Where each ring begins and ends, where a hand takes its lever, and how far it goes around the tube.
+RINGS = ((maelstrom_hit_eagle, "Maelstrom hit eagle", (16, 23), (-14, 19, 86), 150), (maelstrom_rasor, "Maelstrom rasor", (14, 23), (0, 18.5, 101), 120),
+         (nightfarce_attacker, "Nightfarce attacker", (12, 22), (-12, 17, 86), 150))
+
+
+def save_scope(pack, part, title, along, lever, turn):
+    ring = (Y > along[0]) & (Y < along[1]) & ~tube(THICK, along, 86)
+    at = (0, sum(along) / 2, 86)
+    points = {"body": {part.place: part.foot} | part.points, "zoom_ring": {"zoom": lever}}
+    colors = bytearray(1024)
+    for text, i in PALETTE.items():
+        colors[4 * (i - 1):4 * i] = bytes.fromhex(text[1:]) + b"\xff"
+    joints.write(Path(pack) / "items" / part.name, part.name, title, part.v, LOW, {"zoom_ring": (np.broadcast_to(ring, part.v.shape), at)},
+                 points, {"zoom": joints.turning(1, zoom_ring=[(0, 0, 0), (0, turn, 0)])}, colors)
+
+
 if __name__ == "__main__":
-    for part in (scalawag_leap, bodger_mount, nosebleed_mount, spurr_mount, maelstrom_hit_eagle, maelstrom_rasor, nightfarce_attacker):
+    for part in (scalawag_leap, bodger_mount, nosebleed_mount, spurr_mount):
         print(*part.save(sys.argv[1]))
+    for ring in RINGS:
+        save_scope(sys.argv[1], *ring)

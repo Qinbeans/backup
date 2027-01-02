@@ -1,0 +1,12 @@
+{
+  "id": "rifle_helmet",
+  "name": "Rifle helmet",
+  "description": "The first one that a rifle does not go right through. Once or twice.",
+  "price": 3200,
+  "tags": ["armour"],
+  "model": "rifle_helmet.vox",
+  "armour": {"limb": "head", "level": "III", "lasts": 9},
+  "places": {
+    "goggles": ["core:hoot_14", "core:hoot_15", "core:hoot_31", "core:hoot_18", "core:hoot_20", "core:hoot_42"]
+  }
+}

@@ -50,6 +50,31 @@ fn place(name: &str) -> String {
     }
 }
 
+/// What the rails are called together that have these places, if some of them are for nothing else.
+fn rails<'a>(places: impl Iterator<Item = &'a str>) -> Option<String> {
+    let places: Vec<&str> = places.collect();
+    let sides = [
+        ("top", "top_2"),
+        ("left", "left_2"),
+        ("right", "right_2"),
+        ("lower", "under_2"),
+    ];
+    let is_there = |second: &str| {
+        let first = second.trim_end_matches("_2");
+        places
+            .iter()
+            .any(|place| *place == second || *place == first)
+    };
+    let there = sides.iter().filter(|(_, second)| is_there(second));
+    let there: Vec<&str> = there.map(|(name, _)| *name).collect();
+    match there.as_slice() {
+        [] => None,
+        [one] => Some(format!("{one} rail")),
+        all if all.len() == sides.len() => Some("any rail".into()),
+        [most @ .., last] => Some(format!("{} or {last} rail", most.join(", "))),
+    }
+}
+
 /// Whether a thing has a place for another one, though something may have to come off first.
 pub fn has_place(answer: Result<u8, Refusal>) -> bool {
     !matches!(
@@ -83,7 +108,12 @@ impl Fits {
             }
         } else {
             for (host, mount) in catalogue.hosts(item) {
-                fits.add(place(&mount.name), looks(host).name);
+                let all = catalogue.kind(&catalogue.new_item(host));
+                let all = all.map_or(&[][..], |kind| &kind.mounts).iter();
+                let takes = all.filter(|mount| mount.takes(&item.kind));
+                let place = rails(takes.map(|mount| mount.name.as_str()));
+                let place = place.unwrap_or_else(|| self::place(&mount.name));
+                fits.add(place, looks(host).name);
             }
         }
         if fits.places.is_empty() {

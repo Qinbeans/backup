@@ -3,7 +3,7 @@
   "name": "GO",
   "description": "Like the GN, but twice as heavy, and its splinters get far. Have a wall before you throw.",
   "price": 390,
-  "tags": ["grenade", "russian"],
+  "tags": ["grenade", "solenya"],
   "model": "go.vox",
   "grenade": {
     "fuse_ms": 3700,

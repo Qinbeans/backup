@@ -3,7 +3,7 @@
 mod launchers;
 
 use backup_sim::STEP_RATE;
-use backup_sim::enemies::{Attack, HitBox, HitBoxes, Kind, Mood, Throws, Wits};
+use backup_sim::enemies::{Attack, HitBox, HitBoxes, Kind, Mood, Tactics, Throws, Wits};
 use backup_sim::explosives::{Burst, GRENADES, Grenade, Grenades, Splinters};
 use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
@@ -531,6 +531,7 @@ fn an_enemy_runs_from_one_and_most_get_away() {
             evades,
             throws: None,
             launches: None,
+            ..Wits::default()
         };
         let mut raid = Raid::new(level.clone(), 5, &with([1, 0, 0])).with_enemy_at(
             walker(wits),
@@ -557,6 +558,52 @@ fn an_enemy_runs_from_one_and_most_get_away() {
     assert!(runs < stays, "{runs} {stays}");
 }
 
+/// Whoever was down on a knee gets up to run.
+#[test]
+fn nobody_runs_from_one_on_their_knee() {
+    let wits = Wits {
+        evades: true,
+        kneels: true,
+        tactics: Tactics::Expert,
+        ..Wits::default()
+    };
+    let mut kind = walker(wits);
+    (kind.attack.hits, kind.attack.reach) = (Some(10), 30.0);
+    let mut knelt = 0;
+    for seed in 0..8 {
+        let raid = Raid::new(field(), seed, &with([1, 0, 0]));
+        let at = Vec3::new(30.0, 0.5, 14.0);
+        let mut raid = raid.with_enemy_at(kind, at, Turn(0x8000));
+        // Not before they are down to shoot.
+        for _ in 0..STEP_RATE * 10 {
+            go(&mut raid, NOTHING, 1);
+            if raid.snapshot().enemies[0].unwrap().kneels() {
+                break;
+            }
+        }
+        go(
+            &mut raid,
+            Command {
+                throw: true,
+                ..pitched(20.0)
+            },
+            6,
+        );
+        for _ in 0..STEP_RATE * 6 {
+            let before = raid.snapshot().enemies[0].unwrap();
+            go(&mut raid, NOTHING, 1);
+            let now = raid.snapshot().enemies[0].unwrap();
+            knelt += u32::from(now.kneels());
+            let went = (now.position - before.position).length() * STEP_RATE as f32;
+            assert!(
+                went < 1.5 || !now.kneels() || now.is_dead(),
+                "{seed}: {went}"
+            );
+        }
+    }
+    assert!(knelt > 0);
+}
+
 fn thrower() -> Kind {
     walker(Wits {
         evades: true,
@@ -571,6 +618,7 @@ fn thrower() -> Kind {
             percent: 50,
         }),
         launches: None,
+        ..Wits::default()
     })
 }
 

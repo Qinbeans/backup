@@ -140,7 +140,7 @@ pub fn good_gear() -> Kit {
         magazines: vec![("core:stanag_magazine", "core:5_56_armour_piercing"); 10],
         armour: Protection {
             armour: [armour(70, 30), armour(80, 26), none, none],
-            plates: [armour(150, 50); 2],
+            plates: [armour(150, 50), armour(150, 50), Default::default()],
         },
         ..mk4()
     }

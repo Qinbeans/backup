@@ -97,7 +97,7 @@ impl Tally {
     pub fn on_average(&self) -> Option<(f32, f32)> {
         let downs = self.downs as f32;
         let seconds = self.steps_down as f32 / STEP_RATE as f32;
-        (self.downs > 0).then(|| (self.shots_down as f32 / downs, seconds / downs))
+        (self.downs > 0).then_some((self.shots_down as f32 / downs, seconds / downs))
     }
 }
 

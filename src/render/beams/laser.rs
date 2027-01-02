@@ -12,6 +12,8 @@ use crate::render::voxel::MeshArrays;
 
 /// How wide it is, in pixels of the small picture. With less than one it would have gaps.
 const WIDE: f32 = 1.5;
+/// How much is seen of it at least through goggles that leave only edges, however clear the air is.
+const CLEAR: f32 = 0.8;
 
 pub struct Laser {
     ribbon: Mesh3D,
@@ -19,6 +21,7 @@ pub struct Laser {
     start: i32,
     end: i32,
     wide: i32,
+    clear: i32,
 }
 
 impl Laser {
@@ -35,6 +38,7 @@ impl Laser {
             start: shader.shader.get_location("start"),
             end: shader.shader.get_location("end"),
             wide: shader.shader.get_location("wide"),
+            clear: shader.shader.get_location("clear"),
             shader,
         })
     }
@@ -47,6 +51,12 @@ impl Laser {
         self.shader
             .shader
             .set_float(self.wide, WIDE * picture.pixel);
+        let clear = if picture.vision.marks_lasers() {
+            CLEAR
+        } else {
+            0.0
+        };
+        self.shader.shader.set_float(self.clear, clear);
     }
 
     pub fn node(&self) -> &Mesh3D {

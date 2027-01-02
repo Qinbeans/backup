@@ -151,9 +151,22 @@ pub struct Health {
     pub left: [u16; Limb::COUNT],
     /// In the order of [`Region::ALL`].
     pub armour: [Armour; 4],
-    /// In front of the torso and behind it, over the armour there. In the order of
-    /// [`Side::ALL`].
-    pub plates: [Armour; 2],
+    /// In front of the torso and behind it, over the armour there, in the order of [`Side::ALL`], and what is
+    /// before the face, over what is on the head.
+    pub plates: [Armour; PLATES],
+}
+
+/// How many plates there can be, and which one is the mask.
+pub const PLATES: usize = 3;
+pub const MASK: usize = 2;
+
+/// Which plate is in the way of something that hits this limb on this side.
+fn plate(limb: Limb, side: Side) -> Option<usize> {
+    match (limb, side) {
+        (Limb::Torso, side) => Some(side as usize),
+        (Limb::Head, Side::Front) => Some(MASK),
+        _ => None,
+    }
 }
 
 /// What a hit did.
@@ -181,11 +194,11 @@ impl Health {
         Self {
             left,
             armour,
-            plates: [Armour::default(); 2],
+            plates: [Armour::default(); PLATES],
         }
     }
 
-    pub fn with_plates(self, plates: [Armour; 2]) -> Self {
+    pub fn with_plates(self, plates: [Armour; PLATES]) -> Self {
         Self { plates, ..self }
     }
 
@@ -220,12 +233,12 @@ impl Health {
         self.is_broken(Limb::Head) || self.is_broken(Limb::Torso)
     }
 
-    /// Hit on this side. Plates are only on the torso.
+    /// Hit on this side. Plates are only on the torso, and before the face.
     pub fn hurt(&mut self, limb: Limb, side: Side, damage: u16, penetration: u8) -> Wound {
-        let mut plate = Armour::default();
-        let plate = match limb {
-            Limb::Torso => &mut self.plates[side as usize],
-            _ => &mut plate,
+        let mut none = Armour::default();
+        let plate = match plate(limb, side) {
+            Some(which) => &mut self.plates[which],
+            None => &mut none,
         };
         let (mut through, mut broke) = (damage, false);
         for armour in [plate, &mut self.armour[limb.region() as usize]] {
@@ -239,11 +252,10 @@ impl Health {
     /// Hit on this side by something blunt. Only the outermost armour there takes a part of it,
     /// and that wears less than by a shot.
     pub fn club(&mut self, limb: Limb, side: Side, damage: u16) -> Wound {
-        let plate = &mut self.plates[side as usize];
-        let is_plated = limb == Limb::Torso && plate.holds > 0;
-        let outermost = match is_plated {
-            true => plate,
-            false => &mut self.armour[limb.region() as usize],
+        let plate = plate(limb, side).filter(|which| self.plates[*which].holds > 0);
+        let outermost = match plate {
+            Some(which) => &mut self.plates[which],
+            None => &mut self.armour[limb.region() as usize],
         };
         if outermost.holds == 0 {
             return self.wound(limb, damage, damage, false);
@@ -257,6 +269,11 @@ impl Health {
     /// body.
     pub(crate) fn hobble(&mut self, damage: u16) -> Wound {
         self.wound(Limb::Torso, damage, damage, false)
+    }
+
+    /// Hit where nothing that is worn reaches: below the sleeves or the skirt of a vest.
+    pub(crate) fn bare(&mut self, limb: Limb, damage: u16) -> Wound {
+        self.wound(limb, damage, damage, false)
     }
 
     /// Land on this limb, or have the rest of the body take a part of that. Nothing that is worn helps.
@@ -410,7 +427,7 @@ mod tests {
             rating: 30,
         };
         let soft = with(Limb::Torso, 50, 22);
-        let mut health = soft.with_plates([plate, Armour::default()]);
+        let mut health = soft.with_plates([plate, Armour::default(), Armour::default()]);
         // In front the plate stops it, and behind only the soft armour could.
         assert_eq!(health.hurt(Limb::Torso, FRONT, 40, 29).damage, 0);
         assert_eq!((health.plates[0].holds, health.armour[1].holds), (60, 50));
@@ -420,7 +437,7 @@ mod tests {
         assert_eq!(health.hurt(Limb::Torso, FRONT, 65, 20).damage, 0);
         assert_eq!((health.plates[0].holds, health.armour[1].holds), (0, 5));
         // And it does not cover arms.
-        let mut health = Health::default().with_plates([plate; 2]);
+        let mut health = Health::default().with_plates([plate; PLATES]);
         assert_eq!(health.hurt(Limb::LeftArm, FRONT, 40, 0).damage, 40);
     }
 
@@ -430,7 +447,8 @@ mod tests {
             holds: 100,
             rating: 60,
         };
-        let mut health = with(Limb::Torso, 50, 22).with_plates([plate, Armour::default()]);
+        let mut health =
+            with(Limb::Torso, 50, 22).with_plates([plate, Armour::default(), Armour::default()]);
         let front = health.club(Limb::Torso, FRONT, 30);
         assert_eq!((front.damage, front.stopped, front.broke), (18, 12, false));
         assert_eq!((health.plates[0].holds, health.armour[1].holds), (94, 50));
@@ -540,6 +558,34 @@ mod tests {
         assert_eq!(mend(15), [11, 4, 0, 0]);
         assert_eq!(mend(44), [11, 11, 11, 11]);
         assert_eq!(mend(48), [12, 12, 12, 12]);
+    }
+
+    #[test]
+    fn a_mask_is_only_in_the_way_of_what_comes_from_the_front() {
+        let mask = Armour {
+            holds: 60,
+            rating: 26,
+        };
+        let mut health = with(Limb::Head, 50, 26);
+        health.plates[MASK] = mask;
+        // It takes all of it, and what is left goes to the helmet.
+        assert_eq!(health.hurt(Limb::Head, FRONT, 40, 20).damage, 0);
+        assert_eq!(
+            (health.plates[MASK].holds, health.armour[0].holds),
+            (20, 50)
+        );
+        assert_eq!(health.hurt(Limb::Head, FRONT, 40, 20).damage, 0);
+        assert_eq!((health.plates[MASK].holds, health.armour[0].holds), (0, 30));
+        // From behind there is only the helmet, and the torso has nothing of either.
+        health.plates[MASK] = mask;
+        health.hurt(Limb::Head, Side::Back, 20, 20);
+        assert_eq!(
+            (health.plates[MASK].holds, health.armour[0].holds),
+            (60, 10)
+        );
+        assert_eq!(health.hurt(Limb::Torso, FRONT, 20, 20).damage, 20);
+        health.club(Limb::Head, FRONT, 30);
+        assert!(health.plates[MASK].holds < 60 && health.armour[0].holds == 10);
     }
 
     #[test]

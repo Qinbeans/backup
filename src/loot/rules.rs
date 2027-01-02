@@ -13,6 +13,9 @@ pub trait Rules {
     /// A player has other things from now on. `gun` is the one that [`Change::Carry`] tells of.
     /// Returns whether it was done.
     fn change(&mut self, who: u8, change: Change, gun: Option<&Gun>) -> bool;
+
+    /// Somebody begins to go through the body of the enemy with this number.
+    fn searched(&mut self, _number: u8) {}
 }
 
 impl Rules for Raid {
@@ -23,9 +26,13 @@ impl Rules for Raid {
     fn change(&mut self, who: u8, change: Change, _: Option<&Gun>) -> bool {
         Self::change(self, who, &change)
     }
+
+    fn searched(&mut self, number: u8) {
+        Self::searched(self, number);
+    }
 }
 
-/// A raid alone, which is written down.
+/// A raid alone, which is written down. So is what is searched, by [`Recorded::search`].
 impl Rules for Recorded {
     fn raid(&self) -> &Raid {
         self

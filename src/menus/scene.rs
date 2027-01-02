@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use backup_sim::character::Stat;
+use backup_sim::stash::Slot;
 use backup_sim::time::Time;
 use beam::{Manager, Scene, SceneBehavior};
 use uuid::Uuid;
@@ -12,14 +13,15 @@ use super::gunbench::{self, Gunbench};
 use super::input::{Input, Typed};
 use super::messages::{self, Messages};
 use super::pages::{Outcome, Pages};
-use super::party::{self, Agree, Goes};
+use super::party::{self, Agree, Goes, Watch};
 use super::portrait::Portrait;
 use super::region::Region;
 use super::screens::{Act, Mode, Screen, Tab, Trade, lounge, maps as places};
+use super::settling::{Settling, There};
 use super::shop::{Counter, Heard, NO_RADIO};
 use super::stash::{Drag, View, Words};
 use super::terminal::{self, Closely, Held, Mirror, Panel, Pictures, Points, Session};
-use super::together::{Next, Together};
+use super::together::{Gathers, Next, Together};
 use super::workbench::{self, Bench};
 use crate::config::keys;
 use crate::content::kit::Kit;
@@ -32,7 +34,7 @@ use crate::logging::events;
 use crate::online::connection::Connection;
 use crate::online::live::{self, Begins};
 use crate::online::messages::{Data, Ticket};
-use crate::online::people::{At, Raids, Wish};
+use crate::online::people::{At, Raids, State, Wish};
 use crate::online::things::stash;
 use crate::online::version::Version;
 use crate::online::{AWAY, Right};
@@ -45,7 +47,7 @@ use crate::utils::now::Now;
 
 pub const NAME: &str = "menu";
 /// Where the money is on the stash screen: beside its way back.
-const MONEY_AT: (f32, f32) = (152.0, 37.0);
+const MONEY_AT: (f32, f32) = (153.0, 37.0);
 /// Pictures of things that come while the menu is there: enough for one on every tile of the
 /// largest stash.
 const MORE: usize = MOST_ROWS as usize * STASH_SIZE.wide as usize;
@@ -105,6 +107,7 @@ pub fn new(
             built: None,
             typed: Typed::default(),
             closely: Closely::default(),
+            settling: Settling::default(),
             held: Held::default(),
             points: Points::default(),
             mirror: Mirror::default(),
@@ -118,6 +121,8 @@ pub fn new(
             together,
             starts: None,
             maps: party::Maps::default(),
+            watch: Watch::default(),
+            gathers: None,
             loading: None,
             goes: None,
             time: 0.0,
@@ -125,6 +130,11 @@ pub fn new(
     );
     scene.add(booth.camera());
     Ok(scene)
+}
+
+/// Which of the things worth knowing is said before this raid, from when it is called.
+fn tip(raid: Uuid) -> usize {
+    raid.as_u64_pair().1 as usize
 }
 
 fn write(writing: &mut Writing, words: Vec<Words>) {
@@ -158,6 +168,8 @@ struct Menu {
     /// What was typed in this frame, for the names there.
     typed: Typed,
     closely: Closely,
+    /// What was clicked twice is not clicked on again when it is another page.
+    settling: Settling<There>,
     held: Held,
     points: Points,
     mirror: Mirror,
@@ -177,6 +189,10 @@ struct Menu {
     starts: Option<(Outcome, f32)>,
     /// Which maps the party and the lounge are about.
     maps: party::Maps,
+    /// What changes in the party without the player.
+    watch: Watch,
+    /// What is seen until a raid with others is there, since when, and which one it is.
+    gathers: Option<(Uuid, f32, Pages)>,
     /// The raid that is getting ready, and what is seen meanwhile.
     loading: Option<(Loading, Pages)>,
     /// Which one that is, if it is one with others.
@@ -459,9 +475,10 @@ impl Menu {
         }
         self.hear(done.1);
         let view = self.built.as_mut();
+        let keys = self.stage.settings().keys;
         let words = view.map(|view| {
             let (locker, pointer) = (&self.locker, input.pointer);
-            view.show(&self.gunbench, locker, pointer, input.width)
+            view.show(&self.gunbench, locker, &keys, pointer, input.width)
         });
         words.unwrap_or_default()
     }
@@ -536,10 +553,13 @@ impl Menu {
                 if goes.is_none() && self.others().is_some() {
                     lines.push("No connection to your party: you would go alone".into());
                 }
+                let warns_from = lines.len() + lounge::TOLD;
                 lines.extend(lounge::lines(&self.locker, stats));
+                lines.extend(self.watch.asks().map(String::from));
                 lines.extend(self.together.says().map(String::from));
                 lines.extend(self.starts.as_ref().map(|_| "One moment".into()));
                 self.pages.say(lines);
+                self.pages.warn_from(warns_from);
                 self.drag = Drag::default();
                 if let Some(view) = &mut self.view {
                     view.show_worn(&self.locker, width);
@@ -560,7 +580,7 @@ impl Menu {
                 }
                 let (stash, catalogue) = (&self.locker.stash, &self.locker.catalogue);
                 let held = self.drag.held.map(|held| held.id);
-                let named = held.or_else(|| self.drag.under(input.pointer, stash, catalogue));
+                let named = held.or_else(|| self.drag.meant(input.pointer, stash, catalogue));
                 let name = named.and_then(|id| Some(Locker::called(&stash.get(id)?.item)));
                 let line = match (name, held) {
                     (Some(name), Some(_)) => format!("{name}: R turns it"),
@@ -744,7 +764,7 @@ impl Menu {
         let map = maps.iter().position(|map| map.id == begins.map);
         let map = map.context("there is no such map")?;
         let pack = live::pack::taken(begins.me, &begins.things)?;
-        let screen = Screen::Loading(map, begins.chance as usize);
+        let screen = Screen::Loading(map, tip(begins.raid));
         let others = (0..).zip(&begins.players);
         let others = others.filter(|(who, _)| *who != begins.me);
         let friends = others.map(|(who, mate)| Ok((who, live::pack::appearance(mate)?)));
@@ -804,27 +824,53 @@ impl Menu {
         back || is_elsewhere || matches!(people.known().raid, Raids::Nowhere)
     }
 
-    /// Go on with the raid that is getting ready, and show that. Returns whether there is one.
-    fn wait(&mut self, width: f32, delta: f32, back: bool) -> bool {
-        if self.stays(back) {
-            (self.loading, self.goes) = (None, None);
+    /// Tell the player what others have changed in the party.
+    fn watch(&mut self) {
+        let online = self.stage.online().clone();
+        let known = online.people().map(|people| people.known());
+        let state = known.as_ref().and_then(|known| known.state.as_deref());
+        let Some(told) = self.watch.update(state) else {
+            return;
+        };
+        if !told.is_empty() {
+            let ready = state.is_some_and(State::is_ready);
+            tracing::info!(event = events::PARTY_CHANGED, ready);
+            self.stage.deal_sound("notice");
         }
-        let Some((raid, pages)) = &mut self.loading else {
+        self.messages.note(told);
+    }
+
+    /// Show that a raid with others is about to begin, from when everybody is ready until it is
+    /// there. Returns whether one is.
+    fn gather(&mut self, width: f32, delta: f32) -> bool {
+        let Some(Gathers { raid, map, says }) = self.together.gathers() else {
+            self.gathers = None;
             return false;
         };
-        if let Some(names) = raid.waits_for() {
-            let names = match names.is_empty() {
-                true => String::new(),
-                false => format!("Waiting for {}", names.join(", ")),
-            };
-            pages.say(vec![names, "Esc stays here".into()]);
-        }
-        let ready = raid.go_on(&self.stage);
+        let before = self.gathers.take().filter(|(which, ..)| *which == raid);
+        let (_, since, mut pages) = before.unwrap_or_else(|| {
+            let number = maps::all().iter().position(|one| one.id == map);
+            let screen = Screen::Loading(number.unwrap_or(0), tip(raid));
+            self.drag = Drag::default();
+            (raid, 0.0, Pages::new(&[screen]))
+        });
+        // Something has to move, or it looks as if the game had stopped.
+        let dots = ".".repeat(1 + (since * 2.0) as usize % 3);
+        // What is worth knowing stays where it is when the loading begins.
+        let tip = pages.page().lines.last().cloned().unwrap_or_default();
+        pages.say(vec![format!("{says}{dots}"), "Esc stays here".into(), tip]);
+        self.show_only(&pages, 0.0, width, delta);
+        self.gathers = Some((raid, since + delta, pages));
+        self.stage.frame(delta, false);
+        true
+    }
+
+    /// Nothing but this page, while something is getting ready.
+    fn show_only(&mut self, pages: &Pages, share: f32, width: f32, delta: f32) {
         self.messages.close();
         if let Some(above) = &mut self.above {
             above.show(&self.messages, width);
         }
-        let share = raid.share();
         self.booth
             .stand_radio(recipes::has_radio(&self.locker.made));
         self.booth.update(self.pages.screen(), self.time, delta);
@@ -837,17 +883,48 @@ impl Menu {
         if let Some(view) = &mut self.view {
             view.clear();
         }
+        if let Some(sheet) = &mut self.sheet {
+            sheet.clear();
+        }
+        if let Some(built) = &mut self.built {
+            built.clear();
+        }
+        if let Some(region) = &mut self.region {
+            region.show(pages, self.now.time(), width);
+        }
+        if let Some(panel) = &mut self.panel {
+            panel.clear();
+        }
         if let Some(glass) = &self.glass {
             glass.clear();
         }
+    }
+
+    /// Go on with the raid that is getting ready, and show that. Returns whether there is one.
+    fn wait(&mut self, width: f32, delta: f32, back: bool) -> bool {
+        if self.stays(back) {
+            (self.loading, self.goes) = (None, None);
+        }
+        let Some((mut raid, mut pages)) = self.loading.take() else {
+            return false;
+        };
+        if let Some(names) = raid.waits_for() {
+            let names = match names.is_empty() {
+                true => String::new(),
+                false => format!("Waiting for {}", names.join(", ")),
+            };
+            pages.say(vec![names, "Esc stays here".into()]);
+        }
+        let ready = raid.go_on(&self.stage);
+        self.show_only(&pages, raid.share(), width, delta);
         match ready {
-            Ok(None) => {}
+            Ok(None) => self.loading = Some((raid, pages)),
             Ok(Some(raid)) => {
-                (self.loading, self.goes) = (None, None);
+                self.goes = None;
                 self.stage.show_new(&raid);
             }
             Err(error) => {
-                (self.loading, self.goes) = (None, None);
+                self.goes = None;
                 self.stage.fail(error);
             }
         }
@@ -907,7 +984,15 @@ impl SceneBehavior for Menu {
         // Two raids cannot have the same meshes. The next one is made during an update, and
         // the last would only go after that.
         self.stage.forget(raid::NAME);
+        let pointer = (manager.get_mouse_x() as f32, manager.get_mouse_y() as f32);
+        self.settling.begin(pointer);
         self.come_home(manager);
+        // Whoever has lost it all is not to go again with bare hands by pressing one key too many.
+        let guns = [Slot::FirstWeapon, Slot::SecondWeapon];
+        let is_armed = guns.iter().any(|slot| self.locker.worn(*slot).is_some());
+        if matches!(self.pages.screen(), Screen::Lounge(..)) && !is_armed {
+            self.pages.select(lounge::STASH);
+        }
         let (online, character) = (self.stage.online(), self.stage.character());
         if !self.together.is_busy() {
             online.has(&self.locker, &character);
@@ -921,17 +1006,38 @@ impl SceneBehavior for Menu {
         self.time += delta;
         self.know_charisma();
         let width = manager.get_screen_width() as f32;
-        let back = self.goes.is_some() && manager.is_key_pressed(keys::ESCAPE);
-        if self.wait(width, delta, back) {
+        let back = manager.is_key_pressed(keys::ESCAPE);
+        let stays = back && self.goes.is_some();
+        // The same key is not to close the page below, too.
+        if self.wait(width, delta, stays) || stays {
+            return scene.update_children(delta, manager);
+        }
+        if let Some((raid, ..)) = self.gathers.take_if(|_| back) {
+            if let Some(people) = self.stage.online().people() {
+                people.leave(raid);
+            }
+            self.together.stays(raid);
             return scene.update_children(delta, manager);
         }
         self.go_together(delta);
+        self.watch();
         self.put_right(delta);
+        // The page before is not to be seen for a moment in between.
+        if self.wait(width, 0.0, false) || self.gather(width, delta) {
+            return scene.update_children(delta, manager);
+        }
         self.agree();
         self.pages.fit(width);
         let input = Input::read(manager, &self.stage.settings().keys);
         let input = self.messages(input, manager, delta);
         let mut input = self.session.update(self.pages.screen(), input, delta);
+        let there = There {
+            page: self.pages.asks(),
+            throws_away: self.drag.is_sure(),
+            starts: self.session.starting().is_some(),
+            bench: self.gunbench.asks(),
+        };
+        self.settling.update(there, &mut input, delta);
         self.held.update(&mut input, self.pages.is_long(), delta);
         // Before moving along the rows, of which there may be more or fewer now.
         self.deal();
@@ -939,7 +1045,7 @@ impl SceneBehavior for Menu {
         self.counter.ask_more(input.dearer);
         let offers = self.counter.offers();
         let input = self.closely.update(&mut self.pages, offers, &input);
-        let input = self.mirror.update(&self.pages, &input, delta);
+        let mut input = self.mirror.update(&self.pages, &input, delta);
         if let Some(row) = self.counter.turn(&input, clicked) {
             self.pages.list(self.counter.offers().len());
             self.pages.restart(row);
@@ -969,6 +1075,7 @@ impl SceneBehavior for Menu {
             }
             true => None,
             false if is_typing => None,
+            false if input.back && self.drag.close() => None,
             false if is_at_bench && input.back && self.gunbench.back() => None,
             // The rows there are those of the bench.
             false if is_at_bench => self.pages.update(&Input {
@@ -979,6 +1086,10 @@ impl SceneBehavior for Menu {
             false => self.pages.update(&input),
         };
         if let Some(outcome) = outcome {
+            if matches!(outcome, Outcome::Opened(_)) {
+                // It was for the page before, and not for what lies there on this one.
+                (input.click, input.context, input.choose) = (false, false, false);
+            }
             self.follow(outcome);
         }
         self.check_version();

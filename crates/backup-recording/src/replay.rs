@@ -178,7 +178,8 @@ impl<'a, B: Book> Replay<'a, B> {
                     return Err(Wrong::Differs("there is nothing to treat"));
                 }
             }
-            Call::Search(_) | Call::Open(_) | Call::Close => {}
+            Call::Search(Some(who)) => self.raid.searched(*who),
+            Call::Search(None) | Call::Open(_) | Call::Close => {}
         }
         Ok(())
     }

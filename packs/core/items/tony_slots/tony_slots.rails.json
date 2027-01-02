@@ -1,0 +1,5 @@
+{
+  "rails": [
+    {"piece": "whole", "side": "below", "from": 6, "slots": 16}
+  ]
+}

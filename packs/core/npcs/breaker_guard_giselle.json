@@ -13,7 +13,7 @@
   ],
   "equipped": {
     "item": "core:giselle",
-    "fitted": {"sight": "core:maelstrom_venim", "barrel": "core:giselle_barrel", "handguard": "core:giselle_handguard", "muzzle": "core:shurfire_prong", "silencer": "core:shurfire_hush", "stock": "core:giselle_stock", "grip": "core:giselle_grip", "trigger": "core:giselle_trigger", "bolt": "core:feather_bolt", "charging_handle": "core:giselle_handle", "left": "core:shurfire_torch", "under": "core:finger_stop"},
+    "fitted": {"sight": "core:maelstrom_venim", "barrel": "core:giselle_barrel", "handguard": "core:giselle_handguard", "muzzle": "core:shurfire_prong", "silencer": "core:shurfire_hush", "stock": "core:giselle_stock", "grip": "core:giselle_grip", "trigger": "core:giselle_trigger", "bolt": "core:feather_bolt", "charging_handle": "core:giselle_handle", "left_mount": "core:em_lock_long_rail", "left": "core:shurfire_torch", "under_mount": "core:em_lock_short_rail", "under": "core:finger_stop"},
     "loot": 100
   },
   "inventory": [
@@ -25,6 +25,8 @@
   ],
   "health": {"head": 60, "torso": 220, "left_arm": 90, "right_arm": 90, "left_leg": 90, "right_leg": 90},
   "moves": {"hunts": 3.4},
+  "tactics": "expert",
+  "senses": {"sees": 20, "tracks": true},
   "attack": {
     "reach": 28,
     "wind_up_ms": 840,
@@ -34,5 +36,5 @@
     "shots": 3,
     "between_ms": 190
   },
-  "hunts": {"as": "guard", "notices_ms": 1700, "hears_shots": 4, "leaves_after": 6, "keeps": 26}
+  "hunts": {"as": "guard", "notices_ms": 1700, "hears_shots": 0.5, "leaves_after": 6, "keeps": 8}
 }

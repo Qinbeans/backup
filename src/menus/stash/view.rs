@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use anyhow::Result;
 use backup_sim::stash::{Grid, Id, Place, Refusal, Size, Slot};
 use beam::{Color, Manager, Scene};
@@ -7,13 +9,13 @@ use super::digits;
 use super::drag::{Drag, Subject, Target};
 use super::inspect::{self, Closeup};
 use super::layer::{EMPTY, GRID, LIGHT, Layer, REFUSED, WORDS, behind, grown, label, thing};
-use super::layout::{self, Area, Seen, TILE};
+use super::layout::{self, Area, Seen, TILE, tiles};
 use super::letters;
 use super::lines::{covers, lines};
 use super::panel::Panel;
 use super::paper::Paper;
 use super::parts::{self, Parts};
-use super::pictures::Pictures;
+use super::pictures::{MORE_HELD, Pictures, is_fitted};
 use crate::content::placeholders::{self, looks};
 use crate::menus::boxes::Boxes;
 use crate::menus::fits::{self, goes_now};
@@ -25,7 +27,7 @@ const FITS: Color = Color::rgb(64, 156, 72);
 /// The same for what would take it once something else has come off or gone on.
 pub const WAITS: Color = Color::rgb(240, 214, 72);
 /// Lighter, for words.
-const REFUSAL: Color = Color::rgb(232, 96, 72);
+pub const REFUSAL: Color = Color::rgb(232, 96, 72);
 const SELECTED: Color = Color::rgb(168, 184, 152);
 /// The selected gun, if the player does not wear it.
 const NOT_WORN: Color = Color::rgb(232, 168, 72);
@@ -53,6 +55,11 @@ fn is_inside(place: Place) -> bool {
             ..
         }
     )
+}
+
+/// Whether it has a picture of its own on the tiles, or where things are worn.
+fn is_on_tiles(place: Place) -> bool {
+    !is_inside(place) && !is_fitted(place)
 }
 
 /// Words beside the tiles, and where they go.
@@ -99,9 +106,6 @@ impl View {
     };
     /// Two digits on every tile that there is with what is around them, and two for how much of it is gone.
     const MOST_NUMBERS: usize = {
-        const fn tiles(size: Size) -> usize {
-            size.wide as usize * size.high as usize
-        }
         let carried = tiles(layout::LARGEST_PACK)
             + tiles(layout::LARGEST_POCKETS)
             + tiles(layout::LARGEST_BOX);
@@ -142,18 +146,20 @@ impl View {
         let close = format!("{name}, closely");
         let bag = format!("{name}, in a bag");
         let boxes = Boxes::new(scene, Self::MOST);
-        let pictures = Pictures::new(name, scene, stage, locker, more, |at| !is_inside(at))?;
+        let pictures = Pictures::new(name, scene, stage, locker, more, is_on_tiles)?;
         pictures.keep_in(layout::window());
         let tiles = Layer {
             boxes,
             pictures,
             numbers: Boxes::new(scene, Self::MOST_NUMBERS),
+            screen: Rc::clone(&stage.screen),
         };
         let more_inside = more.min(MORE_INSIDE);
         let inside = Layer {
             boxes: Boxes::new(scene, 3 + Self::boxes(layout::LARGEST_PACK)),
             pictures: Pictures::new(&bag, scene, stage, locker, more_inside, is_inside)?,
             numbers: Boxes::new(scene, Self::NUMBERS_INSIDE),
+            screen: Rc::clone(&stage.screen),
         };
         Ok(Self {
             tiles,
@@ -162,7 +168,7 @@ impl View {
             closeup: Closeup::new(&close, scene, stage)?,
             panel: Panel::new(&format!("{name}, details"), scene, stage)?,
             held: Boxes::new(scene, Self::MOST_HELD),
-            held_picture: Pictures::new(&held, scene, stage, locker, more, |_| true)?,
+            held_picture: Pictures::new(&held, scene, stage, locker, more + MORE_HELD, |_| true)?,
             paper: Paper::new(scene, stage)?,
         })
     }
@@ -175,6 +181,7 @@ impl View {
     }
 
     pub fn clear(&mut self) {
+        self.tiles.screen.clear_labels();
         self.tiles.clear();
         self.inside.clear();
         self.held.clear();
@@ -300,7 +307,11 @@ impl View {
             self.draw(area, EMPTY, name, WORDS);
         }
         let mut words = Vec::new();
-        for (grid, name) in [(Grid::Vest, "Pockets"), (Grid::Container, "Box")] {
+        for (grid, name) in [
+            (Grid::Vest, "Pockets"),
+            (Grid::Backpack, "Bag"),
+            (Grid::Container, "Box"),
+        ] {
             if locker.stash.room(grid, &locker.catalogue).high == 0 {
                 continue;
             }
@@ -454,7 +465,7 @@ fn in_the_way(locker: &Locker, drag: &Drag, gun: Id, pointer: (f32, f32)) -> Vec
     let refused = drag.refused().filter(|(to, _)| to.on() == Some(gun));
     let refused = refused.and_then(|_| drag.refused_what());
     let held = drag.held.map(|held| held.id);
-    let part = refused.or(held).or_else(|| drag.under(pointer, stash, all));
+    let part = refused.or(held).or_else(|| drag.meant(pointer, stash, all));
     let part = part.filter(|id| !locker.unknown.contains(id));
     let needs = part.and_then(|part| {
         let item = &stash.get(part)?.item;
@@ -468,7 +479,7 @@ fn in_the_way(locker: &Locker, drag: &Drag, gun: Id, pointer: (f32, f32)) -> Vec
 }
 
 /// What is said below everything else: in one line, or beside the window of a gun in two. The first
-/// of those ends before the slot for the hands.
+/// of those ends before what is in the box.
 fn below(said: &str, color: Color, window: Option<Area>, width: f32) -> Vec<Words> {
     let (x, y) = SAID;
     let line = |words: &str, up| Words {
@@ -486,9 +497,9 @@ fn below(said: &str, color: Color, window: Option<Area>, width: f32) -> Vec<Word
     if said.len() <= letters(window.x) {
         return vec![line(said, 0.0)];
     }
-    let (hands, _) = layout::slot(Slot::Gloves);
+    let (inside, _) = layout::grid(Grid::Container);
     let two = |said: &str| {
-        let first = letters(hands.x - 1.0);
+        let first = letters(inside - 1.0);
         let (end, _) = said
             .char_indices()
             .rfind(|(at, c)| *c == ' ' && *at <= first)?;
@@ -533,7 +544,7 @@ fn lit(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Vec<(Area, Color)> 
     let mut areas = missing(locker, drag);
     let areas_of =
         |id| areas_for(locker, id).filter_map(|(gun, answer)| around(gun, color(answer)?));
-    let pointed_at = || drag.under(pointer, stash, all);
+    let pointed_at = || drag.meant(pointer, stash, all);
     let id = drag.held.map(|held| held.id).or_else(pointed_at);
     areas.extend(id.into_iter().flat_map(areas_of));
     areas
@@ -618,6 +629,7 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
             Refusal::NotTogether => "Something on it cannot be with that".into(),
             Refusal::HoldsOther => "Something on it is for another calibre".into(),
             Refusal::OtherCalibre => "It is for another calibre".into(),
+            Refusal::NoSlot => "There is no room left on that rail".into(),
             Refusal::DoesNotFold => "Its stock does not fold".into(),
             Refusal::TooLong => "No room for a gun that long there".into(),
             Refusal::LoadedWithOther => "Other calibre: take the magazine out first".into(),
@@ -629,7 +641,7 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
     if let Some(words) = needs::comes_off(locker, &off) {
         return Some((words, NOT_WORN));
     }
-    let pointed_at = || drag.under(pointer, &locker.stash, &locker.catalogue);
+    let pointed_at = || drag.meant(pointer, &locker.stash, &locker.catalogue);
     if let Some((gun, at)) = drag.looks_for(pointer, &locker.stash, &locker.catalogue) {
         let (fits, others) = fits::owned(locker, gun, at);
         let is_loose = |id| {
@@ -902,18 +914,24 @@ mod tests {
             wide: 172.0,
             high: 100.0,
         };
-        let (hands, _) = layout::slot(Slot::Gloves);
-        let hands = grown(hands, 1.0);
+        let (x, y) = layout::grid(Grid::Container);
+        let inside = Area {
+            x,
+            y,
+            wide: f32::from(layout::LARGEST_BOX.wide) * TILE,
+            high: f32::from(layout::LARGEST_BOX.high) * TILE,
+        };
+        let inside = grown(inside, 1.0);
         let one = below(long, REFUSAL, None, 427.0);
         assert_eq!(one.len(), 1);
-        assert!(!covers(hands, &one[0]));
+        assert!(!covers(inside, &one[0]));
         let part = "Mk7 backward handle: Drag it onto what is green, or right click it";
         for said in [long, part, "What you have for this place is lit up"] {
             let two = below(said, REFUSAL, Some(window), 427.0);
             assert_eq!(two.len(), 2, "{said}");
             for line in two {
                 assert!(!covers(window, &line), "{}", line.words);
-                assert!(!covers(hands, &line), "{}", line.words);
+                assert!(!covers(inside, &line), "{}", line.words);
             }
         }
     }

@@ -1,0 +1,12 @@
+{
+  "id": "bump_helmet",
+  "name": "Bump helmet",
+  "description": "Light plastic for people who fall on their head. It carries goggles, and stops nearly nothing.",
+  "price": 450,
+  "tags": ["armour"],
+  "model": "bump_helmet.vox",
+  "armour": {"limb": "head", "level": "I", "lasts": 3},
+  "places": {
+    "goggles": ["core:hoot_14", "core:hoot_15", "core:hoot_31", "core:hoot_18", "core:hoot_20", "core:hoot_42"]
+  }
+}

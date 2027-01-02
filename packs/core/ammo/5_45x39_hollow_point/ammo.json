@@ -1,0 +1,18 @@
+{
+  "_": "After the usual one from the shop, 60 grains (3.9 g).",
+  "id": "5_45x39_hollow_point",
+  "name": "5.45x39 hollow point",
+  "description": "Opens up in flesh. Soft armour stops it.",
+  "tags": ["ammo", "solenya"],
+  "price": 230,
+  "calibre": "core:5_45x39",
+  "pellets": 1,
+  "damage": 70,
+  "penetration": 18,
+  "speed": 875,
+  "slows": 10.0,
+  "pattern": 1.0,
+  "recoil": 1.0,
+  "loud": 1.25,
+  "stack": 40
+}

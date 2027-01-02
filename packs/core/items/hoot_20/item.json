@@ -1,0 +1,9 @@
+{
+  "id": "hoot_20",
+  "name": "Hoot 20 goggles",
+  "description": "Shows what is warm, by day and by night. No lamp blinds them, and no window lets them see through.",
+  "price": 12800,
+  "tags": ["clothes"],
+  "model": "hoot_20.vox",
+  "night": {"phosphor": [255, 255, 255], "tubes": 2, "shows": "warmth"}
+}

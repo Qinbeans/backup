@@ -1,0 +1,7 @@
+{
+  "slots": [
+    {"kind": "keymood", "piece": "handguard", "side": "left", "from": 18, "many": 11, "every": 8, "surface": 0, "middle": 8},
+    {"kind": "keymood", "piece": "handguard", "side": "right", "from": 18, "many": 11, "every": 8, "surface": 16, "middle": 8},
+    {"kind": "keymood", "piece": "handguard", "side": "below", "from": 18, "many": 11, "every": 8, "surface": 0, "middle": 8}
+  ]
+}
